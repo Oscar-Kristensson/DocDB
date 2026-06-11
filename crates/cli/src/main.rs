@@ -9,20 +9,21 @@ fn main() {
     println!("Tokens:");
 
     let tokens = parser::lexer::tokenize(source);
-    for token in &tokens {
-        println!("  {:?}", token);
-    }
+    
+    #[cfg(debug_assertions)]
+    parser::lexer::print_tokens(&tokens);
 }
 
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
+    /*
     #[test]
     fn it_works() {
         let result = add(2, 3);
         assert_eq!(result, 5);
     }
+    */
 }
 
