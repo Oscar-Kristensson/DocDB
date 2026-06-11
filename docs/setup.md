@@ -26,7 +26,7 @@ npm create vite@latest
 ## The CLI
 Run the CLI with the following command
 ```
-cargo run
+cargo run  (cargo run -p cli ?)
 ```
 
 
