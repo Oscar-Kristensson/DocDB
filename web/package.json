@@ -1,0 +1,17 @@
+{
+  "name": "web-viewer",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build:wasm && vite",
+    "build": "tsc && vite build",
+    "build:wasm": "wasm-pack build ../crates/wasm --target bundler --out-dir ../../web/src/wasm",
+    "preview": "vite preview"
+  },
+  
+  "devDependencies": {
+    "typescript": "~6.0.2",
+    "vite": "^8.0.12"
+  }
+}

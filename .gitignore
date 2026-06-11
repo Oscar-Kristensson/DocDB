@@ -1,1 +1,4 @@
 target/
+
+crates/wasm/wasm/
+web/src/wasm/
