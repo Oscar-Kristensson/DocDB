@@ -7,6 +7,10 @@ pub enum Token {
     Underscore,
     LBracket,
     RBracket,
+    LParen,
+    RParen,
+    Colon,
+    Comma,
     LBrace,
     RBrace,
     At(String), // @label references
@@ -114,7 +118,7 @@ impl Lexer {
         let mut s = String::new();
         while let Some(ch) = self.peek() {
             // Stop at any special character
-            if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}' | '@' | '\n') {
+            if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}'| '(' | ')' | ':' | ',' | '@' | '\n' ) {
                 break;
             }
             s.push(ch);
@@ -127,6 +131,8 @@ impl Lexer {
 pub fn tokenize(input: &str) -> Vec<Token> {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
+
+
 
     while let Some(ch) = lexer.peek() {
         let token = match ch {
@@ -145,9 +151,13 @@ pub fn tokenize(input: &str) -> Vec<Token> {
             '_' => { lexer.advance(); Token::Underscore }
             '[' => { lexer.advance(); Token::LBracket }
             ']' => { lexer.advance(); Token::RBracket }
+            '(' => { lexer.advance(); Token::LParen }
+            ')' => { lexer.advance(); Token::RParen }
             '{' => { lexer.advance(); Token::LBrace }
             '}' => { lexer.advance(); Token::RBrace }
             '\n' => { lexer.advance(); Token::Newline }
+            ',' => { lexer.advance(); Token::Comma }
+            ':' => { lexer.advance(); Token::Colon }
             '@' => {
                 lexer.advance();
                 let label = lexer.read_ident();
