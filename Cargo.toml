@@ -3,5 +3,5 @@ resolver = "2"
 members = [
     "crates/parser",
     "crates/wasm",
-    "crates/cli",
+    "crates/cli", "crates/generators",
 ]

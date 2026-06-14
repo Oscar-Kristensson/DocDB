@@ -6,3 +6,4 @@ edition = "2024"
 [dependencies]
 # Link your custom local crate via its relative path
 parser = { path = "../parser" }
+generators = { path = "../generators" }
