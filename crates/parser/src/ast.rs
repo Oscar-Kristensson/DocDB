@@ -9,9 +9,12 @@ pub struct Document {
 
 impl Document {
     pub fn to_string(&self) -> String {
-        let string = String::from("");
+        let mut string = String::from("");
+        let mut counter = 0;
         for block in &self.body {
-
+            let block_string = block.to_string();
+            string += &format!("\nBLCK{}{}", counter, block_string);
+            counter += 1;
         };
 
         string

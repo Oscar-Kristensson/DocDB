@@ -24,3 +24,34 @@ För att bevisa att ett påstående inte gäller räcker det att hitta endast et
 
 
 #begin expected
+BLCK0header ([]): "Block \nParagraph [Text(\"Bevis\")]"
+BLCK1Paragraph [Text("\r")]
+BLCK2Paragraph [Text("Bevisföring"), Text(","), Text(" satslogik och argumentation beskrivs mer utförligt i Sammanfattning av Matematik specialisering.\r")]
+BLCK3Paragraph [Text("\r")]
+BLCK4test ([]): "Block \nParagraph [Text(\"body\")]"
+BLCK5Paragraph [Text("\r")]
+BLCK6Paragraph [Text("\r")]
+BLCK7Heading (L2): [Text("Matematikens grund")]
+BLCK8Paragraph [Text("\r")]
+BLCK9Paragraph [Text("Matematiken är uppbyggd på grundläggande påståenden"), Text(","), Text(" axiom"), Text(","), Text(" som accepteras utan bevis och ligger till grund för matematisk bevisföring. Utifrån axiomen kan bevis"), Text(","), Text(" härledda slutsatser från givna premisser"), Text(","), Text(" användas för att härleda satser. Ett påstående inom matematiken kan vara sant eller falskt. En sats "), Text("("), Text("theorem på engelska"), Text(")"), Text(" är ett påstående som bevisats och därmed alltid är sant"), Text(","), Text(" exempelvis Pythagoras sats.\r")]
+BLCK10Paragraph [Text("\r")]
+BLCK11Heading (L3): [Text("Implikation och ekvivalens")]
+BLCK12Paragraph [Text("\r")]
+BLCK13Paragraph [Text("Implikation och ekvivalens är metoder som används vid bevisföring. En implikation innebär att om någonting är sant leder det till att någonting annat är sant. Detta skrivs som $P => Q$"), Text(","), Text(" vilket utläses som \"om P så Q\" eller \"P medför Q\".\r")]
+BLCK14Paragraph [Text("\r")]
+BLCK15Paragraph [Text("En ekvivalens innebär att två påståenden måste vara sanna och falska samtidigt. Detta skrivs $P <=> Q$"), Text(","), Text(" vilket utläses som \"P är ekvivalent med Q\" eller \"P om och endast om Q\". En ekvivalens är ekvivalent med en implikation åt båda hållen"), Text(","), Text(" alltså \"P medför Q och Q medför P\".\r")]
+BLCK16Paragraph [Text("\r")]
+BLCK17info ([]): "Block \nParagraph [Text(\"Det är vanligt att implikationspilar felaktigt används istället för ekvivalenspilar i samband med bevisföring. Detta bör undvikas\"), Text(\",\"), Text(\" men brukar inte ge poängavdrag i kursen matematik 5.\")]"
+BLCK18Paragraph [Text("\r")]
+BLCK19Paragraph [Text("\r")]
+BLCK20Paragraph [Text("\r")]
+BLCK21Heading (L3): [Text("Bevistyper")]
+BLCK22Paragraph [Text("\r")]
+BLCK23Heading (L4): [Text("Direkta bevis")]
+BLCK24Paragraph [Text("\r")]
+BLCK25Paragraph [Text("Direkta bevis bygger på ett logiskt resonemang i ett eller flera steg som kommer fram till en slutsats. Dessa bygger på en premiss "), Text("("), Text("$P$"), Text(")"), Text(" som medför en slutsats "), Text("("), Text("$Q$"), Text(")"), Text(".\r")]
+BLCK26info ([]): "Block \nParagraph [Text(\"\\r\"), Text(\" \"), Text(\"För att bevisa att ett påstående inte gäller räcker det att hitta endast ett motexempel.\\r\"), Text(\" \")]"
+BLCK27Paragraph [Text("\r")]
+BLCK28Paragraph [Text("\r")]
+BLCK29Paragraph [Text("\r")]
+BLCK30Paragraph [Text("\r")]

@@ -2,3 +2,7 @@ target/
 
 crates/wasm/wasm/
 web/src/wasm/
+
+
+crates/parser/testtestout1.txt
+crates/parser/testtestout2.txt

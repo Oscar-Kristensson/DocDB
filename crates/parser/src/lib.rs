@@ -42,24 +42,40 @@ mod tests {
     }
 
 
-    #[test]
-    fn load_test_document_test() {
-        let data: TestDocumentData = load_test_document("tests/simple.test");
+    use std::error::Error;
 
-        let parsed = parser::parse(&data.test_data);
-        let parsed_string = match parsed {
-            Ok(result) => result.to_string(),
-            Err(e) => panic!("Error during parsing: \n\t{}", e.message),
-        };
+    // Change the helper to return a Result
+    fn string_test_document(path: &str, debug_write: bool) -> Result<(), Box<dyn Error>> {
+        let data: TestDocumentData = load_test_document(path);
 
-
-        println!("OUT {}", parsed_string);
-
+        // If parsing fails, it returns the error early
+        let parsed = parser::parse(&data.test_data)
+            .map_err(|e| format!("Error during parsing: \n\t{}", e.message))?;
         
+        let parsed_string = parsed.to_string();
+
+        if debug_write {
+            fs::write("testtestout1.txt", &parsed_string).unwrap();
+            fs::write("testtestout2.txt", &parsed_string).unwrap();
+        }
+
+        assert_eq!(
+            parsed_string.replace("\r\n", "\n"), 
+            data.expected_data.replace("\r\n", "\n")
+        );
+
+        Ok(())
+    }
+    
+    #[test]
+    fn simple_document_test() -> Result<(), Box<dyn Error>> {
+        string_test_document("tests/simple.test", false)
     }
 
-    
-
+    #[test]
+    fn speical_tokens_test() -> Result<(), Box<dyn Error>> {
+        string_test_document("tests/special_characters.test", true)
+    }
 
 
     #[test]
