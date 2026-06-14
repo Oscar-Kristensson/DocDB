@@ -180,17 +180,7 @@ pub fn tokenize(input: &str) -> Vec<Token> {
     tokens
 }
 
-pub fn main() {
-    let source = "#heading[Hello *world*]\nSee also @intro\n#bold[some _text_]";
 
-    println!("Source:\n  {}\n", source);
-    println!("Tokens:");
-
-    let tokens = tokenize(source);
-    for token in &tokens {
-        println!("  {:?}", token);
-    }
-}
 
 #[cfg(debug_assertions)]
 pub fn print_tokens(tokens: &Vec<Token>) {
@@ -198,8 +188,6 @@ pub fn print_tokens(tokens: &Vec<Token>) {
         println!("  {:?}", token);
     }
 }
-
-
 
 // String prints
 

@@ -1,3 +1,5 @@
+use serde::Serialize;
+
 // ── The top level ────────────────────────────────────────────────────────────
 
 /// A complete parsed document.
@@ -25,7 +27,7 @@ impl Document {
 // ── Block-level nodes ─────────────────────────────────────────────────────────
 // These are things that stack vertically: headings, paragraphs, lists, etc.
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub enum Block {
     Heading(Heading),
     Paragraph(Vec<Inline>),     // a paragraph is just a run of inline content
@@ -42,19 +44,19 @@ impl From<Vec<Inline>> for Block {
 
 
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct Heading {
     pub level: u8,          // 1–6
     pub body:  Vec<Inline>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct CodeBlock {
     pub language: Option<String>,   // e.g. Some("rust")
     pub content:  String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct List {
     pub ordered: bool,
     pub items:   Vec<Vec<Block>>,   // each item can itself contain blocks
@@ -63,7 +65,7 @@ pub struct List {
 // ── Inline nodes ──────────────────────────────────────────────────────────────
 // These flow horizontally inside a paragraph or heading.
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub enum Inline {
     Text(String),
     Bold(Vec<Inline>),          // *...*
@@ -73,7 +75,7 @@ pub enum Inline {
     FuncCall(FuncCall),         // #link[...] used inline
 }
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct Ref {
     pub label:    String,           // the raw label, e.g. "intro"
     pub resolved: Option<NodeId>,   // filled in by the semantic pass (TBD)
@@ -82,20 +84,20 @@ pub struct Ref {
 // ── Function calls ────────────────────────────────────────────────────────────
 // Covers both #heading[...] and #figure(caption: "x")[...]
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct FuncCall {
     pub name:   String,
     pub args:   Vec<Arg>,           // positional or named arguments
     pub body:   Option<Vec<Block>>, // the [...] content blocks, if present
 }
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub enum Arg {
     Positional(Value),
     Named { key: String, value: Value },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub enum Value {
     Str(String),
     Int(i64),
@@ -115,8 +117,8 @@ pub struct MetaEntry {
 
 /// Stable identifier for a node in the knowledge DB.
 /// Could be a content hash, a slug, or a UUID.
-#[derive(Debug)]
-pub struct NodeId(String);
+#[derive(Debug, Serialize)]
+pub struct NodeId(pub String);
 
 /*
 // ═════════════════════════════════════════════════════════════════════════════

@@ -8,21 +8,6 @@ use generators::cgen::CodeGen;
 fn main() {
     println!("Current working dir: {}", std::env::current_dir().unwrap().display());
 
-    let (a, b) = (2, 3);
-    println!("{}={}+{}", parser::add(a, b), a, b);
-    let source = "#heading[Hello *world*]\nSee also @intro\n#bold[some _text_]";
-
-    println!("Source:\n  {}\n", source);
-    println!("Tokens:");
-
-    let tokens = parser::lexer::tokenize(&source);
-    
-    #[cfg(debug_assertions)]
-    parser::lexer::print_tokens(&tokens);
-
-
-    
-
     let source = match fs::read_to_string("crates/parser/tests/simple.test") {
         Ok(res) => res,
         Err(e) => panic!("File loading failed: {}", e)
@@ -39,8 +24,10 @@ fn main() {
 
 
     let md_string = generators::md::MarkdownGen.generate(&document);
+    let json_string = generators::json::JsonGen.generate(&document);
 
     fs::write("output.md", md_string).unwrap();
+    fs::write("output.json", json_string).unwrap();
 
 
 

@@ -1,6 +1,6 @@
 target/
 Cargo.lock
-output.md
+output.*
 
 crates/wasm/wasm/
 web/src/wasm/
