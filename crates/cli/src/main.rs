@@ -1,12 +1,13 @@
 use std::fs;
 
 use generators::cgen::CodeGen;
-use parser::ast::Document;
 
 
 
 
 fn main() {
+    println!("Current working dir: {}", std::env::current_dir().unwrap().display());
+
     let (a, b) = (2, 3);
     println!("{}={}+{}", parser::add(a, b), a, b);
     let source = "#heading[Hello *world*]\nSee also @intro\n#bold[some _text_]";
@@ -19,6 +20,14 @@ fn main() {
     #[cfg(debug_assertions)]
     parser::lexer::print_tokens(&tokens);
 
+
+    
+
+    let source = match fs::read_to_string("crates/parser/tests/simple.test") {
+        Ok(res) => res,
+        Err(e) => panic!("File loading failed: {}", e)
+    };
+
     // Markdown test
     let document = match parser::parser::parse(&source) {
         Ok(doc) => doc,
@@ -29,9 +38,9 @@ fn main() {
     };
 
 
-    let mdString = generators::md::MarkdownGen.generate(&document);
+    let md_string = generators::md::MarkdownGen.generate(&document);
 
-    fs::write("output.md", mdString).unwrap();
+    fs::write("output.md", md_string).unwrap();
 
 
 

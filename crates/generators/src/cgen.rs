@@ -45,10 +45,10 @@ pub trait CodeGen {
     fn emit_ref(&mut self, r: &parser::ast::Ref) -> String;
 
     // -- Optional: targets override only what they support --
-    fn emit_func_call_block(&mut self, fc: &parser::ast::FuncCall) -> String {
+    fn emit_func_call_block(&mut self, _: &parser::ast::FuncCall) -> String {
         String::new() // silently skip unknown calls by default
     }
-    fn emit_func_call_inline(&mut self, fc: &parser::ast::FuncCall) -> String {
+    fn emit_func_call_inline(&mut self, _: &parser::ast::FuncCall) -> String {
         String::new()
     }
 

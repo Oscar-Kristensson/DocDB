@@ -71,7 +71,7 @@ mod tests {
     }
 
     #[test]
-    fn speical_tokens_test() -> Result<(), Box<dyn Error>> {
+    fn special_tokens_test() -> Result<(), Box<dyn Error>> {
         string_test_document("tests/special_characters.test", true)
     }
 
