@@ -1,13 +1,17 @@
 use crate::lexer;
 use crate::ast;
 
+//TEMP
+use std::backtrace::Backtrace;
+
+
 // ═════════════════════════════════════════════════════════════════════════════
 // Parser
 // ═════════════════════════════════════════════════════════════════════════════
 
 #[derive(Debug)]
-struct ParseError {
-    message: String,
+pub struct ParseError {
+    pub message: String,
 }
 
 impl ParseError {
@@ -16,7 +20,7 @@ impl ParseError {
     }
 }
 
-struct Parser {
+pub struct Parser {
     tokens: Vec<lexer::Token>,
     pos:    usize,
 }
@@ -32,9 +36,19 @@ impl Parser {
         self.tokens.get(self.pos)
     }
 
+    fn previous(&self) -> Option<&lexer::Token> {
+        if self.pos == 0 {
+            None
+        } else {
+            self.tokens.get(self.pos - 1)
+        }
+    }
+
     /// Returns the current token and moves the cursor forwards
     fn advance(&mut self) -> Option<&lexer::Token> {
         let t = self.tokens.get(self.pos);
+        println!("Adv ->");
+
         self.pos += 1;
         t
     }
@@ -62,10 +76,62 @@ impl Parser {
     fn parse_document(&mut self) -> Result<ast::Document, ParseError> {
         let mut body = Vec::new();
 
+        let mut i = 0;
+        for token in &self.tokens {
+            println!("T{}> {:?}", i, token);
+            i += 1;
+
+        }
+
         loop {
+            println!("\n\n\n\n=========== New iteration =========");
+            
             self.skip_newlines();
             if self.peek().is_none() { break; }
-            body.push(self.parse_block()?);
+
+            // Push to the document. If an error occured add context
+            println!("Parsing block from token {}", self.pos);
+            let block = self.parse_block();
+            println!("Finished!");
+
+            println!("Block result: {:?}", block);
+
+            if block.is_err() {
+                println!("Error occured {:?}", block);
+            }
+            body.push(block.map_err(|mut e| {
+                println!("Error occured {:?}", self.tokens[self.pos]);
+                let mut line_number = 1;
+                for i in 0..self.pos {
+                    if self.tokens[i] == lexer::Token::Newline { line_number += 1; }
+                }
+
+                let context_string = format!("Token number: {}\n\
+                    Approximate line number: {} \n\
+                    Previous token: {} \n\
+                    Current token: {} \n\
+                    \
+                    ", 
+                    self.pos, 
+                    line_number, 
+                    match self.previous() {
+                        Some(token) => token.clone().to_string(), 
+                        None => String::from("There is no previous token"), 
+                    },
+                    match self.peek() {
+                        Some(token) => token.clone().to_string(), 
+                        None => String::from("There is no next token"), 
+                    },
+                );
+
+
+
+                // Adding context
+                e.message += &format!("\nAdditional context: \n{}", context_string);
+                e
+            })?);
+
+            // self.advance();
         }
 
         Ok(ast::Document { body })
@@ -74,20 +140,25 @@ impl Parser {
     // ── Block parsing ─────────────────────────────────────────────────────────
 
     fn parse_block(&mut self) -> Result<ast::Block, ParseError> {
+        print!("Parsing a block of type: ");
         match self.peek() {
             // #funcname — could be a heading or a generic func call
             Some(lexer::Token::Hash) => {
+                print!(" function call\n");
                 // peek ahead: Hash then Ident
                 let name = match self.tokens.get(self.pos + 1) {
                     Some(lexer::Token::Ident(n)) => n.clone(),
                     _ => return Err(ParseError::new("expected identifier after #")),
                 };
 
+                // Determin wether it is a header or a function
                 match name.as_str() {
                     "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "heading" => {
+                        println!("Parsing as heading");
                         self.parse_heading()
                     }
                     _ => {
+                        println!("Parsing as function call  {}", self.debug_current_position());
                         let fc = self.parse_func_call()?;
                         Ok(ast::Block::FuncCall(fc))
                     }
@@ -95,7 +166,10 @@ impl Parser {
             }
 
             // Anything else starts a paragraph
-            _ => self.parse_paragraph(),
+            _ => {
+                print!(" paragraph\n");
+                self.parse_paragraph()
+            }
         }
     }
 
@@ -134,6 +208,7 @@ impl Parser {
     fn parse_paragraph(&mut self) -> Result<ast::Block, ParseError> {
         let mut inlines = Vec::new();
 
+
         loop {
             match self.peek() {
                 // blank line or end of file → paragraph is done
@@ -142,9 +217,17 @@ impl Parser {
                     break;
                 }
                 // a block-level # at the start of a new line ends the paragraph
-                Some(lexer::Token::Hash) => break,
+                Some(lexer::Token::Hash) => { 
+                    println!("Arm token hash, T{}", self.pos);
+                    break
+                }
 
-                _ => inlines.push(self.parse_inline()?),
+                _ => {
+                    println!("Reading inline T{}", self.pos);
+                    inlines.push(self.parse_inline()?);
+                    println!("SHOULD ADVANCE?")
+                    //self.advance();
+                }
             }
         }
 
@@ -157,6 +240,7 @@ impl Parser {
         let mut inlines = Vec::new();
 
         loop {
+            println!("Parsing inline {}", self.debug_current_position());
             match self.peek() {
                 None | Some(lexer::Token::RBracket) => {
                     self.eat(&lexer::Token::RBracket); // consume the closing ]
@@ -167,6 +251,9 @@ impl Parser {
                     // a newline inside [...] becomes a space
                     inlines.push(ast::Inline::Text(" ".into()));
                 }
+
+                // Some(lexer::Token::Colon) => { self.advance(); inlines.push(ast::Inline::Text(":".to_string())) }
+                // Some(lexer::Token::Comma) => { self.advance(); inlines.push(ast::Inline::Text(",".to_string())) }
                 _ => inlines.push(self.parse_inline()?),
             }
         }
@@ -177,13 +264,16 @@ impl Parser {
     // ── Single inline node ────────────────────────────────────────────────────
 
     fn parse_inline(&mut self) -> Result<ast::Inline, ParseError> {
+        println!("Parsing inline token {}", self.debug_current_position());
         match self.peek() {
             Some(lexer::Token::Text(_)) => {
+                println!("ARM");
                 if let Some(lexer::Token::Text(s)) = self.advance() {
                     Ok(ast::Inline::Text(s.clone()))
                 } else {
                     unreachable!()
                 }
+
             }
 
             // *bold content*
@@ -217,12 +307,33 @@ impl Parser {
 
             // #funcname — inline function call
             Some(lexer::Token::Hash) => {
+                println!("Parsing HASH!!!");
                 let fc = self.parse_func_call()?;
                 Ok(ast::Inline::FuncCall(fc))
             }
 
+            Some(lexer::Token::Colon) => {
+                self.advance();
+                Ok(ast::Inline::Text(":".to_string()))
+            }
+
+            Some(lexer::Token::Comma) => {
+                self.advance();
+                Ok(ast::Inline::Text(",".to_string()))
+            }
+
+            Some(lexer::Token::LParen) => {
+                self.advance();
+                Ok(ast::Inline::Text("(".to_string()))
+            }
+
+            Some(lexer::Token::RParen) => {
+                self.advance();
+                Ok(ast::Inline::Text(")".to_string()))
+            }
+
             other => Err(ParseError::new(format!(
-                "unexpected token in inline position: {:?}", other
+                "unexpected token ({}) in inline position: {:?}", self.debug_current_position(), other
             ))),
         }
     }
@@ -252,12 +363,17 @@ impl Parser {
     // Both the arg list (...) and the body [...] are optional.
 
     fn parse_func_call(&mut self) -> Result<ast::FuncCall, ParseError> {
+        println!("Starting to parse function call from {}", self.debug_current_position());
         self.advance(); // consume Hash
+        println!("Consumed Hash, now @ {}", self.debug_current_position());
+        
         let name = match self.advance() {
             Some(lexer::Token::Ident(n)) => n.clone(),
             _ => return Err(ParseError::new("expected function name after #")),
         };
 
+        println!("Parsed name to {}, now @ {}", name, self.debug_current_position());
+        
         // optional named args: (key: value, key: value)
         let args = if self.peek() == Some(&lexer::Token::LParen) {
             self.parse_args()?
@@ -265,6 +381,9 @@ impl Parser {
             vec![]
         };
 
+        println!("Parsed args to {:?}, now @ {}", args, self.debug_current_position());
+        
+        
         // optional body: [inline content]
         let body = self.parse_multiple_blocks();
         /*
@@ -283,19 +402,23 @@ impl Parser {
 
     fn parse_multiple_blocks(&mut self) -> Option<Vec<ast::Block>> {
         let mut paragraphs: Vec<ast::Block> = Vec::new();
+        println!("Parsing multiple blocks! {}", self.debug_current_position());
         loop {
             // let inlines: Option<Vec<ast::Inline>> = 
+            println!("\t ==== Iter {} ====", self.debug_current_position());
 
             match self.peek() {
                 Some(lexer::Token::LBracket) => {
                     self.advance(); // consume [
                     match self.parse_inlines() {
                         Ok(inlines_vec) => {
+                            println!("Success");
                             // `inlines_vec` is your Vec<ast::Inline>
                             let para = ast::Block::from(inlines_vec);
                             paragraphs.push(para);
                         }
                         Err(e) => {
+                            println!("Error");
                             // Handle the error here (e.g., log it, panic, or return an empty vec)
                             eprintln!("Error parsing inlines: {:?}", e);
                         }
@@ -367,13 +490,20 @@ impl Parser {
 
         Ok(args)
     }
+
+
+    // DEBUG
+    fn debug_current_position(&self) -> String {
+        format!("Current: T{} {:?}", self.pos, self.peek().unwrap_or(&lexer::Token::Text("THERE WAS NO TOKEN!".to_string())))
+    }
+
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Public entry point
 // ═════════════════════════════════════════════════════════════════════════════
 
-fn parse(input: &str) -> Result<ast::Document, ParseError> {
+pub fn parse(input: &str) -> Result<ast::Document, ParseError> {
     let tokens = lexer::tokenize(input);
     let mut parser = Parser::new(tokens);
     parser.parse_document()

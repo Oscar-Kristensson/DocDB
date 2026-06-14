@@ -1,0 +1,26 @@
+#header[Bevis]
+Bevisföring, satslogik och argumentation beskrivs mer utförligt i Sammanfattning av Matematik specialisering.
+
+#test[body]
+
+#h2[Matematikens grund]
+Matematiken är uppbyggd på grundläggande påståenden, axiom, som accepteras utan bevis och ligger till grund för matematisk bevisföring. Utifrån axiomen kan bevis, härledda slutsatser från givna premisser, användas för att härleda satser. Ett påstående inom matematiken kan vara sant eller falskt. En sats (theorem på engelska) är ett påstående som bevisats och därmed alltid är sant, exempelvis Pythagoras sats.
+
+#h3[Implikation och ekvivalens]
+Implikation och ekvivalens är metoder som används vid bevisföring. En implikation innebär att om någonting är sant leder det till att någonting annat är sant. Detta skrivs som $P => Q$, vilket utläses som "om P så Q" eller "P medför Q".
+
+En ekvivalens innebär att två påståenden måste vara sanna och falska samtidigt. Detta skrivs $P <=> Q$, vilket utläses som "P är ekvivalent med Q" eller "P om och endast om Q". En ekvivalens är ekvivalent med en implikation åt båda hållen, alltså "P medför Q och Q medför P".
+
+#info[Det är vanligt att implikationspilar felaktigt används istället för ekvivalenspilar i samband med bevisföring. Detta bör undvikas, men brukar inte ge poängavdrag i kursen matematik 5.]
+
+
+#h3[Bevistyper]
+#h4[Direkta bevis]
+Direkta bevis bygger på ett logiskt resonemang i ett eller flera steg som kommer fram till en slutsats. Dessa bygger på en premiss ($P$) som medför en slutsats ($Q$).
+#info[
+För att bevisa att ett påstående inte gäller räcker det att hitta endast ett motexempel.
+]
+
+
+
+#begin expected

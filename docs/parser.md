@@ -75,10 +75,10 @@ Each backend implements a simple visit(node) → string/bytes interface. This ke
 ## 5. DB Backend (the main target)
 Since the DB needs fast loading and interconnection, the output structure should:
 
-One file per document/node — named by a stable hash or slug
-Separate index files — mapping labels → file locations
-Inline metadata — each file stores its outgoing links so the viewer can build the graph without re-parsing
-Incremental compilation — only re-emit files whose source changed (compare content hash)
+- One file per document/node — named by a stable hash or slug
+- Separate index files — mapping labels → file locations
+- Inline metadata — each file stores its outgoing links so the viewer can build the graph without re-parsing
+- Incremental compilation — only re-emit files whose source changed (compare content hash)
 
 A good folder layout:
 db/
@@ -90,9 +90,9 @@ db/
 
 Key Design Decisions to Make
 
-Error recovery — should the parser keep going after a syntax error (yes, for a knowledge base tool)?
-Incremental parsing — tree-sitter style re-parsing of changed ranges, important for a live editor later
-Plugin system — how do custom #functions get registered and evaluated?
-Evaluation vs. markup — how much of #let/#if/#for do you support (full scripting like Typst, or just declarative markup)?
+- Error recovery — should the parser keep going after a syntax error (yes, for a knowledge base tool)?
+- Incremental parsing — tree-sitter style re-parsing of changed ranges, important for a live editor later
+- Plugin system — how do custom #functions get registered and evaluated?
+- Evaluation vs. markup — how much of #let/#if/#for do you support (full scripting like Typst, or just declarative markup)?
 
 The most consequential decision is how much of the code/scripting layer you implement — it defines the complexity ceiling of the whole compiler. Starting with pure markup + named function calls (no full expression evaluation) is a practical first milestone.

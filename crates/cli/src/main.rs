@@ -12,6 +12,7 @@ fn main() {
     
     #[cfg(debug_assertions)]
     parser::lexer::print_tokens(&tokens);
+
 }
 
 
@@ -25,5 +26,23 @@ mod tests {
         assert_eq!(result, 5);
     }
     */
+
+    
+
+    #[test]
+    fn test_document_parsing() {
+        let source = "#h2[Hello World]\nThis is an interesting document with a @referenceID and some #bold[bold text]";
+
+        println!("Tokenizing");
+        let tokens = parser::lexer::tokenize(source);
+        parser::lexer::print_tokens(&tokens);
+        
+        println!("Whole parse");
+        let document = parser::parser::parse(source).unwrap();
+
+        println!("Document: {}", document.to_string());
+        
+
+    }
 }
 

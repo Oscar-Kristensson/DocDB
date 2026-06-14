@@ -1,4 +1,4 @@
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum Token {
     Hash,
     Ident(String),
@@ -198,6 +198,33 @@ pub fn print_tokens(tokens: &Vec<Token>) {
         println!("  {:?}", token);
     }
 }
+
+
+
+// String prints
+
+impl Token {
+    pub fn to_string(self) -> String {
+        match self {
+            Token::Hash => "#".to_string(),
+            Token::Star => "*".to_string(),
+            Token::Underscore => "_".to_string(),
+            Token::LBracket => "[".to_string(),
+            Token::RBracket => "]".to_string(),
+            Token::LParen => "(".to_string(),
+            Token::RParen => ")".to_string(),
+            Token::Colon => ":".to_string(),
+            Token::Comma => ",".to_string(),
+            Token::LBrace => "{".to_string(),
+            Token::RBrace => "}".to_string(),
+            Token::Newline => "\n".to_string(),
+            // Ownership helper: takes the inner string out directly
+            Token::Ident(s) | Token::Text(s) => s,
+            Token::At(s) => format!("@{}", s),
+        }
+    }
+}
+
 
 #[cfg(test)]
 mod tests {

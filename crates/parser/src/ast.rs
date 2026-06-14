@@ -4,7 +4,19 @@
 #[derive(Debug)]
 pub struct Document {
     // pub metadata: Vec<MetaEntry>,   // #set / frontmatter key-value pairs
-    pub body:     Vec<Block>,       // top-level blocks, in order
+    pub body: Vec<Block>,       // top-level blocks, in order
+}
+
+impl Document {
+    pub fn to_string(&self) -> String {
+        let string = String::from("");
+        for block in &self.body {
+
+        };
+
+        string
+
+    }
 }
 
 // ── Block-level nodes ─────────────────────────────────────────────────────────
@@ -24,6 +36,8 @@ impl From<Vec<Inline>> for Block {
         Block::Paragraph(inlines)
     }
 }
+
+
 
 #[derive(Debug)]
 pub struct Heading {
@@ -136,3 +150,46 @@ fn example_ast() -> Document {
     }
 }
      */
+
+
+
+// String conversions
+impl Block {
+    pub fn to_string(&self) -> String {
+        let string: String = match self {
+            Block::Heading(Heading { level, body }) => {
+                format!("Heading (L{}): {:?}", level, body)
+            },
+            Block::Paragraph(body) => {
+                format!("Paragraph {:?}", body)
+            },
+            Block::CodeBlock(CodeBlock { language, content }) => {
+                let language: String = match language {
+                    Some(string) => string.clone(),
+                    None => String::from("Unkown"),
+                };
+                format!("CodeBlock (Language: {}): \n {:?}", language, content)
+            },
+            Block::List(List { ordered, items }) => {
+                format!("List (ordered: {}): {:?}", ordered, items)
+            },
+            Block::FuncCall(FuncCall { name, args, body }) => {
+                let mut body_buffer = String::from("");
+
+                if let Some(blocks) = body.as_ref() {
+                    for content in blocks {
+                        body_buffer += "Block \n";
+                        body_buffer += &content.to_string();
+                    }
+                    format!("{} ({:?}): {:?}", name, args, body_buffer)
+                } else {
+                    String::from("<Body: Empty>")
+                }
+            }
+        };
+
+            
+            
+        string
+    }
+}
