@@ -56,7 +56,6 @@ mod tests {
 
         if debug_write {
             fs::write("testtestout1.txt", &parsed_string).unwrap();
-            fs::write("testtestout2.txt", &parsed_string).unwrap();
         }
 
         assert_eq!(

@@ -332,6 +332,16 @@ impl Parser {
                 Ok(ast::Inline::Text(")".to_string()))
             }
 
+            Some(lexer::Token::RBracket) => {
+                self.advance();
+                Ok(ast::Inline::Text("]".to_string()))
+            }
+
+            Some(lexer::Token::LBracket) => {
+                self.advance();
+                Ok(ast::Inline::Text("[".to_string()))
+            }
+
             other => Err(ParseError::new(format!(
                 "unexpected token ({}) in inline position: {:?}", self.debug_current_position(), other
             ))),
