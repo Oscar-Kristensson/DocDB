@@ -1,8 +1,6 @@
 use crate::lexer;
 use crate::ast;
 
-//TEMP
-use std::backtrace::Backtrace;
 
 
 // ═════════════════════════════════════════════════════════════════════════════

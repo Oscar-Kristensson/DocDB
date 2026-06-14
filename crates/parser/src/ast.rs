@@ -76,7 +76,7 @@ pub enum Inline {
 #[derive(Debug)]
 pub struct Ref {
     pub label:    String,           // the raw label, e.g. "intro"
-    pub resolved: Option<NodeId>,   // filled in by the semantic pass
+    pub resolved: Option<NodeId>,   // filled in by the semantic pass (TBD)
 }
 
 // ── Function calls ────────────────────────────────────────────────────────────
