@@ -155,6 +155,7 @@ pub fn tokenize(input: &str) -> Vec<Token> {
             ')' => { lexer.advance(); Token::RParen }
             '{' => { lexer.advance(); Token::LBrace }
             '}' => { lexer.advance(); Token::RBrace }
+            '\r' => { lexer.advance(); continue; }
             '\n' => { lexer.advance(); Token::Newline }
             ',' => { lexer.advance(); Token::Comma }
             ':' => { lexer.advance(); Token::Colon }
