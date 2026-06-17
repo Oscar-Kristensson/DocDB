@@ -11,11 +11,7 @@ Other special characters are brackets: [ and ]
 
 #begin expected
 BLCK0header ([]): "Block \nParagraph [Text(\"Speical characters test\")]"
-BLCK1Paragraph [Text("\r")]
-BLCK2Paragraph [Text("This test is testing characters how characters such as commas work.\r")]
-BLCK3Paragraph [Text("\r")]
-BLCK4Paragraph [Text("Commas should be used between list items when creating lists"), Text(","), Text(" however colons should be used before the list.\r")]
-BLCK5Paragraph [Text("\r")]
-BLCK6Paragraph [Text("A good list"), Text(":"), Text(" Rust"), Text(","), Text(" C++ and Python\r")]
-BLCK7Paragraph [Text("\r")]
-BLCK8Paragraph [Text("A function in these languages are called for example like"), Text(":"), Text(" hello"), Italic([Text("world"), Text("("), Text(")"), Text("\r"), Text(" "), Text("\r"), Text(" "), Text("Other special characters are brackets"), Text(":"), Text(" "), Text("["), Text(" and "), Text("]"), Text("\r"), Text(" "), Text("\r"), Text(" ")])]
+BLCK1Paragraph [Text("This test is testing characters how characters such as commas work.\r")]
+BLCK2Paragraph [Text("Commas should be used between list items when creating lists"), Text(","), Text(" however colons should be used before the list.\r")]
+BLCK3Paragraph [Text("A good list"), Text(":"), Text(" Rust"), Text(","), Text(" C++ and Python\r")]
+BLCK4Paragraph [Text("A function in these languages are called for example like"), Text(":"), Text(" hello"), Italic([Text("world"), Text("("), Text(")"), Text(" "), Text(" "), Text("Other special characters are brackets"), Text(":"), Text(" "), Text("["), Text(" and "), Text("]"), Text(" "), Text(" ")])]

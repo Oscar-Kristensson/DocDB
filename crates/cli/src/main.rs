@@ -8,7 +8,7 @@ use generators::cgen::CodeGen;
 fn main() {
     println!("Current working dir: {}", std::env::current_dir().unwrap().display());
 
-    let source = match fs::read_to_string("crates/parser/tests/simple.test") {
+    let source = match fs::read_to_string("crates/parser/tests/escapeChar.test") {
         Ok(res) => res,
         Err(e) => panic!("File loading failed: {}", e)
     };

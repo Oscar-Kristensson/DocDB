@@ -116,10 +116,18 @@ impl Lexer {
     /// ```
     fn read_text(&mut self) -> String {
         let mut s = String::new();
-        while let Some(ch) = self.peek() {
+        while let Some(mut ch) = self.peek() {
             // Stop at any special character
             if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}'| '(' | ')' | ':' | ',' | '@' | '\n' ) {
                 break;
+            }
+
+            if matches!(ch, '\\') {
+                self.advance();
+                ch = match self.peek() {
+                    Some(char) => char,
+                    None => break,
+                }
             }
             s.push(ch);
             self.advance();

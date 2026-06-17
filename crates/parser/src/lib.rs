@@ -11,7 +11,9 @@ mod tests {
     use std::fs;
 
 
-    use super::*;
+    use crate::ast::Block::Paragraph;
+
+use super::*;
 
     struct TestDocumentData {
         test_data: String,
@@ -80,5 +82,40 @@ mod tests {
     fn it_works() {
         let result = add(2, 2);
         assert_eq!(result, 4);
+    }
+
+    #[test]
+    fn escape_character_test() {
+        let source = r"\#test This is an escape character test \@";
+        let document = parser::parse(source).unwrap();
+        println!("D{:?}", document);
+
+        assert_eq!(document.body.len(), 1);
+
+        let block = &document.body[0];
+
+
+        let paragraph = match &block {
+            Paragraph(p) => p,
+            _ => panic!("Text is expected to be a paragraph")
+        };
+
+        assert_eq!(paragraph.len(), 1);
+        
+        let text = match &paragraph[0] {
+            ast::Inline::Text(string) => string,
+            _ => panic!("Paragraph must contain text")
+        };
+
+        assert_eq!(text, &r"#test This is an escape character test @".to_string());
+        
+        
+
+
+
+        
+
+
+        
     }
 }
