@@ -1,3 +1,56 @@
+//! # DocDB — Parser Crate
+//!
+//! A compiler front end for a lightweight markup language with syntax
+//! inspired by [Typst](https://typst.app). This crate turns raw source
+//! text into a structured [`ast::Document`], which downstream tooling can
+//! then compile into different output targets (e.g. LaTeX, or the
+//! project's custom DocDB format).
+//!
+//! ## Pipeline
+//!
+//! ```text
+//! source text  ──▶  lexer::tokenize  ──▶  Vec<Token>  ──▶  parser::parse  ──▶  ast::Document
+//! ```
+//!
+//! - [`lexer`] — Converts raw text into a flat stream of [`lexer::Token`]s.
+//!   Handles plain text runs, formatting markers (`*`, `_`), structural
+//!   delimiters (`[`, `]`, `(`, `)`), references (`@label`), and escaping
+//!   via `\`.
+//! - [`parser`] — A hand-written recursive-descent parser that consumes the
+//!   token stream and builds the AST. Reports errors via [`parser::ParseError`]
+//!   with approximate line numbers and surrounding token context.
+//! - [`ast`] — Defines the tree structure produced by parsing: [`ast::Document`]
+//!   → [`ast::Block`] (headings, paragraphs, function calls, ...) →
+//!   [`ast::Inline`] (text, bold, italic, references, ...).
+//!
+//! ## Quick example
+//!
+//! ```ignore
+//! let source = "#h1[Hello]\nSee also @intro.";
+//! let doc = parser::parse(source)?;
+//! ```
+//!
+//! ## Syntax at a glance
+//!
+//! | Syntax                  | Produces                          |
+//! |--------------------------|------------------------------------|
+//! | `#h1[...]` – `#h6[...]`  | [`ast::Block::Heading`]            |
+//! | `*text*`                 | [`ast::Inline::Bold`]               |
+//! | `_text_`                 | [`ast::Inline::Italic`]             |
+//! | `@label`                 | [`ast::Inline::Ref`]                |
+//! | `#name(key: val)[body]`  | [`ast::Block::FuncCall`] / [`ast::Inline::FuncCall`] |
+//!
+//! See [`parser`] for full parsing behavior and [`ast`] for the complete
+//! node reference.
+//!
+//! ## Status
+//!
+//! This crate currently implements the lexer and parser only. Some AST
+//! nodes — [`ast::Block::CodeBlock`], [`ast::Block::List`], and
+//! [`ast::Block::BlockMath`] — are defined but not yet produced by the
+//! parser. Output generation (LaTeX, knowledge DB) and the reader
+//! framework live outside this crate and are not yet implemented.
+
 pub mod lexer;
 pub mod ast;
 pub mod parser;
