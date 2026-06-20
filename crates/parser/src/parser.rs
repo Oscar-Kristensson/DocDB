@@ -73,7 +73,10 @@ impl Parser {
 
 
             body.push(block.map_err(|mut e| {
+                // If the parsing errored, add context about the error
                 eprintln!("Error occured {:?}", self.tokens[self.pos]);
+                
+                // Count lines
                 let mut line_number = 1;
                 for i in 0..self.pos {
                     if self.tokens[i] == lexer::Token::Newline { line_number += 1; }
@@ -83,7 +86,6 @@ impl Parser {
                     Approximate line number: {} \n\
                     Previous token: {} \n\
                     Current token: {} \n\
-                    \
                     ", 
                     self.pos, 
                     line_number, 
@@ -101,6 +103,7 @@ impl Parser {
 
                 // Adding context
                 e.message += &format!("\nAdditional context: \n{}", context_string);
+                e.set_line_number(line_number);
                 e
             })?);
 

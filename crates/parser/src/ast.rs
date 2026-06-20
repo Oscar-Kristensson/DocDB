@@ -157,11 +157,24 @@ pub struct NodeId(pub String);
 #[derive(Debug)]
 pub struct ParseError {
     pub message: String,
+    line_number: u64, // 0 indicates unkown
 }
 
 impl ParseError {
     pub fn new(msg: impl Into<String>) -> Self {
-        ParseError { message: msg.into() }
+        ParseError { message: msg.into(), line_number: 0 }
+    }
+
+    pub fn get_line_number(&self) -> Option<u64> {
+        if self.line_number == 0 {
+            None
+        } else {
+            Some(self.line_number)
+        }
+    }
+    
+    pub fn set_line_number(&mut self, line_number: u64) {
+        self.line_number = line_number;
     }
 }
 
