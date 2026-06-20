@@ -8,3 +8,6 @@ web/src/wasm/
 
 crates/parser/testtestout1.txt
 crates/parser/testtestout2.txt
+
+
+scripts/__pycache__

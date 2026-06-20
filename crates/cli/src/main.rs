@@ -22,6 +22,7 @@ fn main() {
         }
     };
 
+    #[cfg(debug_assertions)]
     parser::lexer::print_tokens(&tokens);
 
     // Markdown test
