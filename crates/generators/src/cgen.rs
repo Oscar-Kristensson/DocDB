@@ -18,6 +18,7 @@ pub trait CodeGen {
             parser::ast::Block::CodeBlock(cb)      => self.emit_code_block(cb),
             parser::ast::Block::List(l)                 => self.emit_list(l),
             parser::ast::Block::FuncCall(fc)        => self.emit_func_call_block(fc),
+            parser::ast::Block::BlockMath(bm)      => self.emit_block_math(bm),
         }
     }
 
@@ -30,6 +31,7 @@ pub trait CodeGen {
             parser::ast::Inline::Code(s)            => self.emit_inline_code(s),
             parser::ast::Inline::Ref(r)                => self.emit_ref(r),
             parser::ast::Inline::FuncCall(fc)     => self.emit_func_call_inline(fc),
+            parser::ast::Inline::InlineMath(im)     => self.emit_inline_math(im),
         }
     }
 
@@ -38,10 +40,12 @@ pub trait CodeGen {
     fn emit_paragraph(&mut self, inlines: &[parser::ast::Inline]) -> String;
     fn emit_code_block(&mut self, cb: &parser::ast::CodeBlock) -> String;
     fn emit_list(&mut self, list: &parser::ast::List) -> String;
+    fn emit_block_math(&mut self, list: &parser::ast::Math) -> String;
     fn emit_text(&mut self, s: &str) -> String;
     fn emit_bold(&mut self, inlines: &[parser::ast::Inline]) -> String;
     fn emit_italic(&mut self, inlines: &[parser::ast::Inline]) -> String;
     fn emit_inline_code(&mut self, s: &str) -> String;
+    fn emit_inline_math(&mut self, s: &str) -> String;
     fn emit_ref(&mut self, r: &parser::ast::Ref) -> String;
 
     // -- Optional: targets override only what they support --

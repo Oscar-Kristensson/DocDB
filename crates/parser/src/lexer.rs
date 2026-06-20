@@ -1,3 +1,5 @@
+use crate::ast;
+
 #[derive(Debug, PartialEq, Clone)]
 pub enum Token {
     Hash,
@@ -9,6 +11,7 @@ pub enum Token {
     RBracket,
     LParen,
     RParen,
+    Math(ast::Math),
     Colon,
     Comma,
     LBrace,
@@ -16,6 +19,9 @@ pub enum Token {
     At(String), // @label references
     Newline,
 }
+
+
+pub const ESCAPE_CHAR: char = '\\';
 
 struct Lexer {
     input: Vec<char>,
@@ -39,6 +45,12 @@ impl Lexer {
         let ch = self.input.get(self.pos).copied();
         self.pos += 1;
         ch
+    }
+
+    fn advance_step(&mut self, steps: u64) {
+        for _ in 0..steps {
+            self.advance();
+        }    
     }
 
     /// Reads an identifier from the current position in the token stream.
@@ -118,11 +130,11 @@ impl Lexer {
         let mut s = String::new();
         while let Some(mut ch) = self.peek() {
             // Stop at any special character
-            if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}'| '(' | ')' | ':' | ',' | '@' | '\n' ) {
+            if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}'| '(' | ')' | ':' | ',' | '@' | '\n' | '$' ) {
                 break;
             }
 
-            if matches!(ch, '\\') {
+            if matches!(ch, ESCAPE_CHAR) {
                 self.advance();
                 ch = match self.peek() {
                     Some(char) => char,
@@ -134,9 +146,46 @@ impl Lexer {
         }
         s
     }
+
+    fn read_until(&mut self, stop_char: char) -> String {
+        let mut s = String::new();
+
+        while let Some(ch) = self.peek() {
+            match ch {
+                c if c == stop_char => {
+                    return s;
+                },
+
+                ESCAPE_CHAR => {
+                    // Handle escape logic
+                    self.advance();
+                    match self.peek() {
+                        Some(char) => s.push(char),
+                        None => {
+                            self.advance();
+                            return s
+                        },
+                    }
+
+                    self.advance();
+                },
+
+                _ => {
+                    // Handle normal char
+                    s.push(ch);
+                    self.advance();
+                }
+            }
+        }
+
+        // Safe fallback: If the stream ends without hitting `stop_char`, 
+        // return the string we built instead of panicking.        
+        s
+    }
+
 }
 
-pub fn tokenize(input: &str) -> Vec<Token> {
+pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
 
@@ -159,18 +208,68 @@ pub fn tokenize(input: &str) -> Vec<Token> {
             '_' => { lexer.advance(); Token::Underscore }
             '[' => { lexer.advance(); Token::LBracket }
             ']' => { lexer.advance(); Token::RBracket }
+
             '(' => { lexer.advance(); Token::LParen }
             ')' => { lexer.advance(); Token::RParen }
             '{' => { lexer.advance(); Token::LBrace }
             '}' => { lexer.advance(); Token::RBrace }
-            '\r' => { lexer.advance(); continue; }
-            '\n' => { lexer.advance(); Token::Newline }
+            '\n' => {
+                lexer.advance();
+                Token::Newline
+            }
+            '\r' => {
+                lexer.advance();
+                // If it's \r\n, consume the \n as part of the same newline sequence
+                if let Some('\n') = lexer.peek() {
+                    lexer.advance();
+                }
+                Token::Newline // Both \r and \r\n result in a Newline token
+            }
             ',' => { lexer.advance(); Token::Comma }
             ':' => { lexer.advance(); Token::Colon }
             '@' => {
                 lexer.advance();
                 let label = lexer.read_ident();
                 Token::At(label)
+            }
+
+            '$' => { 
+                lexer.advance();
+
+                match lexer.peek() {
+                    // Block math, checks for second '$'
+                    Some('$') => {
+                        // Handled the specific '$' character
+                        lexer.advance();
+                        let raw_math = lexer.read_until('$');
+
+                        // Eat the double dollar sign
+                        lexer.advance_step(2);
+
+                        Token::Math(ast::Math {
+                            content: raw_math,
+                            id: Some(ast::NodeId("".to_string())),
+                            label: None,
+
+                        })
+
+                    }
+
+                    // Inline math
+                    Some(_) => {
+                        // Handled any other character (digits, whitespace, punctuation)
+                        let raw_math = lexer.read_until('$');
+                        lexer.advance();
+                        Token::Math(ast::Math {
+                            content: raw_math,
+                            id: None, // since it is inline
+                            label: None,
+                        })
+                    }
+                    None => {
+                        return Err(ast::ParseError::new("Unterminated inline math block at EOF"));
+                    }
+                }
             }
 
             // If it is not a syntactiaclly important token, read as text
@@ -186,7 +285,7 @@ pub fn tokenize(input: &str) -> Vec<Token> {
         tokens.push(token);
     }
 
-    tokens
+    Ok(tokens)
 }
 
 
@@ -218,6 +317,7 @@ impl Token {
             // Ownership helper: takes the inner string out directly
             Token::Ident(s) | Token::Text(s) => s,
             Token::At(s) => format!("@{}", s),
+            Token::Math(s) => format!("Math({})", s.content),
         }
     }
 }
@@ -229,7 +329,7 @@ mod tests {
 
     #[test]
     fn test_function_call() {
-        let tokens = tokenize("#heading[Hello]");
+        let tokens = tokenize("#heading[Hello]").unwrap();
         assert_eq!(tokens, vec![
             Token::Hash,
             Token::Ident("heading".to_string()),
@@ -241,7 +341,7 @@ mod tests {
 
     #[test]
     fn test_bold() {
-        let tokens = tokenize("*bold*");
+        let tokens = tokenize("*bold*").unwrap();
         assert_eq!(tokens, vec![
             Token::Star,
             Token::Text("bold".to_string()),
@@ -251,7 +351,7 @@ mod tests {
 
     #[test]
     fn test_reference() {
-        let tokens = tokenize("@my-label");
+        let tokens = tokenize("@my-label").unwrap();
         assert_eq!(tokens, vec![
             Token::At("my-label".to_string()),
         ]);

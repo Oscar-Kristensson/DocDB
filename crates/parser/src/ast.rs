@@ -34,6 +34,7 @@ pub enum Block {
     CodeBlock(CodeBlock),
     List(List),
     FuncCall(FuncCall),         // e.g. #figure[...] used at block level
+    BlockMath(Math)
 }
 
 impl From<Vec<Inline>> for Block {
@@ -62,6 +63,19 @@ pub struct List {
     pub items:   Vec<Vec<Block>>,   // each item can itself contain blocks
 }
 
+#[derive(Debug, Serialize, PartialEq, Clone)]
+pub struct Math {
+    pub content: String,
+    pub id: Option<NodeId>, // none if it is inline
+    pub label: Option<String>, 
+}
+
+impl Math {
+    pub fn is_block(&self) -> bool {
+        self.id.is_some()
+    }
+}
+
 // ── Inline nodes ──────────────────────────────────────────────────────────────
 // These flow horizontally inside a paragraph or heading.
 
@@ -71,6 +85,7 @@ pub enum Inline {
     Bold(Vec<Inline>),          // *...*
     Italic(Vec<Inline>),        // _..._
     Code(String),               // `...`
+    InlineMath(String),         // $...$
     Ref(Ref),                   // @some-label
     FuncCall(FuncCall),         // #link[...] used inline
 }
@@ -117,8 +132,39 @@ pub struct MetaEntry {
 
 /// Stable identifier for a node in the knowledge DB.
 /// Could be a content hash, a slug, or a UUID.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, PartialEq, Clone)]
 pub struct NodeId(pub String);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ── Errors  ───────────────────────────────────────────────────────────────────
+
+#[derive(Debug)]
+pub struct ParseError {
+    pub message: String,
+}
+
+impl ParseError {
+    pub fn new(msg: impl Into<String>) -> Self {
+        ParseError { message: msg.into() }
+    }
+}
+
 
 /*
 // ═════════════════════════════════════════════════════════════════════════════
@@ -191,6 +237,19 @@ impl Block {
                     String::from("<Body: Empty>")
                 }
             }
+
+            Block::BlockMath(math) => { // Math { content, id, label}
+                assert!(math.is_block(), "The math must be a block since it is in the block enum");
+                
+
+                let label_string = match &math.label {
+                    Some(string) => string,
+                    None => &"No label".to_string(),
+                };
+
+                format!("(id: {}, label: {}): {}", math.id.as_ref().expect("Should ").0, label_string, math.content)
+            },
+
         };
 
             

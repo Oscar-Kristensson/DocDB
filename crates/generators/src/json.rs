@@ -65,6 +65,7 @@ impl JsonGen {
             }
             parser::ast::Block::List(l) => self.list_to_json(l),
             parser::ast::Block::FuncCall(fc) => self.func_call_to_json(fc),
+            parser::ast::Block::BlockMath(bm) => self.block_math_to_json(bm),
         }
     }
 
@@ -92,6 +93,7 @@ impl JsonGen {
             }),
             parser::ast::Inline::Ref(r) => self.ref_to_json(r),
             parser::ast::Inline::FuncCall(fc) => self.func_call_to_json(fc),
+            parser::ast::Inline::InlineMath(im) => self.inline_math_to_json(im),
         }
     }
 
@@ -140,6 +142,22 @@ impl JsonGen {
             "name": fc.name,
             "args": args,
             "body": body,
+        })
+    }
+
+    fn block_math_to_json(&mut self, bm: &parser::ast::Math) -> Value {
+        json!({
+            "type":     "block_math",
+            "content":  &bm.content,
+            "label":    &bm.label,
+            "id":       &bm.id,
+        })
+    }
+
+    fn inline_math_to_json(&mut self, im: &String) -> Value {
+        json!({
+            "type":     "inline_math",
+            "content":    im,
         })
     }
 
@@ -224,6 +242,24 @@ impl CodeGen for JsonGen {
             "body": self.inlines_to_json(inlines),
         }))
         .unwrap_or_default()
+    }
+
+    fn emit_block_math(&mut self, bm: &parser::ast::Math) -> String {
+        serde_json::to_string(&json!({
+            "type": "block_math",
+            "body": &self.block_math_to_json(bm),
+        }))
+        .unwrap_or_default()
+        
+    }
+
+    fn emit_inline_math(&mut self, s: &str) -> String {
+        serde_json::to_string(&json!({
+            "type": "inline_math",
+            "body": &self.inline_math_to_json(&s.to_string()),
+        }))
+        .unwrap_or_default()
+        
     }
 
     fn emit_italic(&mut self, inlines: &[parser::ast::Inline]) -> String {

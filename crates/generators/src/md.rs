@@ -34,4 +34,11 @@ impl cgen::CodeGen for MarkdownGen {
     }
     fn emit_inline_code(&mut self, s: &str) -> String { format!("`{}`", s) }
     fn emit_ref(&mut self, r: &parser::ast::Ref) -> String { format!("[{}](#{})", r.label, r.label) }
+    fn emit_block_math(&mut self, bm: &parser::ast::Math) -> String {
+        format!("$$\n{}\n$$", bm.content)
+    }
+    fn emit_inline_math(&mut self, bm: &str) -> String {
+        format!("${}$", bm)
+    }
+
 }
