@@ -1,14 +1,14 @@
 use std::fs;
 
 use generators::cgen::CodeGen;
-
+use std::time::Instant;
 
 
 
 fn main() {
     println!("Current working dir: {}", std::env::current_dir().unwrap().display());
 
-    let source = match fs::read_to_string("crates/parser/tests/general.test") {
+    let source = match fs::read_to_string("crates/parser/tests/simple.test") {
         Ok(res) => res,
         Err(e) => panic!("File loading failed: {}", e)
     };
@@ -26,6 +26,8 @@ fn main() {
     parser::lexer::print_tokens(&tokens);
 
     // Markdown test
+    let start_parsing = Instant::now();
+
     let document = match parser::parser::parse(&source) {
         Ok(doc) => doc,
         Err(e) => {
@@ -35,11 +37,24 @@ fn main() {
     };
 
 
+    let parsing_time = start_parsing.elapsed();
+    
+    
+    let start_generation_md = Instant::now();
     let md_string = generators::md::MarkdownGen.generate(&document);
-    let json_string = generators::json::JsonGen.generate(&document);
-
     fs::write("output.md", md_string).unwrap();
+    let generation_time_md = start_generation_md.elapsed();
+    
+    let start_generation_json = Instant::now();
+    let json_string = generators::json::JsonGen.generate(&document);
     fs::write("output.json", json_string).unwrap();
+    let generation_time_json = start_generation_json.elapsed();
+
+
+    println!("Benchmark times\nParsing: \t \t {} µs \nMarkdown generation:\t {} µs \nJSON generation:\t {} µs", parsing_time.as_nanos()/1000, generation_time_md.as_nanos()/1000, generation_time_json.as_nanos()/1000);
+
+
+
 
 
 

@@ -1,6 +1,6 @@
 import os
 import utils
-
+import time
 import shutil
 import subprocess
 import zipfile
@@ -39,15 +39,22 @@ def cargoBuild():
     
 
 def compressFolder():
+    print("Compressing -> ZIP...", end="")
     utils.zip_folder(f"{BASE_PATH}/build", f"{BASE_PATH}/dist/docdb.zip", compression=zipfile.ZIP_LZMA)
-    utils.tar_folder(f"{BASE_PATH}/build", f"{BASE_PATH}/dist/docdb.tar", preset=9)
+    print("finished")
 
+    print("Compressing -> TAR...", end="")
+    utils.tar_folder(f"{BASE_PATH}/build", f"{BASE_PATH}/dist/docdb.tar", preset=9)
+    print("finished")
 
 
 
 
 def package():
     print(utils.getInfo())
+    start_time = time.perf_counter_ns()
+
+
     # Ensure that the CWD is correct
     FILEMUSTEXIST = "README.md"
     if not os.path.isfile(FILEMUSTEXIST):
@@ -58,11 +65,21 @@ def package():
     utils.printDivider("Creating application folder structure")
     createFolderStructure()
     
+    utils.printDivider("Building binaries")
     cargoBuild()
 
+    utils.printDivider("Preparing files")
     copyFiles()
 
+    compressingFolder = time.perf_counter_ns()
+    utils.printDivider("Compressing folders")
     compressFolder()
+    duration = time.perf_counter_ns() - compressingFolder
+    print(f"Succesfully finished compressing in {round(duration)/10e6} ms")
+
+
+    duration = time.perf_counter_ns() - start_time
+    print(f"Succesfully finished packaging in {round(duration)/10e6} ms")
 
     
 
