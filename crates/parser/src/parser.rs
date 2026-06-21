@@ -137,7 +137,7 @@ impl Parser {
                 }
             }
 
-            Some(lexer::Token::Math(math)) if math.is_block() => {
+            Some(lexer::Token::Math(math)) if math.is_block => {
                 let math_content = math.clone();
                 self.advance();
                 Ok(ast::Block::BlockMath(math_content))
@@ -173,9 +173,7 @@ impl Parser {
         
 
         let args = if matches!(self.peek(), Some(lexer::Token::LParen)) {
-            println!("Args! {}", self.debug_current_position());
             let parsed = self.parse_args()?;
-            println!("Args: {:?}", parsed);
             parsed
         } else {
             Vec::new()
@@ -343,7 +341,7 @@ impl Parser {
                 let content = math.content.clone(); 
                 
                 // Make sure that block level math is not inline
-                if math.is_block() {
+                if math.is_block {
                     return Err(
                         ast::ParseError::new(format!("unexpected block level math in inline position {}", content))
                     );

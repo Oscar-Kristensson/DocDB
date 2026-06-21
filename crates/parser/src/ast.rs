@@ -73,11 +73,6 @@ pub struct Math {
     pub is_block: bool,
 }
 
-impl Math {
-    pub fn is_block(&self) -> bool {
-        self.id.is_some()
-    }
-}
 
 // ── Inline nodes ──────────────────────────────────────────────────────────────
 // These flow horizontally inside a paragraph or heading.
@@ -256,7 +251,7 @@ impl Block {
             }
 
             Block::BlockMath(math) => { // Math { content, id, label}
-                assert!(math.is_block(), "The math must be a block since it is in the block enum");
+                assert!(math.is_block, "The math must be a block since it is in the block enum");
                 
 
                 let label_string = match &math.label {

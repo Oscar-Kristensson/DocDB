@@ -56,25 +56,9 @@ impl JsonGen {
                 .collect(),
         );
 
-        // Errors are collected, not fatal (see semantic::resolve) — a
-        // document with e.g. a dangling @ref still produces a usable tree.
-        // Surfacing them lets the viewer render a broken-link indicator
-        // instead of silently showing `resolved: null` with no explanation.
-        let errors: Vec<Value> = doc
-            .errors
-            .iter()
-            .map(|e| {
-                json!({
-                    "message": e.message,
-                    "node_id": e.node_id.as_ref().map(|id| &id.0),
-                })
-            })
-            .collect();
-
         json!({
             "blocks": blocks,
             "symbol_table": symbol_table,
-            "errors": errors,
         })
     }
 

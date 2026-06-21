@@ -1,11 +1,15 @@
 use std::fs;
-
+mod pretty_print;
 use generators::cgen::CodeGen;
 use std::time::Instant;
 
 
 
 fn main() {
+    pretty_print::heading1("Document DB Compiler");
+    pretty_print::heading2("Information");
+
+
     println!("Current working dir: {}", std::env::current_dir().unwrap().display());
 
     let source = match fs::read_to_string("crates/parser/tests/general.test") {
@@ -22,10 +26,9 @@ fn main() {
         }
     };
 
-    #[cfg(debug_assertions)]
-    parser::lexer::print_tokens(&tokens);
-
     // Markdown test
+    pretty_print::heading2("Parsing");
+
     let start_parsing = Instant::now();
 
     let document = match parser::parser::parse(&source) {
@@ -48,18 +51,23 @@ fn main() {
     let generation_time_md = start_generation_md.elapsed();
     
     
-    
+    pretty_print::heading2("Semantic");
+
     let document2 = parser::semantic::resolve(document);
+
+    pretty_print::heading2("Generation");
     
     let start_generation_json = Instant::now();
     let mut generator = generators::json::JsonGen::new();
     let json_string = generator.generate_pretty(&document2);
     
+    pretty_print::heading2("File IO");
     fs::write("output.json", json_string).unwrap();
     let generation_time_json = start_generation_json.elapsed();
-
-
-    println!("Benchmark times\nParsing: \t \t {} µs \nMarkdown generation:\t {} µs \nJSON generation:\t {} µs", parsing_time.as_nanos()/1000, generation_time_md.as_nanos()/1000, generation_time_json.as_nanos()/1000);
+    
+    
+    pretty_print::heading2("Benchmarking");
+    println!("Parsing: \t \t {} µs \nMarkdown generation:\t {} µs \nJSON generation:\t {} µs", parsing_time.as_nanos()/1000, generation_time_md.as_nanos()/1000, generation_time_json.as_nanos()/1000);
 
 
 
