@@ -9,7 +9,7 @@
 //! ## Pipeline
 //!
 //! ```text
-//! source text  ──▶  lexer::tokenize  ──▶  Vec<Token>  ──▶  parser::parse  ──▶  ast::Document
+//! source text  ──▶  lexer::tokenize  ──▶  Vec<Token>  ──▶  parser::parse  ──▶  ast::Document  ──▶  ast::Document
 //! ```
 //!
 //! - [`lexer`] — Converts raw text into a flat stream of [`lexer::Token`]s.
@@ -54,6 +54,8 @@
 pub mod lexer;
 pub mod ast;
 pub mod parser;
+pub mod registry;
+pub mod semantic;
 
 pub fn add(left: u64, right: u64) -> u64 {
     left + right

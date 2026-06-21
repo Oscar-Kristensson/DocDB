@@ -37,6 +37,8 @@ fn main() {
     };
 
 
+
+
     let parsing_time = start_parsing.elapsed();
     
     
@@ -45,8 +47,14 @@ fn main() {
     fs::write("output.md", md_string).unwrap();
     let generation_time_md = start_generation_md.elapsed();
     
+    
+    
+    let document2 = parser::semantic::resolve(document);
+    
     let start_generation_json = Instant::now();
-    let json_string = generators::json::JsonGen.generate(&document);
+    let mut generator = generators::json::JsonGen::new();
+    let json_string = generator.generate_pretty(&document2);
+    
     fs::write("output.json", json_string).unwrap();
     let generation_time_json = start_generation_json.elapsed();
 

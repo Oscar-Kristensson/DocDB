@@ -1,4 +1,7 @@
+#h1(label: "Good label")[Test]
 This is a test $4 dot 5$
 
 
+#h2[Block level math]
+Block level math is used when the math should create a separate block instead of being inline in the paragraph
 $$ 4 dot 5 sqrt(3) * 3 $$ 

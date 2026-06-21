@@ -251,7 +251,6 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                             id: None,
                             label: None,
                             is_block: true,
-
                         })
 
                     }

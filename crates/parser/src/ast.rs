@@ -47,8 +47,10 @@ impl From<Vec<Inline>> for Block {
 
 #[derive(Debug, Serialize)]
 pub struct Heading {
-    pub level: u8,          // 1–6
-    pub body:  Vec<Inline>,
+    pub level:  u8,                 // 1–6
+    pub body:   Vec<Inline>,
+    pub id:     Option<NodeId>,     // assigned by semantic pass
+    pub label:  Option<String>      // explicit or auto-slug
 }
 
 #[derive(Debug, Serialize)]
@@ -105,6 +107,7 @@ pub struct FuncCall {
     pub name:   String,
     pub args:   Vec<Arg>,           // positional or named arguments
     pub body:   Option<Vec<Block>>, // the [...] content blocks, if present
+    pub id:     Option<NodeId>
 }
 
 #[derive(Debug, Serialize)]
@@ -222,8 +225,8 @@ fn example_ast() -> Document {
 impl Block {
     pub fn to_string(&self) -> String {
         let string: String = match self {
-            Block::Heading(Heading { level, body }) => {
-                format!("Heading (L{}): {:?}", level, body)
+            Block::Heading(Heading { level, body, id, label }) => {
+                format!("Heading (L{}, id: {:?}, label: {:?}): {:?}", level, id, label, body)
             },
             Block::Paragraph(body) => {
                 format!("Paragraph {:?}", body)
@@ -238,7 +241,7 @@ impl Block {
             Block::List(List { ordered, items }) => {
                 format!("List (ordered: {}): {:?}", ordered, items)
             },
-            Block::FuncCall(FuncCall { name, args, body }) => {
+            Block::FuncCall(FuncCall { name, args, body, id:_ }) => {
                 let mut body_buffer = String::from("");
 
                 if let Some(blocks) = body.as_ref() {
@@ -274,5 +277,37 @@ impl Block {
             
             
         string
+    }
+}
+
+
+
+
+
+/// Converts a vector of Inline elements into a single plain text String.
+pub fn inlines_to_plain_text(inlines: &[Inline]) -> String {
+    let mut buffer = String::new();
+    append_inlines_to_buf(inlines, &mut buffer);
+    buffer
+}
+
+/// Helper function to prevent unnecessary allocations by reusing a string buffer.
+fn append_inlines_to_buf(inlines: &[Inline], buf: &mut String) {
+    for inline in inlines {
+        match inline {
+            Inline::Text(text) | Inline::Code(text) | Inline::InlineMath(text) => {
+                buf.push_str(text);
+            }
+            Inline::Bold(nested) | Inline::Italic(nested) => {
+                append_inlines_to_buf(nested, buf);
+            }
+            Inline::Ref(reference) => {
+                // Adjust based on your actual Ref struct definition
+                buf.push_str(&format!("@{}", reference.label));
+            }
+            Inline::FuncCall(_func) => {
+                // Handle or skip function calls as needed
+            }
+        }
     }
 }

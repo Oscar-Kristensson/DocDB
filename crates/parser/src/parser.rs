@@ -170,6 +170,23 @@ impl Parser {
             _ => 1,
         };
 
+        
+
+        let args = if matches!(self.peek(), Some(lexer::Token::LParen)) {
+            println!("Args! {}", self.debug_current_position());
+            let parsed = self.parse_args()?;
+            println!("Args: {:?}", parsed);
+            parsed
+        } else {
+            Vec::new()
+        };
+
+
+        let label = args.iter().find_map(|arg| match arg {
+        ast::Arg::Named { key, value } if key == "label" => Some(value),
+        _ => None,
+        });
+
         // expect [
         if !self.eat(&lexer::Token::LBracket) {
             return Err(ast::ParseError::new(format!("expected '[' after #{}", name)));
@@ -177,7 +194,17 @@ impl Parser {
 
         let body = self.parse_inlines()?; // reads until ]
 
-        Ok(ast::Block::Heading(ast::Heading { level, body }))
+        // Auto-slag a label if a label was not provided
+        let label = match label {
+            Some(value) => match value {
+                ast::Value::Str(string) => Some(string.clone()),
+                _ => return Err(ast::ParseError::new(format!("The heading must have a string as a label")))
+            },
+            None => None
+        };
+
+
+        Ok(ast::Block::Heading(ast::Heading { level, body, id: None, label }))
     }
 
     // ── Paragraph ────────────────────────────────────────────────────────────
@@ -386,7 +413,7 @@ impl Parser {
             
         */
 
-        Ok(ast::FuncCall { name, args, body })
+        Ok(ast::FuncCall { name, args, body, id: None })
     }
 
 
