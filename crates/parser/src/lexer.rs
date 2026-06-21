@@ -248,8 +248,9 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
 
                         Token::Math(ast::Math {
                             content: raw_math,
-                            id: Some(ast::NodeId("".to_string())),
+                            id: None,
                             label: None,
+                            is_block: true,
 
                         })
 
@@ -262,8 +263,9 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                         lexer.advance();
                         Token::Math(ast::Math {
                             content: raw_math,
-                            id: None, // since it is inline
+                            id: None,
                             label: None,
+                            is_block: false,
                         })
                     }
                     None => {

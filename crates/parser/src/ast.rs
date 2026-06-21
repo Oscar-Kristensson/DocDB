@@ -66,8 +66,9 @@ pub struct List {
 #[derive(Debug, Serialize, PartialEq, Clone)]
 pub struct Math {
     pub content: String,
-    pub id: Option<NodeId>, // none if it is inline
+    pub id: Option<NodeId>,
     pub label: Option<String>, 
+    pub is_block: bool,
 }
 
 impl Math {
@@ -259,8 +260,13 @@ impl Block {
                     Some(string) => string,
                     None => &"No label".to_string(),
                 };
+                
+                let id_string = match &math.id {
+                    Some(value) => &value.0,
+                    None => &String::new(),
+                };
 
-                format!("(id: {}, label: {}): {}", math.id.as_ref().expect("Should ").0, label_string, math.content)
+                format!("(id: {}, label: {}): {}", id_string, label_string, math.content)
             },
 
         };

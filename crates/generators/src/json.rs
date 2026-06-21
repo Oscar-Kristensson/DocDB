@@ -99,11 +99,17 @@ impl JsonGen {
 
     fn ref_to_json(&self, r: &parser::ast::Ref) -> Value {
         // `resolved` is an Option<NodeId>; serialise the inner String when present.
-        let resolved = r.resolved.as_ref().map(|n| &n.0);
+        let resolved = r.resolved.as_ref().map(|n| n);
+
+        let resolved_string_id = match resolved {
+            Some(value) => Some(&value.0),
+            None => None,
+        };
+
         json!({
             "type":     "ref",
             "label":    r.label,
-            "resolved": resolved,
+            "resolved": resolved_string_id,
         })
     }
 

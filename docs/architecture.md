@@ -89,6 +89,16 @@ A few structural notes:
 - **`NodeId(String)`** is the one piece of vocabulary shared with the (not-yet-built) knowledge DB: it's a stable identifier — content hash, slug, or UUID, left open — that the DB format will use to address nodes, and that reference resolution will eventually populate.
 - **`Value::Content(Vec<Block>)`** anticipates function arguments that are themselves rich content (not just strings), though `parse_args` doesn't yet construct this variant — today, all argument values are parsed as `Value::Str`.
 
+## The database architecture
+The database consists of multiple "books", which contains the information in a book-like style for a course, subject och similar. The books then have chapters, which in turn are split into chunks. The database also has the following components:
+
+- Formula handbook (TBD) with sharable equations etc
+
+
+
+
+
+
 ## What doesn't exist yet
 
 Being explicit about this so the architecture doc doesn't overstate the system:
