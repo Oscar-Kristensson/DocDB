@@ -1,11 +1,21 @@
 use crate::cgen;
+
 pub struct MarkdownGen;
 
 impl cgen::CodeGen for MarkdownGen {
     fn emit_heading(&mut self, h: &parser::ast::Heading) -> String {
         let prefix = "#".repeat(h.level as usize);
         let body = self.emit_inlines(&h.body);
-        format!("{} {}\n\n", prefix, body)
+        // Headings render with an explicit {#slug} anchor when a label is
+        // known (filled in by semantic::resolve), so emit_ref's `#{label}`
+        // links actually land somewhere. Most Markdown renderers (e.g.
+        // GitHub, kramdown, pandoc) auto-slugify headings already, but this
+        // makes the anchor match our own label exactly rather than relying
+        // on the renderer's slugification agreeing with ours.
+        match &h.label {
+            Some(label) => format!("{} {} {{#{}}}\n\n", prefix, body, label),
+            None => format!("{} {}\n\n", prefix, body),
+        }
     }
 
     fn emit_paragraph(&mut self, inlines: &[parser::ast::Inline]) -> String {
@@ -33,12 +43,77 @@ impl cgen::CodeGen for MarkdownGen {
         format!("_{}_", self.emit_inlines(ins))
     }
     fn emit_inline_code(&mut self, s: &str) -> String { format!("`{}`", s) }
-    fn emit_ref(&mut self, r: &parser::ast::Ref) -> String { format!("[{}](#{})", r.label, r.label) }
+
+    fn emit_ref(&mut self, r: &parser::ast::Ref) -> String {
+        // `resolved` is filled in by semantic::resolve (see Resolver::resolve_inlines).
+        // We key navigation off `r.label` either way — per the "label is the
+        // permanent identity" decision, there's no separate NodeId to render.
+        // What `resolved` tells us is only: did this label actually exist
+        // anywhere in the document. A dangling @ref (resolved == None) still
+        // needs to produce *something* rather than a silent identical-looking
+        // link to nowhere, since plain Markdown has no equivalent of the
+        // JSON generator's `errors` array to flag it out-of-band.
+        match r.resolved {
+            Some(_) => format!("[{}](#{})", r.label, r.label),
+            None => format!("`@{}`", r.label),
+        }
+    }
+
     fn emit_block_math(&mut self, bm: &parser::ast::Math) -> String {
         format!("$$\n{}\n$$", bm.content)
     }
     fn emit_inline_math(&mut self, bm: &str) -> String {
         format!("${}$", bm)
     }
+}
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Tests
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use crate::cgen::CodeGen;
+
+    use super::*;
+
+    fn render(source: &str) -> String {
+        let doc = parser::parser::parse(source).expect("source should parse");
+        let resolved: parser::registry::ResolvedDocument = parser::semantic::resolve(doc);
+        let mut generator = MarkdownGen;
+        generator.generate(&resolved)
+    }
+
+    #[test]
+    fn heading_gets_anchor_from_label() {
+        let out = render("#h1[Getting Started]");
+        assert!(out.contains("# Getting Started {#getting-started}"));
+    }
+
+    #[test]
+    fn explicit_label_used_in_anchor() {
+        let out = render(r#"#h1(label: "good chapter")[Really good title]"#);
+        assert!(out.contains("{#good-chapter}"));
+        assert!(!out.contains("{#really-good-title}"));
+    }
+
+    #[test]
+    fn resolved_ref_becomes_markdown_link() {
+        let out = render("See @intro\n\n#h1[Intro]");
+        assert!(out.contains("[intro](#intro)"), "got: {out}");
+    }
+
+    #[test]
+    fn dangling_ref_does_not_render_as_a_link() {
+        let out = render("See @nowhere");
+        assert!(!out.contains("[nowhere](#nowhere)"));
+        assert!(out.contains("`@nowhere`"), "got: {out}");
+    }
+
+    #[test]
+    fn bold_and_italic_unchanged() {
+        let out = render("Hello *world* and _friend_");
+        assert!(out.contains("**world**"));
+        assert!(out.contains("_friend_"));
+    }
 }

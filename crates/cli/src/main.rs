@@ -18,7 +18,7 @@ fn main() {
     };
 
 
-    let tokens = match parser::lexer::tokenize(&source) {
+    let _tokens = match parser::lexer::tokenize(&source) {
         Ok(result) => result,
         Err(e) => {
             eprintln!("An error occured during parsing: {}", e.message);
@@ -45,10 +45,6 @@ fn main() {
     let parsing_time = start_parsing.elapsed();
     
     
-    let start_generation_md = Instant::now();
-    let md_string = generators::md::MarkdownGen.generate(&document);
-    fs::write("output.md", md_string).unwrap();
-    let generation_time_md = start_generation_md.elapsed();
     
     
     pretty_print::heading2("Semantic");
@@ -56,6 +52,12 @@ fn main() {
     let document2 = parser::semantic::resolve(document);
 
     pretty_print::heading2("Generation");
+
+    let start_generation_md = Instant::now();
+    let md_string = generators::md::MarkdownGen.generate(&document2);
+    fs::write("output.md", md_string).unwrap();
+    let generation_time_md = start_generation_md.elapsed();
+
     
     let start_generation_json = Instant::now();
     let mut generator = generators::json::JsonGen::new();
