@@ -5,13 +5,17 @@ import shutil
 import subprocess
 import zipfile
 
-BASE_PATH = "target"
+BASE_PATH = "dist"
+DOCDB_BUILD = f"{BASE_PATH}/docdb-build"
+COMPILER_OUT = f"{BASE_PATH}/docdb-compiler"
+
 def createFolderStructure():
     print("Making dirs...", end="")
-    utils.trydo.mkdir(f"{BASE_PATH}/dist/")
+    utils.trydo.mkdir(f"{BASE_PATH}/")
+    utils.trydo.mkdir(f"{COMPILER_OUT}/")
 
-    utils.trydo.mkdir(f"{BASE_PATH}/build/")
-    utils.trydo.mkdir(f"{BASE_PATH}/build/assets")
+    utils.trydo.mkdir(f"{DOCDB_BUILD}/")
+    utils.trydo.mkdir(f"{DOCDB_BUILD}/assets")
     print("\tfinished")
 
 
@@ -19,12 +23,12 @@ def copyFiles():
     print("Copying files...", end="")
     utils.trydo.copy(
         f"target/release/cli{utils.getBinExtension()}",
-        f"{BASE_PATH}/build/docdb{utils.getBinExtension()}"
+        f"{DOCDB_BUILD}/docdb{utils.getBinExtension()}"
     )
 
     utils.trydo.copy(
         f"README.md",
-        f"{BASE_PATH}/build/README.md"
+        f"{DOCDB_BUILD}/README.md"
     )
 
     print("\tfinished")
@@ -40,13 +44,12 @@ def cargoBuild():
 
 def compressFolder():
     print("Compressing -> ZIP...", end="")
-    utils.zip_folder(f"{BASE_PATH}/build", f"{BASE_PATH}/dist/docdb.zip", compression=zipfile.ZIP_LZMA)
-    print("finished")
+    utils.zip_folder(f"{DOCDB_BUILD}", f"{COMPILER_OUT}/docdb.zip", compression=zipfile.ZIP_LZMA)
+    print("\tfinished")
 
     print("Compressing -> TAR...", end="")
-    utils.tar_folder(f"{BASE_PATH}/build", f"{BASE_PATH}/dist/docdb.tar", preset=9)
-    print("finished")
-
+    utils.tar_folder(f"{DOCDB_BUILD}", f"{COMPILER_OUT}/docdb.tar", preset=9)
+    print("\tfinished")
 
 
 
@@ -75,11 +78,11 @@ def package():
     utils.printDivider("Compressing folders")
     compressFolder()
     duration = time.perf_counter_ns() - compressingFolder
-    print(f"Succesfully finished compressing in {round(duration)/10e6} ms")
+    print(f"Succesfully finished compressing in {round(duration)/1e6} ms")
 
 
     duration = time.perf_counter_ns() - start_time
-    print(f"Succesfully finished packaging in {round(duration)/10e6} ms")
+    print(f"Succesfully finished packaging in {round(duration)/1e6} ms")
 
     
 
