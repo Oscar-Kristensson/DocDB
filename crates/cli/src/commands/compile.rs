@@ -1,0 +1,94 @@
+use crate::commands::args::{CliError, Command, OptSpec, ParsedCommand};
+use std::path::Path;
+use std::fs;
+
+use super::super::pretty_print;
+
+pub fn command() -> Command {
+    Command::new("compile")
+        .about("compile a document database file into a target format")
+        .arg(OptSpec::option(
+            "format",
+            Some('f'),
+            "output format (json, xml, yaml) [default: json]",
+        ))
+        .arg(OptSpec::option("out", Some('o'), "output file path [default: stdout]"))
+        .handler(run)
+}
+
+
+
+fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
+    let path_str = cmd.positional(0).ok_or_else(|| CliError {
+        message: "compile requires a file path, e.g. `docdb compile documents/file.db`".into(),
+    })?;
+
+    let path = Path::new(path_str);
+
+    if !path.exists() {
+        return Err(CliError { message: format!("The provided file path {} does not exist", path_str) })
+    }
+
+    let format = cmd.get_option("format").unwrap_or("json");
+
+    if cmd.has_flag("verbose") {
+        println!("compiling '{}' -> format '{}'", path_str, format);
+    }
+
+
+    let output_path = cmd.get_option("out");
+    
+    pretty_print::heading2("Loading file");
+
+
+
+    let source = match fs::read_to_string("crates/parser/tests/general.test") {
+        Ok(res) => res,
+        Err(e) => panic!("File loading failed: {}", e)
+    };
+    
+
+    
+    pretty_print::heading2("Parsing file");
+
+    let document = match parser::parser::parse(&source) {
+        Ok(doc) => doc,
+        Err(e) => {
+            return Err(CliError { message: format!("An error occured during parsing: {}", e.message) })
+        }
+    };
+
+
+    let resolved_document = parser::semantic::resolve(document);
+
+
+    pretty_print::heading2("Generating output");
+
+
+    let output = match format {
+        "json" => {
+            let mut generator = generators::json::JsonGen::new();
+            generator.generate_pretty(&resolved_document)
+        },
+        _ => return Err(CliError { message: format!("Invalid format: {}", format) })
+    };
+
+
+    match output_path {
+        Some(path) => {
+            match fs::write(format!("{}.{}", path, format), output) {
+                Ok(_) => {},
+                Err(e) => return Err(CliError { message: e.to_string()})
+            };
+        }
+        None => {
+            println!("Output: \n{}", output);
+        }
+    };
+    
+
+    
+
+    println!("compiled '{}' as {}", path_str, format);
+    Ok(())
+}
