@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use crate::ast;
+use crate::ast::{self, DocDBError};
 // ═════════════════════════════════════════════════════════════════════════════
 // Public result types
 // ═════════════════════════════════════════════════════════════════════════════
@@ -22,6 +22,18 @@ impl SemanticError {
     }
 }
 
+
+impl ast::DocDBError for SemanticError {
+    fn get_printable_message(&self) -> String {
+        let node_string = match &self.node_id {
+            Some(value) => format!("at node {}", value.0),
+            None => String::new()
+        };
+
+        format!("SemanticError: {} {}", self.message, node_string)
+    }
+}
+
 /// The result of running the semantic pass: the same ast::Block/Inline tree the
 /// parser produced, now with `id`/`label`/`resolved` fields populated, plus
 /// the index of every referenceable label and whatever problems were found
@@ -37,6 +49,12 @@ pub struct ResolvedDocument {
 impl ResolvedDocument {
     pub fn is_ok(&self) -> bool {
         self.errors.is_empty()
+    }
+
+    pub fn print_errors(&self) {
+        for error in &self.errors {
+            eprintln!("{}", error.get_printable_message())
+        }
     }
 }
 

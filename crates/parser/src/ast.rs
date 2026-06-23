@@ -177,6 +177,23 @@ impl ParseError {
     }
 }
 
+pub trait DocDBError {
+    fn get_printable_message(&self) -> String;
+}
+
+impl DocDBError for ParseError {
+
+    fn get_printable_message(&self) -> String {
+        let line_number_string = match self.line_number {
+            0 => String::new(),
+            value => format!("at line {}", value)
+        };
+        format!("ParseError: {} {}", self.message, line_number_string)
+    }
+}
+
+
+
 
 /*
 // ═════════════════════════════════════════════════════════════════════════════

@@ -1,3 +1,5 @@
+use parser::ast::DocDBError;
+
 use crate::commands::args::{CliError, Command, OptSpec, ParsedCommand};
 use std::path::Path;
 use std::fs;
@@ -85,6 +87,13 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
             println!("Output: \n{}", output);
         }
     };
+
+
+    if !resolved_document.errors.is_empty() {
+        println!("Some errors occured during compilation:");
+        resolved_document.print_errors();
+
+    }
     
 
     
