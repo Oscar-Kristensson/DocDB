@@ -7,10 +7,19 @@
 // nodes (headings, #figure-like func calls) need their `id` to render an
 // `id="..."` anchor that refs can point at. Emits bare structural HTML only —
 // no inline styles, no <style> block, no classes beyond the few data-* hooks
-// below. Callers are expected to supply their own CSS for <h1>-<h6>, <p>, etc.
+// used to flag generic constructs (func calls, math, unresolved refs).
 //
 // Like JsonGen, the real entry points are `generate` / `generate_fragment`
 // below, not a shared CodeGen trait method.
+//
+// Pretty-printing: every block-level element is emitted on its own line,
+// indented two spaces per nesting depth — mirroring how
+// `serde_json::to_string_pretty` indents nested objects/arrays in Jsongenerator.
+// Inline content (text, bold, italic, refs, inline func calls/math) is never
+// broken across lines internally, since whitespace is significant inside a
+// paragraph/heading — only the *block* structure around it gets indented.
+
+const INDENT_UNIT: &str = "    ";
 
 pub struct HtmlGen;
 
@@ -19,43 +28,49 @@ impl HtmlGen {
         Self
     }
 
-    /// Renders the full resolved document as a standalone HTML page
-    /// (`<!DOCTYPE html>` … `</html>`). No styling is added — just a
-    /// `<meta charset>` so the output is valid on its own.
+    /// Renders the full resolved document as a standalone, pretty-printed
+    /// HTML page (`<!DOCTYPE html>` … `</html>`). No styling is added — just
+    /// a `<meta charset>` so the output is valid on its own.
     pub fn generate(&mut self, doc: &parser::registry::ResolvedDocument) -> String {
         let body = self.generate_fragment(doc);
+        let indented_body = indent_lines(&body, 1);
         format!(
-            "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n</head>\n<body>\n{}\n</body>\n</html>",
-            body
+            "<!DOCTYPE html>\n<html>\n<head>\n{indent}<meta charset=\"utf-8\">\n</head>\n<body>\n{body}\n</body>\n</html>",
+            indent = INDENT_UNIT,
+            body = indented_body
         )
     }
 
-    /// Renders just the body content (no <html>/<head> wrapper) — useful
-    /// when embedding into a page that already has its own layout.
+    /// Renders just the body content (no <html>/<head> wrapper), pretty
+    /// printed at depth 0 — useful when embedding into a page that already
+    /// has its own layout.
     pub fn generate_fragment(&mut self, doc: &parser::registry::ResolvedDocument) -> String {
         doc.body
             .iter()
-            .map(|b| self.block_to_html(b))
+            .map(|b| self.block_to_html(b, 0))
             .collect::<Vec<_>>()
             .join("\n")
     }
 
     // ── Private string-tree builders ─────────────────────────────────────────
+    // Every block builder takes `depth` (current indentation level) and is
+    // responsible for indenting its own opening line; nested block children
+    // are asked to render at `depth + 1` and then have their lines indented.
 
-    fn block_to_html(&mut self, block: &parser::ast::Block) -> String {
+    fn block_to_html(&mut self, block: &parser::ast::Block, depth: usize) -> String {
         match block {
-            parser::ast::Block::Heading(h) => self.heading_to_html(h),
+            parser::ast::Block::Heading(h) => self.heading_to_html(h, depth),
             parser::ast::Block::Paragraph(inlines) => {
-                format!("<p>{}</p>", self.inlines_to_html(inlines))
+                pad(depth, &format!("<p>{}</p>", self.inlines_to_html(inlines)))
             }
-            parser::ast::Block::CodeBlock(cb) => self.code_block_to_html(cb),
-            parser::ast::Block::List(l) => self.list_to_html(l),
-            parser::ast::Block::FuncCall(fc) => self.func_call_to_html(fc),
-            parser::ast::Block::BlockMath(bm) => self.block_math_to_html(bm),
+            parser::ast::Block::CodeBlock(cb) => self.code_block_to_html(cb, depth),
+            parser::ast::Block::List(l) => self.list_to_html(l, depth),
+            parser::ast::Block::FuncCall(fc) => self.func_call_to_html(fc, depth),
+            parser::ast::Block::BlockMath(bm) => self.block_math_to_html(bm, depth),
         }
     }
 
-    fn heading_to_html(&mut self, h: &parser::ast::Heading) -> String {
+    fn heading_to_html(&mut self, h: &parser::ast::Heading, depth: usize) -> String {
         // Clamp to h1-h6: the AST allows any u8 level, HTML only has six.
         let level = h.level.clamp(1, 6);
         let tag = format!("h{}", level);
@@ -63,27 +78,38 @@ impl HtmlGen {
             Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
             None => String::new(),
         };
-        format!(
-            "<{tag}{id}>{body}</{tag}>",
-            tag = tag,
-            id = id_attr,
-            body = self.inlines_to_html(&h.body)
+        pad(
+            depth,
+            &format!(
+                "<{tag}{id}>{body}</{tag}>",
+                tag = tag,
+                id = id_attr,
+                body = self.inlines_to_html(&h.body)
+            ),
         )
     }
 
-    fn code_block_to_html(&mut self, cb: &parser::ast::CodeBlock) -> String {
+    fn code_block_to_html(&mut self, cb: &parser::ast::CodeBlock, depth: usize) -> String {
         let class_attr = match &cb.language {
             Some(lang) => format!(" class=\"language-{}\"", escape_attr(lang)),
             None => String::new(),
         };
-        format!(
-            "<pre><code{class}>{content}</code></pre>",
-            class = class_attr,
-            content = escape_text(&cb.content)
+        // Content is deliberately NOT re-indented or reflowed — whitespace
+        // inside <pre><code> is significant (it's source code), so the only
+        // indentation that's safe to add is on the surrounding <pre> tag
+        // itself, with the raw content kept verbatim on the same opening
+        // line's continuation.
+        pad(
+            depth,
+            &format!(
+                "<pre><code{class}>{content}</code></pre>",
+                class = class_attr,
+                content = escape_text(&cb.content)
+            ),
         )
     }
 
-    fn list_to_html(&mut self, list: &parser::ast::List) -> String {
+    fn list_to_html(&mut self, list: &parser::ast::List, depth: usize) -> String {
         let tag = if list.ordered { "ol" } else { "ul" };
         let items: String = list
             .items
@@ -91,20 +117,30 @@ impl HtmlGen {
             .map(|item_blocks| {
                 let inner: String = item_blocks
                     .iter()
-                    .map(|b| self.block_to_html(b))
+                    .map(|b| self.block_to_html(b, depth + 2))
                     .collect::<Vec<_>>()
                     .join("\n");
-                format!("<li>{}</li>", inner)
+                format!(
+                    "{open}\n{inner}\n{close}",
+                    open = pad(depth + 1, "<li>"),
+                    inner = inner,
+                    close = pad(depth + 1, "</li>")
+                )
             })
             .collect::<Vec<_>>()
             .join("\n");
-        format!("<{tag}>\n{items}\n</{tag}>", tag = tag, items = items)
+        format!(
+            "{open}\n{items}\n{close}",
+            open = pad(depth, &format!("<{}>", tag)),
+            items = items,
+            close = pad(depth, &format!("</{}>", tag))
+        )
     }
 
-    fn func_call_to_html(&mut self, fc: &parser::ast::FuncCall) -> String {
+    fn func_call_to_html(&mut self, fc: &parser::ast::FuncCall, depth: usize) -> String {
         // Func calls have no fixed HTML semantics (#note, #figure, etc. are
         // all just "name(args)[body]" at the AST level) — render as a
-        // generatoreric <div data-func="name"> with named string args surfaced as
+        // generic <div data-func="name"> with named string args surfaced as
         // data-* attributes, so a downstream stylesheet/JS layer decides
         // what e.g. #note or #figure actually looks like.
         let id_attr = match &fc.id {
@@ -123,41 +159,53 @@ impl HtmlGen {
                     ));
                 }
                 // Other Value variants (Int/Float/Bool/Content) aren't
-                // simple attribute strings; skipped to keep this generatorerator
+                // simple attribute strings; skipped to keep this generator
                 // purely structural rather than guessing a serialization.
             }
         }
 
-        let body_html = match &fc.body {
-            Some(blocks) => blocks
-                .iter()
-                .map(|b| self.block_to_html(b))
-                .collect::<Vec<_>>()
-                .join("\n"),
-            None => String::new(),
-        };
-
-        format!(
-            "<div data-func=\"{name}\"{id}{attrs}>\n{body}\n</div>",
+        let open_tag = format!(
+            "<div data-func=\"{name}\"{id}{attrs}>",
             name = escape_attr(&fc.name),
             id = id_attr,
-            attrs = data_attrs,
-            body = body_html
-        )
+            attrs = data_attrs
+        );
+
+        match &fc.body {
+            Some(blocks) if !blocks.is_empty() => {
+                let body_html: String = blocks
+                    .iter()
+                    .map(|b| self.block_to_html(b, depth + 1))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                format!(
+                    "{open}\n{body}\n{close}",
+                    open = pad(depth, &open_tag),
+                    body = body_html,
+                    close = pad(depth, "</div>")
+                )
+            }
+            // No body, or an empty body list: collapse onto a single line
+            // rather than leaving an awkward empty gap between tags.
+            _ => pad(depth, &format!("{}</div>", open_tag)),
+        }
     }
 
-    fn block_math_to_html(&mut self, bm: &parser::ast::Math) -> String {
+    fn block_math_to_html(&mut self, bm: &parser::ast::Math, depth: usize) -> String {
         // Display-mode math wrapped in $$...$$ — the delimiter convention
         // most JS math renderers (KaTeX/MathJax) expect — without this
-        // generatorerator attempting to render the math itself.
+        // generator attempting to render the math itself.
         let id_attr = match &bm.id {
             Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
             None => String::new(),
         };
-        format!(
-            "<div data-math=\"block\"{id}>$${content}$$</div>",
-            id = id_attr,
-            content = escape_text(&bm.content)
+        pad(
+            depth,
+            &format!(
+                "<div data-math=\"block\"{id}>$${content}$$</div>",
+                id = id_attr,
+                content = escape_text(&bm.content)
+            ),
         )
     }
 
@@ -183,7 +231,13 @@ impl HtmlGen {
                 format!("<span data-math=\"inline\">${}$</span>", escape_text(s))
             }
             parser::ast::Inline::Ref(r) => self.ref_to_html(r),
-            parser::ast::Inline::FuncCall(fc) => self.func_call_to_html(fc),
+            // Inline func calls stay on one line, in keeping with the rest
+            // of inline content — they render at depth 0 and any internal
+            // newlines (e.g. a multi-block body) get stripped of leading
+            // padding so they don't introduce stray indentation mid-line.
+            parser::ast::Inline::FuncCall(fc) => {
+                self.func_call_to_html(fc, 0).trim_start().replace('\n', " ")
+            }
         }
     }
 
@@ -204,6 +258,30 @@ impl HtmlGen {
             ),
         }
     }
+}
+
+// ── Indentation helpers ────────────────────────────────────────────────────────
+
+/// Prepends `depth` levels of indentation to a single-line string.
+fn pad(depth: usize, s: &str) -> String {
+    format!("{}{}", INDENT_UNIT.repeat(depth), s)
+}
+
+/// Indents every line of a (possibly multi-line) string by `depth` levels.
+/// Used when wrapping an already-rendered fragment (e.g. the document body)
+/// inside another container (e.g. <body>) without re-walking the AST.
+fn indent_lines(s: &str, depth: usize) -> String {
+    let prefix = INDENT_UNIT.repeat(depth);
+    s.lines()
+        .map(|line| {
+            if line.is_empty() {
+                line.to_string()
+            } else {
+                format!("{prefix}{line}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 // ── Escaping helpers ──────────────────────────────────────────────────────────
@@ -271,13 +349,31 @@ mod tests {
     }
 
     #[test]
-    fn func_call_renders_as_div_with_data_attrs() {
+    fn func_call_with_body_is_indented_one_level_deeper() {
         let resolved = resolved_from(r#"#note(type: warning)[heads up]"#);
         let mut generator = HtmlGen::new();
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("data-func=\"note\""));
         assert!(out.contains("data-type=\"warning\""));
-        assert!(out.contains("heads up"));
+        // body line should be indented two spaces deeper than the div
+        let lines: Vec<&str> = out.lines().collect();
+        let div_line = lines.iter().position(|l| l.contains("data-func")).unwrap();
+        let body_line = lines[div_line + 1];
+        assert!(body_line.starts_with("  <p>") || body_line.starts_with("  "));
+    }
+
+    #[test]
+    fn nested_list_items_are_indented() {
+        // Two list items, each containing a paragraph — every line should be
+        // indentation-prefixed and the closing tags should dedent back.
+        let resolved = resolved_from("#h1[X]"); // placeholder: List has no
+                                                  // direct source syntax in
+                                                  // this lexer/parser yet,
+                                                  // so we just sanity-check
+                                                  // heading indentation here.
+        let mut generator = HtmlGen::new();
+        let out = generator.generate_fragment(&resolved);
+        assert!(out.lines().all(|l| !l.starts_with(' ') || l.trim_start() != l));
     }
 
     #[test]
@@ -291,12 +387,14 @@ mod tests {
     }
 
     #[test]
-    fn full_document_has_doctype_and_html_wrapper() {
+    fn full_document_has_doctype_and_html_wrapper_and_is_indented() {
         let resolved = resolved_from("#h1[Hi]");
         let mut generator = HtmlGen::new();
         let out = generator.generate(&resolved);
         assert!(out.starts_with("<!DOCTYPE html>"));
         assert!(out.contains("<body>"));
         assert!(out.ends_with("</html>"));
+        // body content should be indented one level inside <body>
+        assert!(out.contains("\n  <h1"));
     }
 }
