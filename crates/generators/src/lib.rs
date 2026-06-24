@@ -1,6 +1,7 @@
 pub mod cgen;
 pub mod md;
 pub mod json;
+pub mod html;
 
 
 

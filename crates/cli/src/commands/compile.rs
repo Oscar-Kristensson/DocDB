@@ -72,6 +72,10 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
             let mut generator = generators::json::JsonGen::new();
             generator.generate_pretty(&resolved_document)
         },
+        "html" => {
+            let mut generator = generators::html::HtmlGen::new();
+            generator.generate(&resolved_document)
+        },
         _ => return Err(CliError { message: format!("Invalid format: {}", format) })
     };
 
@@ -92,7 +96,6 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
     if !resolved_document.errors.is_empty() {
         println!("Some errors occured during compilation:");
         resolved_document.print_errors();
-
     }
     
 
