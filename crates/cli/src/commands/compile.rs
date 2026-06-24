@@ -12,7 +12,7 @@ pub fn command() -> Command {
         .arg(OptSpec::option(
             "format",
             Some('f'),
-            "output format (json, xml, yaml) [default: json]",
+            "output format (json, html, md) [default: json]",
         ))
         .arg(OptSpec::option("out", Some('o'), "output file path [default: stdout]"))
         .handler(run)
@@ -75,6 +75,10 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
         "html" => {
             let mut generator = generators::html::HtmlGen::new();
             generator.generate(&resolved_document)
+        },
+        "md" | "markdown" => {
+            generators::md::MarkdownGen.generate(&resolved_document)
+            
         },
         _ => return Err(CliError { message: format!("Invalid format: {}", format) })
     };
