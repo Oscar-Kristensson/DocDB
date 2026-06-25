@@ -117,8 +117,6 @@ impl MarkdownGen {
 
 #[cfg(test)]
 mod tests {
-    use crate::cgen::CodeGen;
-
     use super::*;
 
     fn render(source: &str) -> String {
