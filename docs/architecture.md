@@ -43,7 +43,7 @@ The syntax is deliberately Typst-like: `#function[content]` calls, light inline 
 ## Compiler pipeline (implemented)
 
 ```
-source text  ──▶  lexer::tokenize  ──▶  Vec<Token>  ──▶  parser::parse  ──▶  ast::Document
+source text  ──▶  lexer::tokenize  ──▶  Vec<Token>  ──▶  parser::parse  ──▶  ast::Document ──▶  parser::semantic ──▶  ast::Resolved_Document  
 ```
 
 ### 1. Lexer (`lexer.rs`)
