@@ -95,6 +95,28 @@ The database consists of multiple "books", which contains the information in a b
 - Formula handbook (TBD) with sharable equations etc
 
 
+```
+database/
+├── manifest.json               # version, root document list, generation timestamp
+├── index/
+│   ├── symbols.json            # label -> NodeId  (flat, whole-corpus)
+│   └── backlinks.json          # NodeId -> [NodeId, ...] who references this node
+├── books/
+|   ├── example/
+|   |   ├── chunks/             # contains the chunks of the document  
+|   |   |   ├── chunk1.json
+|   |   |   ├── chunk2.json
+|   |   |   └── ...
+|   |   └── info.json           # information about the book such as language
+|   ├──  formulas/
+|   └── ...
+```
+
+
+### Books
+The contents of the book is split in to different chunks to be able to lazy load the website. The chunks are, at least for now, just JSON files that contains a part of the main array of blocks that makes up the document.
+
+
 
 
 

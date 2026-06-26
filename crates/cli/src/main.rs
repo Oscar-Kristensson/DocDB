@@ -1,4 +1,4 @@
-use std::fs;
+use std::path::{PathBuf};
 mod pretty_print;
 
 mod commands;
@@ -62,34 +62,31 @@ fn main() {
 
 
     // Temporary test code
-
-
-    let source = match fs::read_to_string("crates/parser/tests/general.test") {
-        Ok(res) => res,
-        Err(e) => panic!("File loading failed: {}", e)
-    };
-
-    let _tokens = match parser::lexer::tokenize(&source) {
-        Ok(result) => result,
-        Err(e) => {
-            eprintln!("An error occured during parsing: {}", e.message);
-            panic!("");
-        }
-    };
-
-
-
-
-
-
+    
     
 
-    
+    setup_project();
     
 
     
 
 }
+
+
+
+fn setup_project() {
+    let path = PathBuf::from("test/first/");
+
+    let book = project::Book::new("Sammanfattning av Kemi 2");
+    let database = project::Database::new(path, "My Test Database", vec![book]);
+
+    match database.generate_folder_structure() {
+        Ok(()) => {},
+        Err(e) => eprintln!("{}", e), 
+
+    }
+}
+
 
 
 #[cfg(test)]
