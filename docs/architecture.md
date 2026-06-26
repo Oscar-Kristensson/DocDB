@@ -103,11 +103,11 @@ database/
 │   └── backlinks.json          # NodeId -> [NodeId, ...] who references this node
 ├── books/
 |   ├── example/
-|   |   ├── chunks/             # contains the chunks of the document  
-|   |   |   ├── chunk1.json
-|   |   |   ├── chunk2.json
-|   |   |   └── ...
-|   |   └── info.json           # information about the book such as language
+|   |   └── chunks/             # contains the chunks of the document  
+|   |       ├── chunk1.json
+|   |       ├── chunk2.json
+|   |       └── ...
+|   |
 |   ├──  formulas/
 |   └── ...
 ```
@@ -116,6 +116,10 @@ database/
 ### Books
 The contents of the book is split in to different chunks to be able to lazy load the website. The chunks are, at least for now, just JSON files that contains a part of the main array of blocks that makes up the document.
 
+
+
+
+#### Manifest
 
 
 

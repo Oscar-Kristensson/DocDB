@@ -3,6 +3,7 @@ mod pretty_print;
 
 mod commands;
 use std::process;
+use std::fs;
 
 
 fn main() {
@@ -75,9 +76,21 @@ fn main() {
 
 
 fn setup_project() {
+    let source = fs::read_to_string("crates/parser/tests/general.test").unwrap();
+    
+
+    
+    pretty_print::heading2("Parsing file");
+
+    let document = parser::parser::parse(&source).unwrap();
+
+
+    let resolved_document = parser::semantic::resolve(document);
+
+
     let path = PathBuf::from("test/first/");
 
-    let book = project::Book::new("Sammanfattning av Kemi 2");
+    let book = project::Book::new("Sammanfattning av Kemi 2", resolved_document);
     let database = project::Database::new(path, "My Test Database", vec![book]);
 
     match database.generate_folder_structure() {
