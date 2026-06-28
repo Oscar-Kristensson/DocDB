@@ -1,6 +1,9 @@
 # Roadmap
 - [] Add support for adding labels to math
 - [] Add multidocument support
+- [] Fix the failed tests
+- Add syntax for
+    - [] adding labels to math
 
 ## Multidocument
 - The lexer to recognize . inside an @-reference as a separator (right now read_ident already accepts identifier characters but . isn't in the is_alphanumeric() || '_' || '-' set — so @good_document.newtons_second_law currently lexes as At("good_document") followed by a stray . that falls through to read_text, then Ident-like text for the rest. This needs an actual lexer change, not just semantic-pass logic.)

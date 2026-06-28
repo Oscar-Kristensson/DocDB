@@ -246,10 +246,19 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                         // Eat the double dollar sign
                         lexer.advance_step(2);
 
+                        // Read a custom label
+                        let label: Option<String> = match lexer.peek() {
+                            Some('<') => {
+                                lexer.advance();
+                                Some(lexer.read_until('>'))
+                            },
+                            None | Some(_)     => None,
+                        };
+
                         Token::Math(ast::Math {
                             content: raw_math,
                             id: None,
-                            label: None,
+                            label,
                             is_block: true,
                         })
 

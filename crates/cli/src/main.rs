@@ -21,6 +21,7 @@ fn main() {
             "print the parsed command and exit, without running it",
         ))
         .command(commands::compile::command())
+        .command(commands::build::command())
         .handler(|cmd| {
             match cmd.positionals.first() {
                 Some(unknown) => eprintln!("unknown command '{}' — try `docdb --help`", unknown),
@@ -66,7 +67,7 @@ fn main() {
     
     
 
-    setup_project();
+    // setup_project();
     
 
     

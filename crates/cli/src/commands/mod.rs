@@ -5,3 +5,4 @@ pub use args::{Router, OptSpec, Command, args_from_env };
 
 
 pub mod compile;
+pub mod build;
