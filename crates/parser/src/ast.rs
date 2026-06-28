@@ -22,6 +22,33 @@ impl Document {
         string
 
     }
+
+    /// Merges several parsed documents into one, concatenating their
+    /// top-level blocks in the order the documents were given (i.e. in
+    /// `source_files` order, since each `Document` came from one file).
+    ///
+    /// Consumes the `Vec<Document>` rather than borrowing, since `Block`
+    /// doesn't implement `Clone` (see the manual clone helpers commented
+    /// out in `json.rs` — that was a deliberate omission, not an
+    /// oversight), so merging has to take ownership of each document's
+    /// blocks rather than copying them.
+    ///
+    /// Intended to run *before* `semantic::resolve`: resolving once on the
+    /// merged body means labels and `@ref`s are checked across the whole
+    /// book rather than per-file, which is what you want for cross-file
+    /// references. Resolving each file separately first and merging
+    /// `ResolvedDocument`s afterward is a different, harder problem (you'd
+    /// need to merge symbol tables and detect duplicate labels across
+    /// files) — this function does not attempt that.
+    pub fn merge_document_array(documents: Vec<Document>) -> Document {
+        let body = documents
+            .into_iter()
+            .flat_map(|doc| doc.body)
+            .collect();
+
+        Document { body }
+    }
+
 }
 
 // ── Block-level nodes ─────────────────────────────────────────────────────────
