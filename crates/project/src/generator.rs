@@ -40,19 +40,30 @@ type BacklinkIndex = HashMap<String, Vec<String>>;
 
 /// The main container of a docdb project.
 pub struct Database {
-    path: PathBuf,
+    root_path: PathBuf,
+    output_path: Option<PathBuf>,
     _name: String,
     books: Vec<Book>,
 }
 
 impl Database {
-    pub fn new(path: PathBuf, name: &str, books: Vec<Book>) -> Database {
+    pub fn new(root_path: PathBuf, output_path: Option<PathBuf>, name: &str, books: Vec<Book>) -> Database {
         Self {
-            path,
+            root_path,
+            output_path: output_path,
             _name: name.to_string(),
             books,
         }
     }
+
+    pub fn books(&self) -> &[Book] {
+        &self.books
+    }
+
+    pub fn root_path(&self) -> &Path {
+        &self.root_path
+    }
+
 
     // ── Public entry point ────────────────────────────────────────────────────
 
@@ -73,15 +84,22 @@ impl Database {
     ///         …
     /// ```
     pub fn generate_folder_structure(&self) -> Result<(), io::Error> {
+        let output_path = match &self.output_path {
+            Some(path) => path,
+            None => return Err(io::Error::new(ErrorKind::InvalidInput, "The database must have a output path inorder to be able to generate the folder structure"))
+            
+        };
+
+
         // Root directory
-        create_dir_ok(&self.path)?;
+        create_dir_ok(&output_path)?;
 
         // books/
-        let books_dir = self.path.join("books");
+        let books_dir = output_path.join("books");
         create_dir_ok(&books_dir)?;
 
         // index/
-        let index_dir = self.path.join("index");
+        let index_dir = output_path.join("index");
         create_dir_ok(&index_dir)?;
 
         // Per-book passes — collect symbol/backlink data while we're at it
@@ -109,6 +127,13 @@ impl Database {
     // ── Private helpers ───────────────────────────────────────────────────────
 
     fn write_manifest(&self) -> Result<(), io::Error> {
+        let output_path = match &self.output_path {
+            Some(path) => path,
+            None => return Err(io::Error::new(ErrorKind::InvalidInput, "The database must have a output path inorder to be able to generate the folder structure"))
+            
+        };
+
+
         let books: Vec<BookEntry> = self
             .books
             .iter()
@@ -124,7 +149,9 @@ impl Database {
             books,
         };
 
-        write_pretty_json(&self.path.join("manifest.json"), &manifest)
+
+
+        write_pretty_json(&output_path.join("manifest.json"), &manifest)
     }
 }
 
@@ -142,6 +169,14 @@ impl Book {
             name: name.to_string(),
             document,
         }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn document(&self) -> &parser::registry::ResolvedDocument {
+        &self.document
     }
 
     // ── Folder skeleton ───────────────────────────────────────────────────────
