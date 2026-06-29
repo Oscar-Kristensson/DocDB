@@ -125,12 +125,12 @@ impl std::error::Error for LoaderError {
 /// Source files are matched by this extension when walking a book folder.
 const SOURCE_EXT: &str = "kd";
 
-/// Shape of the JSON config file that lives at `project_path/project.json`.
-#[derive(serde::Deserialize)]
-struct ProjectConfig {
-    name: String,
-    books: Vec<String>,
-    output_path: PathBuf,
+/// Shape of the JSON config file that lives at `project_path/project.config.json`.
+#[derive(serde::Deserialize, serde::Serialize)]
+pub struct ProjectConfig {
+    pub name: String,
+    pub books: Vec<String>,
+    pub output_path: PathBuf,
 }
 
 /// Reads a project rooted at `project_path` and builds a [`Database`].
@@ -138,23 +138,26 @@ struct ProjectConfig {
 /// Expected layout:
 /// ```text
 /// project_path/
-/// ├── project.json
+/// ├── project.config.json
 /// └── books/
 ///     ├── kemi/
-///     │   ├── 00-intro.kd
-///     │   └── 01-setup.kd
+///     │   ├── chunks/
+///     │   │   ├── 00-intro.kd
+///     │   │   └── 01-setup.kd
+///     │   └── index.json
+///     └── formulas/
 ///     └── formulas/
 ///         └── main.kd
 /// ```
 ///
-/// The `project.json` file drives which books are loaded and in what order —
+/// The `project.config.json` file drives which books are loaded and in what order —
 /// only the slugs listed under `"books"` are loaded, in the order they appear.
 /// Each slug is resolved to `books/<slug>/` relative to `project_path`.
 ///
 /// Returns the first [`LoaderError`] encountered rather than panicking;
 /// loading stops at the first failing book/file.
 pub fn load_project(project_path: &Path) -> Result<generator::Database, LoaderError> {
-    // ── 1. Read & parse project.json ─────────────────────────────────────────
+    // ── 1. Read & parse project.config.json ─────────────────────────────────────────
     let config_path = project_path.join("project.config.json");
     let config_text = fs::read_to_string(&config_path).map_err(|source| {
         LoaderError::ReadProjectConfig {
@@ -194,8 +197,8 @@ pub fn load_project(project_path: &Path) -> Result<generator::Database, LoaderEr
 
 use serde::Deserialize;
 
-#[derive(Debug, Deserialize)]
-struct BookIndex {
+#[derive(Debug, Deserialize, serde::Serialize)]
+pub struct BookIndex {
     #[allow(dead_code)]
     language: Option<String>,
     #[allow(dead_code)]
@@ -207,7 +210,17 @@ struct BookIndex {
     src: Vec<String>,
 }
 
-
+impl Default for BookIndex {
+    fn default() -> Self {
+        BookIndex {
+            language: None,
+            description: None,
+            course: None,
+            tags: None,
+            src: vec!["chunks/00-intro.kd".to_string()],
+        }
+    }
+}
 
 
 /// Loads a single book from a folder: every `.kd` file listed in the 
