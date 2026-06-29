@@ -1,9 +1,7 @@
-use std::path::{PathBuf};
 mod pretty_print;
 
 mod commands;
 use std::process;
-use std::fs;
 
 
 fn main() {

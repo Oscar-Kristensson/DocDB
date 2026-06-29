@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::{self, json, Value};
-
+use parser::ast::DocDBError;
 
 // ── Tunables ──────────────────────────────────────────────────────────────────
 
@@ -108,6 +108,7 @@ impl Database {
 
         for book in &self.books {
             book.generate_folder_structure(&books_dir)?;
+            book.generate_index(&books_dir)?;
             book.write_chunks(&books_dir)?;
             book.collect_index_data(&mut symbols, &mut backlinks);
         }
@@ -191,6 +192,38 @@ impl Book {
         Ok(())
     }
 
+
+    /// Writes this book's `index.json` — the one place its symbol table
+    /// lives, instead of duplicated into every chunk.
+    ///
+    /// Chunks (`write_chunks`) carry only `index` + `blocks`; cross-chunk
+    /// `@label` resolution depends on the *whole* book's symbol table, which
+    /// is meaningless scoped to a single chunk's blocks. So it's hoisted out
+    /// to one shared file per book instead.
+    fn generate_index(&self, books_folder_path: &Path) -> Result<(), Error> {
+        let symbol_table: Value = self
+            .document
+            .symbol_table
+            .iter()
+            .map(|(label, id)| (label.clone(), json!(id.0)))
+            .collect();
+
+        let chunk_count = self.document.body.chunks(CHUNK_SIZE).len();
+
+        let index = json!({
+            "name":          self.name,
+            "chunk_count":   chunk_count,
+            "symbol_table":  symbol_table,
+        });
+
+        let index_path = books_folder_path
+            .join(&self.name)
+            .join("index.json");
+
+        write_pretty_json(&index_path, &index)
+            .map_err(|e| Error::new(ErrorKind::InvalidData, e))
+    }
+
     // ── Chunk serialisation ───────────────────────────────────────────────────
 
     /// Splits `document.body` into fixed-size windows and writes each window
@@ -213,7 +246,7 @@ impl Book {
             // anywhere in the book is available so cross-chunk refs resolve.
             let window_doc = parser::registry::ResolvedDocument {
                 body: window.to_vec(),
-                symbol_table: self.document.symbol_table.clone(),
+                symbol_table: std::collections::HashMap::new(),
                 errors: vec![],
             };
 
@@ -223,10 +256,8 @@ impl Book {
                 .map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
 
             let chunk = json!({
-                "book":         self.name,
                 "index":        i,
                 "blocks":       inner["blocks"],
-                "symbol_table": inner["symbol_table"],
             });
 
             let filename = format!("chunk{}.json", i);
