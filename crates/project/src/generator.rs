@@ -255,7 +255,7 @@ impl Book {
     fn write_chunks(&self, books_folder_path: &Path) -> Result<(), io::Error> {
         let chunks_dir = books_folder_path.join(&self.name).join("chunks");
 
-        self.clean_chunks(books_folder_path);
+        self.clean_chunks(books_folder_path)?;
 
         
         let body = &self.document.body;
