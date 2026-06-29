@@ -113,6 +113,42 @@ impl Parser {
         Ok(ast::Document { body })
     }
 
+    /// Indentation level at the cursor: the Indent(n) token's value if one is
+    /// present, or 0 if the next token is a marker with no Indent in front of
+    /// it. Doesn't consume anything.
+    fn peek_indent(&self) -> usize {
+        match self.peek() {
+            Some(lexer::Token::Indent(n)) => *n,
+            _ => 0,
+        }
+    }
+
+    /// Returns the marker token (Dash/Plus) that starts the current line, if
+    /// the line is a list item at the given indent level — skipping over an
+    /// Indent token if one matches that level. Returns None if the line
+    /// isn't a list item, or its actual indent doesn't match `indent`.
+    fn peek_marker_at(&self, indent: usize) -> Option<&lexer::Token> {
+        match self.peek() {
+            Some(lexer::Token::Indent(n)) if *n == indent => {
+                match self.tokens.get(self.pos + 1) {
+                    Some(t @ lexer::Token::Dash) | Some(t @ lexer::Token::Plus) => Some(t),
+                    _ => None,
+                }
+            }
+            Some(t @ lexer::Token::Dash) | Some(t @ lexer::Token::Plus) if indent == 0 => Some(t),
+            _ => None,
+        }
+    }
+
+    /// Consumes a leading Indent token if it's present and matches the
+    /// expected level; no-op (and no error) otherwise, since depth-0 items
+    /// never have one to consume.
+    fn eat_indent(&mut self, expected: usize) {
+        if matches!(self.peek(), Some(lexer::Token::Indent(n)) if *n == expected) {
+            self.advance();
+        }
+    }
+
     // ── Block parsing ─────────────────────────────────────────────────────────
 
     fn parse_block(&mut self) -> Result<ast::Block, ast::ParseError> {
@@ -137,10 +173,18 @@ impl Parser {
                 }
             }
 
+            Some(lexer::Token::Dash) | Some(lexer::Token::Plus) => {
+                self.parse_list()
+            }
+
             Some(lexer::Token::Math(math)) if math.is_block => {
                 let math_content = math.clone();
                 self.advance();
                 Ok(ast::Block::BlockMath(math_content))
+            }
+
+            Some(lexer::Token::Indent(_)) => {
+                self.parse_list()
             }
 
 
@@ -149,6 +193,96 @@ impl Parser {
                 self.parse_paragraph()
             }
         }
+
+
+        
+    }
+
+// ── List item ─────────────────────────────────────────────────────────────
+    // Inline content of a single list item: from right after the consumed
+    // marker until end-of-line, EOF, the start of the next item (sibling or
+    // nested), or a block-level #. One item = one line, no blank-line
+    // continuation the way ordinary paragraphs allow.
+
+    fn parse_list_item_inlines(&mut self) -> Result<Vec<ast::Inline>, ast::ParseError> {
+        let mut inlines = Vec::new();
+
+        loop {
+            match self.peek() {
+                // End of line / EOF → item done. Newline left unconsumed so
+                // the caller can use it before deciding what comes next.
+                None | Some(lexer::Token::Newline) => break,
+
+                // Indent / Dash / Plus start a new item — don't consume,
+                // let parse_list decide whether it's a sibling or nested.
+                Some(lexer::Token::Indent(_))
+                | Some(lexer::Token::Dash)
+                | Some(lexer::Token::Plus) => break,
+
+                // Block-level # ends the item, same as parse_paragraph.
+                Some(lexer::Token::Hash) => break,
+
+                _ => inlines.push(self.parse_inline()?),
+            }
+        }
+
+        Ok(inlines)
+    }
+
+    // ── List ──────────────────────────────────────────────────────────────────
+    // Lists are one item per line with a leading marker:
+    //   - unordered item
+    //   + ordered item
+    // Nesting is expressed via leading spaces. The lexer surfaces those as a
+    // separate Indent(n) token immediately before the marker — but only when
+    // n > 0; a depth-0 marker has no Indent token in front of it at all, so
+    // "no Indent token" and "Indent(0)" both mean indent level 0.
+    //
+    // `own_indent` is the indentation level shared by every item in *this*
+    // call's list. It's fixed by the first item this call sees. A sibling
+    // line at exactly that indent continues the list; a deeper indent starts
+    // a nested list owned by the previous item (parsed via a recursive call);
+    // anything shallower, a different marker, or a non-list token ends this
+    // list and is left unconsumed for the caller.
+
+    fn parse_list(&mut self) -> Result<ast::Block, ast::ParseError> {
+        let own_indent = self.peek_indent();
+        let marker = self.peek_marker_at(own_indent)
+            .cloned()
+            .ok_or_else(|| ast::ParseError::new("parse_list called without a list marker"))?;
+        let ordered = matches!(marker, lexer::Token::Plus);
+
+        let mut items: Vec<Vec<ast::Block>> = Vec::new();
+
+        loop {
+            let line_indent = self.peek_indent();
+
+            // Does this line belong to *this* list (same indent, same marker)?
+            let is_sibling = line_indent == own_indent
+                && self.peek_marker_at(line_indent) == Some(&marker);
+
+            if !is_sibling {
+                break;
+            }
+
+            self.eat_indent(own_indent);
+            self.advance(); // consume the marker (Dash/Plus)
+            let inlines = self.parse_list_item_inlines()?;
+            let mut item_blocks: Vec<ast::Block> = vec![ast::Block::from(inlines)];
+            self.eat(&lexer::Token::Newline);
+
+            // A more deeply indented list line right after this item belongs
+            // to it as a nested list — recurse and fold the result in.
+            let next_indent = self.peek_indent();
+            if next_indent > own_indent && self.peek_marker_at(next_indent).is_some() {
+                let nested = self.parse_list()?;
+                item_blocks.push(nested);
+            }
+
+            items.push(item_blocks);
+        }
+
+        Ok(ast::Block::List(ast::List { ordered, items }))
     }
 
     // ── Heading ───────────────────────────────────────────────────────────────

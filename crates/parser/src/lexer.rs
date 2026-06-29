@@ -18,6 +18,9 @@ pub enum Token {
     RBrace,
     At(String), // @label references
     Newline,
+    Dash,   // - at line start → unordered list item
+    Plus,   // + at line start → ordered list item
+    Indent(usize),  // generated only at line start
 }
 
 
@@ -130,9 +133,21 @@ impl Lexer {
         let mut s = String::new();
         while let Some(mut ch) = self.peek() {
             // Stop at any special character
-            if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}'| '(' | ')' | ':' | ',' | '@' | '\n' | '$' ) {
+            if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}'| '(' | ')' | ':' | ',' | '@' | '\n' | '$' | '-' | '+' ) {
                 break;
             }
+
+            // Silently skip \r — the \n that follows (if any) will stop the loop,
+            // and a standalone \r also acts as a line ending via the stop condition below
+            if ch == '\r' {
+                self.advance();
+                // Treat a bare \r (not followed by \n) as a line ending too
+                if self.peek() != Some('\n') {
+                    break;
+                }
+                continue;
+            }
+
 
             if matches!(ch, ESCAPE_CHAR) {
                 self.advance();
@@ -189,9 +204,28 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
 
-
+    // If at the line start (is true even if the line has identation)
+    let mut at_line_start = true; 
 
     while let Some(ch) = lexer.peek() {
+        // At the start of any line, consume a run of leading spaces (even
+        // zero of them — though we only emit a token when there's at least
+        // one) as a single Indent(n) token, unconditionally. 
+        if at_line_start && ch == ' ' {
+            let mut count = 0;
+            while lexer.peek() == Some(' ') {
+                lexer.advance();
+                count += 1;
+            }
+            tokens.push(Token::Indent(count));
+            // NOTE: at_line_start stays true here — we've only consumed
+            // whitespace, the line hasn't "started" yet in the sense that
+            // matters for the '-'/'+' line-start check below.
+            continue;
+        }
+
+
+
         let token = match ch {
             '#' => {
                 lexer.advance();
@@ -204,6 +238,8 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                 }
                 Token::Hash
             }
+            '-' if at_line_start => { lexer.advance(); Token::Dash }
+            '+' if at_line_start => { lexer.advance(); Token::Plus }
             '*' => { lexer.advance(); Token::Star }
             '_' => { lexer.advance(); Token::Underscore }
             '[' => { lexer.advance(); Token::LBracket }
@@ -215,7 +251,9 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
             '}' => { lexer.advance(); Token::RBrace }
             '\n' => {
                 lexer.advance();
-                Token::Newline
+                at_line_start = true;
+                tokens.push(Token::Newline);
+                continue; // inorder to be able to track if the parser it as a line start
             }
             '\r' => {
                 lexer.advance();
@@ -223,7 +261,9 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                 if let Some('\n') = lexer.peek() {
                     lexer.advance();
                 }
-                Token::Newline // Both \r and \r\n result in a Newline token
+                at_line_start = true;
+                tokens.push(Token::Newline);
+                continue; // inorder to be able to track if the parser it as a line start
             }
             ',' => { lexer.advance(); Token::Comma }
             ':' => { lexer.advance(); Token::Colon }
@@ -293,6 +333,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
             }
         };
         tokens.push(token);
+        at_line_start = false;
     }
 
     Ok(tokens)
@@ -324,6 +365,9 @@ impl Token {
             Token::LBrace => "{".to_string(),
             Token::RBrace => "}".to_string(),
             Token::Newline => "\n".to_string(),
+            Token::Dash => "-".to_string(),
+            Token::Plus => "+".to_string(),
+            Token::Indent(level) => " ".repeat(level).to_string(),
             // Ownership helper: takes the inner string out directly
             Token::Ident(s) | Token::Text(s) => s,
             Token::At(s) => format!("@{}", s),

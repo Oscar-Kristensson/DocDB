@@ -36,8 +36,40 @@ Generic `#name(...)[...]` syntax, usable at block level or inline:
 - The body is optional. If present, it consists of one or more consecutive bracketed groups, e.g. `#figure[image.png][A caption]`. Each `[...]` group becomes its own block in `FuncCall.body` — currently always a `Paragraph` block containing that group's inline content.
 - A `#name` is treated as a heading only when `name` is one of `h1`–`h6` or `heading`; otherwise it's parsed as a generic function call.
 
-> **Not yet implemented:** lists (`Block::List`), fenced code blocks (`Block::CodeBlock`), and block math (`Block::BlockMath`) all exist in the AST but have no corresponding lexer/parser support yet — there's currently no syntax that produces them.
+> **Not yet implemented:** Fenced code blocks (`Block::CodeBlock`), and block math (`Block::BlockMath`) all exist in the AST but have no corresponding lexer/parser support yet — there's currently no syntax that produces them.
 
 ### Escaping
 
 Use `\` to escape a character that would otherwise have special meaning, e.g. `\#` or `\*`.
+
+
+
+
+### Lists
+
+Lists are written one item per line, with a leading marker:
+
+| Marker | Result            |
+|--------|-------------------|
+| `-`    | Unordered list    |
+| `+`    | Ordered list      |
+
+```
+- First item
+- Second item
+- Third item
+```
+
+- First item
+- Second item
+- Third item
+
+
+A few rules to be aware of:
+
+- The marker is only recognized at the **start of a line**. `-` and `+` appearing anywhere else (`a - b`, `1 + 1`) are read as ordinary inline text, not list markers.
+- Each item runs for a single line — there's no continuation onto the next line within an item, and no blank-line paragraph inside an item the way there is for ordinary paragraphs.
+- A list ends as soon as a line doesn't start with the matching marker. In particular, mixing markers (`-` followed by `+`) ends the first list and starts a second one immediately after — there's currently no way to mix ordered and unordered items in a single list. (maybe subject to change)
+- An item's content is parsed as inline content, so `*bold*`, `_italic_`, `@label`, and `#func[...]` all work inside list items the same as in a paragraph.
+
+> **Not yet implemented:** nesting (indented sub-lists) isn't supported — the lexer doesn't currently track indentation, so all list items are flat regardless of leading whitespace.

@@ -22,6 +22,7 @@ fn main() {
         .command(commands::build::command())
         .command(commands::init::init_project_command())
         .command(commands::init::new_book_command())
+        .command(commands::debug::command())
         .handler(|cmd| {
             match cmd.positionals.first() {
                 Some(unknown) => eprintln!("unknown command '{}' — try `docdb --help`", unknown),
