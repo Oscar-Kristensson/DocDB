@@ -15,8 +15,8 @@
     - ☐ Reusable components
 
 - ☐ Project management commands
-    - ☐ Create project
-    - ☐ Create book
+    - ✅ Create project
+    - ✅ Create book
     - ☐ Add a check that prevents the output path from being the same as the project path
 
 
