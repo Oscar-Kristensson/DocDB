@@ -21,7 +21,7 @@ pub enum LoaderError {
     /// Reading a single book's directory failed.
     ReadBookDir { path: PathBuf, source: io::Error },
 
-    /// A book folder contained no `.typ` source files.
+    /// A book does not list any files
     EmptyBook { name: String, path: PathBuf },
 
     /// Reading a book's `index.json` failed.
@@ -123,7 +123,7 @@ impl std::error::Error for LoaderError {
 // ═════════════════════════════════════════════════════════════════════════════
 
 /// Source files are matched by this extension when walking a book folder.
-const SOURCE_EXT: &str = "typ";
+const SOURCE_EXT: &str = "kd";
 
 /// Shape of the JSON config file that lives at `project_path/project.json`.
 #[derive(serde::Deserialize)]
@@ -141,10 +141,10 @@ struct ProjectConfig {
 /// ├── project.json
 /// └── books/
 ///     ├── kemi/
-///     │   ├── 00-intro.typ
-///     │   └── 01-setup.typ
+///     │   ├── 00-intro.kd
+///     │   └── 01-setup.kd
 ///     └── formulas/
-///         └── main.typ
+///         └── main.kd
 /// ```
 ///
 /// The `project.json` file drives which books are loaded and in what order —

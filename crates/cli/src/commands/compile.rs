@@ -44,7 +44,7 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
 
 
 
-    let source = match fs::read_to_string("crates/parser/tests/general.test") {
+    let source = match fs::read_to_string(path) {
         Ok(res) => res,
         Err(e) => panic!("File loading failed: {}", e)
     };
