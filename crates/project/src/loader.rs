@@ -210,8 +210,8 @@ struct BookIndex {
 
 
 
-/// Loads a single book from a folder: every `.typ` file in `book_dir`
-/// (alphabetical, non-recursive), parsed individually then merged and
+/// Loads a single book from a folder: every `.kd` file listed in the 
+/// index.json file is parsed individually then merged in order and
 /// resolved once as a single document.
 fn load_book(book_dir: &Path) -> Result<generator::Book, LoaderError> {
     let book_name = book_dir
@@ -254,7 +254,14 @@ fn load_book(book_dir: &Path) -> Result<generator::Book, LoaderError> {
 
     let resolved_document = parser::semantic::resolve(merged);
 
-    Ok(generator::Book::new(&book_name, resolved_document))
+    let meta = generator::BookMeta {
+        language: index.language,
+        description: index.description,
+        course: index.course,
+        tags: index.tags.unwrap_or_default(),
+    };
+
+    Ok(generator::Book::new(&book_name, resolved_document, meta))
 }
 
 

@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::{self, json, Value};
-use parser::ast::DocDBError;
 
 // ── Tunables ──────────────────────────────────────────────────────────────────
 
@@ -158,17 +157,28 @@ impl Database {
 
 // ── Book ──────────────────────────────────────────────────────────────────────
 
+#[derive(Debug, Clone, Serialize)]
+pub struct BookMeta {
+    pub language: Option<String>,
+    pub description: Option<String>,
+    pub course: Option<String>,
+    pub tags: Vec<String>, // default empty rather than Option, simpler downstream
+}
+
+
 pub struct Book {
     name: String,
+    meta: BookMeta,
     /// The fully resolved document for this book.
     document: parser::registry::ResolvedDocument,
 }
 
 impl Book {
-    pub fn new(name: &str, document: parser::registry::ResolvedDocument) -> Book {
+    pub fn new(name: &str, document: parser::registry::ResolvedDocument, meta: BookMeta) -> Book {
         Self {
             name: name.to_string(),
             document,
+            meta,
         }
     }
 
@@ -210,11 +220,18 @@ impl Book {
 
         let chunk_count = self.document.body.chunks(CHUNK_SIZE).len();
 
-        let index = json!({
+        let mut index = json!({
             "name":          self.name,
             "chunk_count":   chunk_count,
             "symbol_table":  symbol_table,
         });
+
+        // Merge meta's fields (language, description, course, tags) into the top level.
+        if let Value::Object(base) = &mut index {
+            if let Ok(Value::Object(meta_obj)) = serde_json::to_value(&self.meta) {
+                base.extend(meta_obj);
+            }
+        }
 
         let index_path = books_folder_path
             .join(&self.name)
@@ -237,6 +254,10 @@ impl Book {
     /// identify the chunk's position without parsing the filename.
     fn write_chunks(&self, books_folder_path: &Path) -> Result<(), io::Error> {
         let chunks_dir = books_folder_path.join(&self.name).join("chunks");
+
+        self.clean_chunks(books_folder_path);
+
+        
         let body = &self.document.body;
         let mut generator = generators::json::JsonGen::new();
 
@@ -263,6 +284,25 @@ impl Book {
             let filename = format!("chunk{}.json", i);
             write_pretty_json(&chunks_dir.join(filename), &chunk)?;
         }
+
+        Ok(())
+    }
+
+    /// Removes all existing chunk files for this book before regeneration.
+    ///
+    /// Chunk count can shrink between runs (e.g. content removed), which would
+    /// otherwise leave stale `chunk_N.json` files on disk that `chunk_count` in
+    /// `index.json` no longer accounts for. Clearing the directory first avoids
+    /// reasoning about which old chunks to remove individually — every run starts
+    /// from a clean slate.
+    fn clean_chunks(&self, books_folder_path: &Path) -> Result<(), Error> {
+        let chunks_dir = books_folder_path.join(&self.name).join("chunks");
+
+        if chunks_dir.exists() {
+            fs::remove_dir_all(&chunks_dir).map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
+        }
+
+        fs::create_dir_all(&chunks_dir).map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
 
         Ok(())
     }
