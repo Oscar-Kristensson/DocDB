@@ -54,7 +54,7 @@ impl Document {
 // ── Block-level nodes ─────────────────────────────────────────────────────────
 // These are things that stack vertically: headings, paragraphs, lists, etc.
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq)]
 pub enum Block {
     Heading(Heading),
     Paragraph(Vec<Inline>),     // a paragraph is just a run of inline content
@@ -72,7 +72,7 @@ impl From<Vec<Inline>> for Block {
 
 
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Heading {
     pub level:  u8,                 // 1–6
     pub body:   Vec<Inline>,
@@ -80,13 +80,13 @@ pub struct Heading {
     pub label:  Option<String>      // explicit or auto-slug
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct CodeBlock {
     pub language: Option<String>,   // e.g. Some("rust")
     pub content:  String,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct List {
     pub ordered: bool,
     pub items:   Vec<Vec<Block>>,   // each item can itself contain blocks
@@ -104,7 +104,7 @@ pub struct Math {
 // ── Inline nodes ──────────────────────────────────────────────────────────────
 // These flow horizontally inside a paragraph or heading.
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq)]
 pub enum Inline {
     Text(String),
     Bold(Vec<Inline>),          // *...*
@@ -115,7 +115,7 @@ pub enum Inline {
     FuncCall(FuncCall),         // #link[...] used inline
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Ref {
     pub label:    String,           // the raw label, e.g. "intro"
     pub resolved: Option<NodeId>,   // filled in by the semantic pass (TBD)
@@ -124,7 +124,7 @@ pub struct Ref {
 // ── Function calls ────────────────────────────────────────────────────────────
 // Covers both #heading[...] and #figure(caption: "x")[...]
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct FuncCall {
     pub name:   String,
     pub args:   Vec<Arg>,           // positional or named arguments
@@ -132,13 +132,13 @@ pub struct FuncCall {
     pub id:     Option<NodeId>
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq)]
 pub enum Arg {
     Positional(Value),
     Named { key: String, value: Value },
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq)]
 pub enum Value {
     Str(String),
     Int(i64),

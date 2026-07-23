@@ -12,6 +12,8 @@ pub enum Token {
     LParen,
     RParen,
     Math(ast::Math),
+    CodeBlock(ast::CodeBlock),
+    InlineCode(String),
     Colon,
     Comma,
     LBrace,
@@ -133,7 +135,7 @@ impl Lexer {
         let mut s = String::new();
         while let Some(mut ch) = self.peek() {
             // Stop at any special character
-            if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}'| '(' | ')' | ':' | ',' | '@' | '\n' | '$' | '-' | '+' ) {
+            if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}'| '(' | ')' | ':' | ',' | '@' | '\n' | '$' | '-' | '+' | '`' ) {
                 break;
             }
 
@@ -195,6 +197,24 @@ impl Lexer {
 
         // Safe fallback: If the stream ends without hitting `stop_char`, 
         // return the string we built instead of panicking.        
+        s
+    }
+
+    fn read_until_str(&mut self, stop: &str) -> String {
+        let stop_chars: Vec<char> = stop.chars().collect();
+        let mut s = String::new();
+        loop {
+            if self.pos + stop_chars.len() <= self.input.len()
+                && self.input[self.pos..self.pos + stop_chars.len()] == stop_chars[..]
+            {
+                self.advance_step(stop_chars.len() as u64);
+                break;
+            }
+            match self.advance() {
+                Some(ch) => s.push(ch),
+                None => break, // unterminated fence — return what we have, same fallback style as read_until
+            }
+        }
         s
     }
 
@@ -322,6 +342,37 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                 }
             }
 
+            '`' => {
+                lexer.advance();
+                if lexer.peek() == Some('`') && lexer.input.get(lexer.pos + 1) == Some(&'`') {
+                    // Block code
+                    lexer.advance_step(2); // eat the other two backticks
+
+                    // optional language tag right after the fence, e.g. ```rust
+                    let language = {
+                        let lang = lexer.read_ident();
+                        if lang.is_empty() { None } else { Some(lang) }
+                    };
+
+                    // skip anything else on the fence line, then eat the newline
+                    while matches!(lexer.peek(), Some(c) if c != '\n') {
+                        lexer.advance();
+                    }
+                    if lexer.peek() == Some('\n') { lexer.advance(); }
+
+                    let mut content = lexer.read_until_str("```");
+                    if content.ends_with('\n') { content.pop(); } // drop the newline right before the closing fence
+
+                    Token::CodeBlock(ast::CodeBlock { language, content })
+
+                } else {
+                    // Inline code
+                    let content = lexer.read_until('`');
+                    lexer.advance(); // closing `
+                    Token::InlineCode(content)
+                }
+            }
+
             // If it is not a syntactiaclly important token, read as text
             _ => {
                 let text = lexer.read_text();
@@ -368,10 +419,13 @@ impl Token {
             Token::Dash => "-".to_string(),
             Token::Plus => "+".to_string(),
             Token::Indent(level) => " ".repeat(level).to_string(),
+
             // Ownership helper: takes the inner string out directly
             Token::Ident(s) | Token::Text(s) => s,
             Token::At(s) => format!("@{}", s),
             Token::Math(s) => format!("Math({})", s.content),
+            Token::CodeBlock(cb) => format!("CodeBlock({:?}, {})", cb.language, cb.content),
+            Token::InlineCode(s) => format!("`{}`", s),
         }
     }
 }

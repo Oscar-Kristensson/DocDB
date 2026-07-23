@@ -183,6 +183,15 @@ impl Parser {
                 Ok(ast::Block::BlockMath(math_content))
             }
 
+            Some(lexer::Token::CodeBlock(_)) => {
+                if let Some(lexer::Token::CodeBlock(cb)) = self.advance() {
+                    Ok(ast::Block::CodeBlock(cb.clone()))
+                } else {
+                    unreachable!()
+                }
+            }
+            
+
             Some(lexer::Token::Indent(_)) => {
                 self.parse_list()
             }
@@ -357,6 +366,8 @@ impl Parser {
                     break
                 }
 
+                Some(lexer::Token::CodeBlock(_)) => break,
+
                 _ => {
                     inlines.push(self.parse_inline()?);
                 }
@@ -484,6 +495,14 @@ impl Parser {
                 self.advance(); // This is now safe to call!
                 Ok(ast::Inline::InlineMath(content))
             },
+
+            Some(lexer::Token::InlineCode(_)) => {
+                if let Some(lexer::Token::InlineCode(s)) = self.advance() {
+                    Ok(ast::Inline::Code(s.clone()))
+                } else {
+                    unreachable!()
+                }
+            }
 
             other => Err(ast::ParseError::new(format!(
                 "unexpected token ({}) in inline position: {:?}", self.debug_current_position(), other
@@ -764,5 +783,17 @@ mod tests {
     fn test_multiple_blocks() {
         let doc = parse("#h1[Title]\nSome text\n#h2[Section]").unwrap();
         assert_eq!(doc.body.len(), 3);
+    }
+
+    #[test]
+    fn code_block_round_trips() {
+        let doc = parse("```rust\nlet x = 1;\n```").unwrap();
+        match &doc.body[0] {
+            ast::Block::CodeBlock(cb) => {
+                assert_eq!(cb.language.as_deref(), Some("rust"));
+                assert_eq!(cb.content, "let x = 1;");
+            }
+            _ => panic!("expected code block"),
+        }
     }
 }

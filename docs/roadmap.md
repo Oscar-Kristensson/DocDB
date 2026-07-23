@@ -4,7 +4,7 @@
     - ☐ add an include function
 - ☐ Fix the failed tests
 - ☐ Implement components
-    - ☐ Lists
+    - ✅ Lists
     - ☐ Code (inline and block)
     - ☐ Figures, images etc
     - ☐ Interactable code
@@ -23,7 +23,9 @@
 - Add syntax for
     - ✅ adding labels to math
 
-
+- ☐ WebViewer
+    - ☐ Create/find a library for interactive tables/diagrams
+    
 
 ## Longer term
 While anything on the roadmap is subject to change, the features under long term are only proposed and there is a high lieklihood that the feature may never be implementet.

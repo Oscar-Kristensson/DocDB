@@ -507,26 +507,43 @@ mod tests {
         assert!(v["blocks"][0]["id"].is_null());
     }
 
-    // NOTE: the current lexer doesn't tokenize ``` as fenced-code markers
-    // (confirmed by inspection — backticks just fall through as plain
-    // Text). There's no working CodeBlock construction path via parser::parse
-    // yet to test against; parser::ast::CodeBlock exists in the AST but nothing
-    // currently produces one. Add a test here once the lexer/parser support
-    // code fences.
-
-    /*
     #[test]
-    fn trait_generate_still_works_and_resolves_on_the_fly() {
-        let doc = parser::parser::parse("#h1[Hello]\n\nSee also @hello").unwrap();
+    fn code_block_round_trips_through_json() {
+        let resolved = resolved_from("```rust\nlet x = 1;\n```");
         let mut generator = JsonGen::new();
-        let out = generator.generate(&doc); // CodeGen::generate, takes parser::ast::Document
-        let v: serde_json::Value = serde_json::from_str(&out).expect("valid JSON");
-        assert!(v["blocks"].is_array());
-        // Even through the trait fallback, refs should resolve since it
-        // calls semantic::resolve internally before serialising.
-        // blocks[0] is the heading, blocks[1] is the paragraph with the ref.
-        let r = &v["blocks"][1]["body"][1];
-        assert!(r["resolved"].is_string());
+        let out = generator.generate_compact(&resolved);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+
+        let cb = &v["blocks"][0];
+        assert_eq!(cb["type"], "code_block");
+        assert_eq!(cb["language"], "rust");
+        assert_eq!(cb["content"], "let x = 1;");
     }
-    */
+
+    #[test]
+    fn code_block_with_no_language_has_null_language() {
+        let resolved = resolved_from("```\nplain fence\n```");
+        let mut generator = JsonGen::new();
+        let out = generator.generate_compact(&resolved);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+
+        let cb = &v["blocks"][0];
+        assert_eq!(cb["type"], "code_block");
+        assert!(cb["language"].is_null());
+        assert_eq!(cb["content"], "plain fence");
+    }
+
+    #[test]
+    fn inline_code_is_not_parsed_as_formatting() {
+        // content inside `...` must come through raw — *this* would otherwise
+        // look like a Bold token if the fence weren't lexed as one raw span.
+        let resolved = resolved_from("Use `*not bold*` here");
+        let mut generator = JsonGen::new();
+        let out = generator.generate_compact(&resolved);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+
+        let inline = &v["blocks"][0]["body"][1];
+        assert_eq!(inline["type"], "inline_code");
+        assert_eq!(inline["value"], "*not bold*");
+    }
 }
