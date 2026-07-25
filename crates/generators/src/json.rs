@@ -59,6 +59,7 @@ impl JsonGen {
         json!({
             "blocks": blocks,
             "symbol_table": symbol_table,
+            "errors": doc.errors,
         })
     }
 
@@ -486,10 +487,16 @@ mod tests {
 
     #[test]
     fn referenceable_func_call_gets_id_in_symbol_table() {
-        let resolved = resolved_from(r#"#figure(caption: "a cat", label: "cat-pic")[meow]"#);
+        let input_data = r#"#figure(caption: "a cat", label: "cat-pic")[meow]"#;
+        let tokens = parser::lexer::tokenize(&input_data).unwrap();
+        parser::lexer::print_tokens(&tokens);
+
+
+        let resolved = resolved_from(&input_data);
         let mut generator = JsonGen::new();
         let out = generator.generate_compact(&resolved);
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        
 
         let fc = &v["blocks"][0];
         assert_eq!(fc["type"], "func_call");

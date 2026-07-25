@@ -40,5 +40,7 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
         Err(e) => eprintln!("{}", e),
     }
 
+    println!("Building finished");
+
     Ok(())
 }

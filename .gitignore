@@ -16,3 +16,4 @@ scripts/__pycache__
 dist
 
 docs/vs-code.md
+.idea

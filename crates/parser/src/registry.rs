@@ -1,10 +1,11 @@
 use std::collections::HashMap;
+use serde::Serialize;
 use crate::ast::{self, DocDBError};
 // ═════════════════════════════════════════════════════════════════════════════
 // Public result types
 // ═════════════════════════════════════════════════════════════════════════════
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct SemanticError {
     pub message: String,
     /// Best-effort location info. Filled in where we have a ast::NodeId to attach to;
