@@ -607,9 +607,14 @@ impl Parser {
     }
     
 
-    // ── Named arg list: (key: value, key: value) ─────────────────────────────
-    /// NOTE: This function does not currently support positional argument nor other 
-    /// values than strings for the args
+    // ── Arg list: (value, key: value, ...) ────────────────────────────────────
+    /// Supports both positional args (bare value, no key) and named args
+    /// (key: value). Distinguishing the two requires one token of lookahead:
+    /// after reading a candidate value token, check whether a `:` follows —
+    /// if so, that token was actually the *key*, not a positional value, and
+    /// we back up and re-parse it as `key: value`.
+    ///
+    /// Still string-only for values — no ints/floats/bools/content yet.
     fn parse_args(&mut self) -> Result<Vec<ast::Arg>, ast::ParseError> {
         self.advance(); // consume (
         let mut args: Vec<ast::Arg> = Vec::new();
@@ -620,33 +625,50 @@ impl Parser {
 
             if self.eat(&lexer::Token::RParen) { break; }
 
-            // key
-            let key = match self.advance() {
-                Some(lexer::Token::Ident(k)) => k.clone(),
-                Some(lexer::Token::Text(k))  => k.trim().to_string(),
-                other => return Err(ast::ParseError::new(format!(
-                    "expected argument key, got {:?}", other
-                ))),
-            };
+            // Peek two tokens ahead to decide named vs. positional:
+            // Ident/Str followed by Colon => named; anything else => positional.
+            let is_named = matches!(self.peek(), Some(lexer::Token::Ident(_)) | Some(lexer::Token::Str(_)))
+                && self.tokens.get(self.pos + 1) == Some(&lexer::Token::Colon);
 
-            // :
-            if !self.eat(&lexer::Token::Colon) {
-                return Err(ast::ParseError::new(format!(
-                    "expected ':' after argument key '{}'", key
-                )));
+            if is_named {
+                // key
+                let key = match self.advance() {
+                    Some(lexer::Token::Ident(k)) => k.clone(),
+                    Some(lexer::Token::Str(k))   => k.clone(),
+                    other => return Err(ast::ParseError::new(format!(
+                        "expected argument key, got {:?}", other
+                    ))),
+                };
+
+                // :
+                if !self.eat(&lexer::Token::Colon) {
+                    return Err(ast::ParseError::new(format!(
+                        "expected ':' after argument key '{}'", key
+                    )));
+                }
+
+                // value (string literal or bareword identifier)
+                let value = match self.advance() {
+                    Some(lexer::Token::Str(v))   => v.clone(),
+                    Some(lexer::Token::Ident(v)) => v.clone(),
+                    other => return Err(ast::ParseError::new(format!(
+                        "expected argument value, got {:?}", other
+                    ))),
+                };
+
+                args.push(ast::Arg::Named { key, value: ast::Value::Str(value) });
+            } else {
+                // positional: just a bare value, no key/colon
+                let value = match self.advance() {
+                    Some(lexer::Token::Str(v))   => v.clone(),
+                    Some(lexer::Token::Ident(v)) => v.clone(),
+                    other => return Err(ast::ParseError::new(format!(
+                        "expected argument value, got {:?}", other
+                    ))),
+                };
+
+                args.push(ast::Arg::Positional(ast::Value::Str(value)));
             }
-
-            // value (simple: next text token)
-            let value = match self.advance() {
-                Some(lexer::Token::Text(v))  => v.trim().to_string(),
-                Some(lexer::Token::Ident(v)) => v.clone(),
-                other => return Err(ast::ParseError::new(format!(
-                    "expected argument value, got {:?}", other
-                ))),
-            };
-
-            
-            args.push(ast::Arg::Named { key, value: ast::Value::Str(value) });
 
             // optional comma between args
             self.eat(&lexer::Token::Comma);
@@ -654,7 +676,6 @@ impl Parser {
 
         Ok(args)
     }
-
 
     // DEBUG
     fn debug_current_position(&self) -> String {
@@ -796,4 +817,140 @@ mod tests {
             _ => panic!("expected code block"),
         }
     }
+
+    #[test]
+    fn test_positional_arg_only() {
+        let doc = parse(r#"#fig("a cat")[meow]"#).unwrap();
+        match &doc.body[0] {
+            ast::Block::FuncCall(fc) => {
+                assert_eq!(fc.name, "fig");
+                assert_eq!(fc.args.len(), 1);
+                match &fc.args[0] {
+                    ast::Arg::Positional(ast::Value::Str(v)) => assert_eq!(v, "a cat"),
+                    other => panic!("expected positional Str arg, got {:?}", other),
+                }
+            }
+            _ => panic!("expected func call"),
+        }
+    }
+
+    #[test]
+    fn test_named_arg_only() {
+        let doc = parse(r#"#fig(label: "cat-pic")[meow]"#).unwrap();
+        match &doc.body[0] {
+            ast::Block::FuncCall(fc) => {
+                assert_eq!(fc.args.len(), 1);
+                match &fc.args[0] {
+                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                        assert_eq!(key, "label");
+                        assert_eq!(v, "cat-pic");
+                    }
+                    other => panic!("expected named Str arg, got {:?}", other),
+                }
+            }
+            _ => panic!("expected func call"),
+        }
+    }
+
+    #[test]
+    fn test_mixed_positional_and_named_args() {
+        let doc = parse(r#"#fig("a cat", label: "cat-pic")[meow]"#).unwrap();
+        match &doc.body[0] {
+            ast::Block::FuncCall(fc) => {
+                assert_eq!(fc.args.len(), 2);
+
+                match &fc.args[0] {
+                    ast::Arg::Positional(ast::Value::Str(v)) => assert_eq!(v, "a cat"),
+                    other => panic!("expected positional Str arg, got {:?}", other),
+                }
+
+                match &fc.args[1] {
+                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                        assert_eq!(key, "label");
+                        assert_eq!(v, "cat-pic");
+                    }
+                    other => panic!("expected named Str arg, got {:?}", other),
+                }
+            }
+            _ => panic!("expected func call"),
+        }
+    }
+
+    #[test]
+    fn test_multiple_named_args() {
+        let doc = parse(r#"#figure(caption: "a cat", label: "cat-pic")[meow]"#).unwrap();
+        match &doc.body[0] {
+            ast::Block::FuncCall(fc) => {
+                assert_eq!(fc.args.len(), 2);
+
+                match &fc.args[0] {
+                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                        assert_eq!(key, "caption");
+                        assert_eq!(v, "a cat");
+                    }
+                    other => panic!("expected named Str arg, got {:?}", other),
+                }
+
+                match &fc.args[1] {
+                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                        assert_eq!(key, "label");
+                        assert_eq!(v, "cat-pic");
+                    }
+                    other => panic!("expected named Str arg, got {:?}", other),
+                }
+            }
+            _ => panic!("expected func call"),
+        }
+    }
+
+    #[test]
+    fn test_named_arg_value_with_hyphen_is_not_split() {
+        // Regression test: values inside "..." previously got split into two
+        // Text tokens at the hyphen, because read_text() stopped at '-'
+        // unconditionally. This must now come through as a single Str token.
+        let doc = parse(r#"#figure(caption: "a cat", label: "cat-pic")[meow]"#).unwrap();
+        match &doc.body[0] {
+            ast::Block::FuncCall(fc) => {
+                match &fc.args[1] {
+                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                        assert_eq!(key, "label");
+                        assert_eq!(v, "cat-pic"); // not "cat" + lost dash + "pic"
+                    }
+                    other => panic!("expected named Str arg, got {:?}", other),
+                }
+            }
+            _ => panic!("expected func call"),
+        }
+    }
+
+    #[test]
+    fn test_bareword_ident_value_still_supported() {
+        // Barewords (no quotes) should still work for both positional and
+        // named args, since Token::Ident is accepted alongside Token::Str.
+        let doc = parse(r#"#note(type: warning)[heads up]"#).unwrap();
+        match &doc.body[0] {
+            ast::Block::FuncCall(fc) => {
+                match &fc.args[0] {
+                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                        assert_eq!(key, "type");
+                        assert_eq!(v, "warning");
+                    }
+                    other => panic!("expected named Str arg, got {:?}", other),
+                }
+            }
+            _ => panic!("expected func call"),
+        }
+    }
+
+    #[test]
+    fn test_parenthetical_prose_is_unaffected() {
+        // A '(' not preceded by #Hash Ident should never enter function-call
+        // arg tokenization, so quotes inside ordinary parens stay inert text.
+        let doc = parse(r#"The cat (she calls him "Mittens") sleeps all day."#).unwrap();
+        match &doc.body[0] {
+            ast::Block::Paragraph(_) => { /* just needs to parse without error */ }
+            other => panic!("expected paragraph, got {:?}", other),
+        }
+    }
+
 }

@@ -4,6 +4,7 @@ use crate::ast;
 pub enum Token {
     Hash,
     Ident(String),
+    Str(String),
     Text(String),
     Star,
     Underscore,
@@ -220,12 +221,96 @@ impl Lexer {
 
 }
 
+/// Checks whether the token stream indicates the start of a function definition.
+///
+/// A function entry sequence is identified when the end of the token slice 
+/// consists of a [`Token::Hash`] followed by any [`Token::Ident`].
+///
+/// # Parameters
+///
+/// * `tokens` - A slice of [`Token`]s representing the current token stream.
+///
+/// # Returns
+///
+/// * `true` if the last two tokens are `Token::Hash` followed by `Token::Ident(_)`.
+/// * `false` if the stream is too short or ends with any other token pattern.
+///
+/// # Examples
+///
+/// ```
+/// let tokens = vec![
+///     Token::Hash,
+///     Token::Ident("my_func".to_string()),
+/// ];
+/// assert!(is_entering_function(&tokens));
+///
+/// let invalid_tokens = vec![
+///     Token::Ident("my_func".to_string()),
+///     Token::Hash,
+/// ];
+/// assert!(!is_entering_function(&invalid_tokens));
+/// ```
+fn is_entering_function(tokens: &[Token]) -> bool {
+    matches!(
+        &tokens[tokens.len().saturating_sub(2)..],
+        [Token::Hash, Token::Ident(_)]
+    )
+}
+
+/// Expects to be at the current character either "(" or "["
+/// The function does not tokenize the included bodies 
+/// ```
+/// //   not tokenized ↴
+/// #func(key: "value")[Test]
+/// ```
+fn tokenize_func_call(lexer: &mut Lexer) -> Result<Vec<Token>, ast::ParseError> {
+    let mut out = vec![];
+
+    // Handle the normal arguments
+    if lexer.peek() == Some('(') {
+        out.push(Token::LParen);
+        lexer.advance();
+
+        loop {
+            match lexer.peek() {
+                Some(')') => {
+                    lexer.advance();
+                    out.push(Token::RParen);
+                    break;
+                }
+                Some('"') => {
+                    lexer.advance();
+                    let s = lexer.read_until('"');
+                    lexer.advance();
+                    out.push(Token::Str(s));
+                }
+                Some(':') => { lexer.advance(); out.push(Token::Colon); }
+                Some(',') => { lexer.advance(); out.push(Token::Comma); }
+                Some(c) if c.is_whitespace() => { lexer.advance(); }
+                Some(c) if c.is_alphabetic() => {
+                    out.push(Token::Ident(lexer.read_ident()));
+                }
+                Some(c) => return Err(ast::ParseError::new(format!(
+                    "unexpected character '{}' in function argument list", c
+                ))),
+                None => return Err(ast::ParseError::new(
+                    "unterminated function argument list at EOF"
+                )),
+            }
+        }
+    }
+    
+    Ok(out)
+}
+
+
+
 pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
 
     // If at the line start (is true even if the line has identation)
-    let mut at_line_start = true; 
+    let mut at_line_start = true;
 
     while let Some(ch) = lexer.peek() {
         // At the start of any line, consume a run of leading spaces (even
@@ -254,6 +339,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                     let ident = lexer.read_ident();
                     tokens.push(Token::Hash);
                     tokens.push(Token::Ident(ident));
+
                     continue;
                 }
                 Token::Hash
@@ -265,7 +351,12 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
             '[' => { lexer.advance(); Token::LBracket }
             ']' => { lexer.advance(); Token::RBracket }
 
-            '(' => { lexer.advance(); Token::LParen }
+            '(' if is_entering_function(&tokens) => {
+                let func_tokens = tokenize_func_call(&mut lexer)?;
+                tokens.extend(func_tokens);
+                at_line_start = false;
+                continue;
+            }
             ')' => { lexer.advance(); Token::RParen }
             '{' => { lexer.advance(); Token::LBrace }
             '}' => { lexer.advance(); Token::RBrace }
@@ -380,7 +471,9 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                     lexer.advance(); // skip unknown char
                     continue;
                 }
+                
                 Token::Text(text)
+                
             }
         };
         tokens.push(token);
@@ -421,7 +514,7 @@ impl Token {
             Token::Indent(level) => " ".repeat(level).to_string(),
 
             // Ownership helper: takes the inner string out directly
-            Token::Ident(s) | Token::Text(s) => s,
+            Token::Ident(s) | Token::Text(s) | Token::Str(s) => s,
             Token::At(s) => format!("@{}", s),
             Token::Math(s) => format!("Math({})", s.content),
             Token::CodeBlock(cb) => format!("CodeBlock({:?}, {})", cb.language, cb.content),
@@ -463,5 +556,12 @@ mod tests {
         assert_eq!(tokens, vec![
             Token::At("my-label".to_string()),
         ]);
+    }
+
+
+    #[test]
+    fn test_is_entering_function() {
+        let tokens = vec![Token::Hash, Token::Ident("IdentifierName".to_string())];
+        assert!(is_entering_function(&tokens))
     }
 }
