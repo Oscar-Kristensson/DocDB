@@ -81,6 +81,7 @@ impl Lexer {
     /// Assuming a lexer initialized with the string `"foo-bar_123 extra"`:
     ///
     /// ```ignore
+    /// # use parser::lexer::Lexer;
     /// let mut lexer = Lexer::new("foo-bar_123 extra");
     /// let ident = lexer.read_ident();
     /// 
@@ -238,6 +239,7 @@ impl Lexer {
 /// # Examples
 ///
 /// ```
+/// # use parser::lexer::{is_entering_function, Token};
 /// let tokens = vec![
 ///     Token::Hash,
 ///     Token::Ident("my_func".to_string()),
@@ -250,7 +252,7 @@ impl Lexer {
 /// ];
 /// assert!(!is_entering_function(&invalid_tokens));
 /// ```
-fn is_entering_function(tokens: &[Token]) -> bool {
+pub fn is_entering_function(tokens: &[Token]) -> bool {
     matches!(
         &tokens[tokens.len().saturating_sub(2)..],
         [Token::Hash, Token::Ident(_)]
@@ -259,8 +261,8 @@ fn is_entering_function(tokens: &[Token]) -> bool {
 
 /// Expects to be at the current character either "(" or "["
 /// The function does not tokenize the included bodies 
-/// ```
-/// //   not tokenized ↴
+/// ```kd
+///      not tokenized ↴
 /// #func(key: "value")[Test]
 /// ```
 fn tokenize_func_call(lexer: &mut Lexer) -> Result<Vec<Token>, ast::ParseError> {
@@ -304,7 +306,38 @@ fn tokenize_func_call(lexer: &mut Lexer) -> Result<Vec<Token>, ast::ParseError> 
 }
 
 
-
+/// Tokenizes an input string slice into a sequence of [`Token`]s.
+///
+/// This function drives the lexical analysis process, scanning through `input`
+/// character-by-character to recognize language primitives, including indentation,
+/// symbols, headers, math blocks, inline/block code, and standard text.
+///
+/// # Behavior & Handling
+///
+/// * **Line Starts:** Tracks line boundaries to conditionally parse list markers 
+///   (`-`, `+`) or measure leading space indentation via [`Token::Indent`].
+/// * **Function Calls:** Evaluates function entry sequences using `is_entering_function` 
+///   when encountering open parentheses `(`.
+/// * **Math Blocks:** Supports single `$` (inline math) and `$$` (block math with optional `<label>`).
+/// * **Code Fences:** Parses inline ``` `` ``` and code blocks enclosed with ` ``` `.
+///
+/// # Parameters
+///
+/// * `input` - The source text slice to be tokenized.
+///
+/// # Errors
+///
+/// Returns an [`ast::ParseError`] if lexical parsing fails, such as encountering 
+/// an unclosed inline math block before reaching EOF.
+///
+/// # Examples
+///
+/// ```
+/// # use parser::lexer::{tokenize, Token};
+/// let input = "#h1[Test]";
+/// let tokens = tokenize(input).unwrap();
+/// # assert_eq!(tokens, vec![Token::Hash, Token::Ident("h1".to_string()), Token::LBracket, Token::Text("Test".to_string()), Token::RBracket])
+/// ```
 pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();

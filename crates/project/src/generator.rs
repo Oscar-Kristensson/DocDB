@@ -69,7 +69,7 @@ impl Database {
     /// Creates the full folder/file structure on disk.
     ///
     /// Layout produced:
-    /// ```
+    /// ```md
     /// <root>/
     ///   manifest.json
     ///   index/

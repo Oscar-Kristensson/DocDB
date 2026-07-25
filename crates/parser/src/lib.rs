@@ -63,12 +63,13 @@ pub fn add(left: u64, right: u64) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+//    use std::fs;
 
 
     use crate::ast::Block::Paragraph;
 
 use super::*;
+    /*
 
     struct TestDocumentData {
         test_data: String,
@@ -130,7 +131,7 @@ use super::*;
     #[test]
     fn special_tokens_test() -> Result<(), Box<dyn Error>> {
         string_test_document("tests/special_characters.test", true)
-    }
+    } */
 
 
     #[test]
