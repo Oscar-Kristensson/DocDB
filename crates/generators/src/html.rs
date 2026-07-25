@@ -394,12 +394,10 @@ mod tests {
         assert!(out.starts_with("<!DOCTYPE html>"));
         assert!(out.contains("<body>"));
         assert!(out.ends_with("</html>"));
-
-
-
         // body content should be indented one level inside <body>
+
         let expected_line = format!("{}<h1", INDENT_UNIT);
         // Checks if any line starts with your indented tag
-        assert!(out.lines().any(|line| line.starts_with(&expected_line)));
+        assert!(out.lines().any(|line| line.starts_with(&expected_line)));    
     }
 }
