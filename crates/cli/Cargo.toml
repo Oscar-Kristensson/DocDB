@@ -7,3 +7,4 @@ edition = "2024"
 parser = { path = "../parser" }
 generators = { path = "../generators" }
 project = { path = "../project" }
+serde_json = "1.0.150"

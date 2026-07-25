@@ -1,8 +1,11 @@
 # Roadmap
 ## Short term
-- ☐ Add multidocument support ()
+- ☐ Add multidocument support
     - ☐ add an include function
-- ☐ Fix the failed tests
+    - ✅ multidocument book support
+- ☐ Improve debugging
+    - ☐ Make error line-numbers accurate
+
 - ☐ Implement components
     - ✅ Lists
     - ☐ Code (inline and block)
