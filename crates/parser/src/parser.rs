@@ -647,16 +647,25 @@ impl Parser {
                     )));
                 }
 
-                // value (string literal or bareword identifier)
+                // value (string literal, number or bareword identifier)
                 let value = match self.advance() {
-                    Some(lexer::Token::Str(v))   => v.clone(),
-                    Some(lexer::Token::Ident(v)) => v.clone(),
+                    Some(lexer::Token::Str(v))   => ast::Value::Str(v.clone()),
+                    Some(lexer::Token::Ident(v)) => ast::Value::Ident(v.clone()),
+                    Some(lexer::Token::Number(f)) => {
+                        if f.fract() == 0.0 {
+                            // It has no decimal part -> convert to AST Int
+                            ast::Value::Int(*f as i64)
+                        } else {
+                            // It has a decimal part -> keep as AST Float
+                            ast::Value::Float(*f)
+                        }
+                    }
                     other => return Err(ast::ParseError::new(format!(
                         "expected argument value, got {:?}", other
                     ))),
                 };
 
-                args.push(ast::Arg::Named { key, value: ast::Value::Str(value) });
+                args.push(ast::Arg::Named { key, value });
             } else {
                 // positional: just a bare value, no key/colon
                 let value = match self.advance() {
@@ -777,8 +786,41 @@ mod tests {
     }
 
     #[test]
-    fn test_func_call_with_args() {
-        let doc = parse("#note(type: warning)[Read this]").unwrap();
+    fn test_func_call_with_args_multiple_types() {
+        let doc = parse(r#"#note(aString: "warning", aFloat: 3.1415, aInteger: 7)[Read this]"#).unwrap();
+
+        print_blocks(&doc.body);
+        
+        match &doc.body[0] {
+            ast::Block::FuncCall(fc) => {
+                assert_eq!(fc.name, "note");
+                
+                if let ast::Arg::Named { key, value: ast::Value::Str(val_str) } = &fc.args[0] {
+                    assert_eq!(key, "aString");
+                    assert_eq!(val_str, "warning");
+
+                } else if let ast::Arg::Named { key, value: ast::Value::Float(val_float) } = &fc.args[1] {
+                    assert_eq!(key, "aFloat");
+                    assert_eq!(*val_float, 3.1415); // error: can't compare `&f64` with `{float}`
+
+                } else if let ast::Arg::Named { key, value: ast::Value::Int(val_int) } = &fc.args[2] {
+                    assert_eq!(key, "aInteger");
+                    assert_eq!(*val_int, 7); // can't compare `&i64` with `{integer}`
+
+                } else {
+                    panic!("Expected a Named argument containing a Value::String");
+                }
+                
+                assert!(fc.body.is_some());
+            }
+            
+            _ => panic!("expected func call"),
+        }
+    }
+
+    #[test]
+    fn test_func_call_with_args_simple() {
+        let doc = parse(r#"#note(type: "warning")[Read this]"#).unwrap();
 
         print_blocks(&doc.body);
         
@@ -931,7 +973,7 @@ mod tests {
         match &doc.body[0] {
             ast::Block::FuncCall(fc) => {
                 match &fc.args[0] {
-                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                    ast::Arg::Named { key, value: ast::Value::Ident(v) } => {
                         assert_eq!(key, "type");
                         assert_eq!(v, "warning");
                     }

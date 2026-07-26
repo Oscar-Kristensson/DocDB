@@ -82,6 +82,14 @@ impl Resolver {
                     }
                 }
 
+                ast::Block::Table(table) => {
+                    for row in table.rows.iter_mut() {
+                        for cell in row.iter_mut() {
+                            self.collect_symbols(cell);
+                        }
+                    }
+                }
+
                 ast::Block::Paragraph(_) | ast::Block::CodeBlock(_) => {
                     // Neither currently carries an id/label to register.
                     // If CodeBlock ever gains one (e.g. for #figure-style
@@ -143,6 +151,14 @@ impl Resolver {
                 ast::Block::List(list) => {
                     for item in list.items.iter_mut() {
                         self.resolve_refs(item);
+                    }
+                }
+
+                ast::Block::Table(table) => {
+                    for row in table.rows.iter_mut() {
+                        for cell in row.iter_mut() {
+                            self.resolve_refs(cell);
+                        }
                     }
                 }
 
@@ -336,6 +352,7 @@ fn value_matches_type(value: &ast::Value, ty: registry::ValueType) -> bool {
 fn describe_value(value: &ast::Value) -> String {
     match value {
         ast::Value::Str(s) => format!("Str(\"{}\")", s),
+        ast::Value::Ident(s) => format!("Ident(\"{}\")", s),
         ast::Value::Int(i) => format!("Int({})", i),
         ast::Value::Float(f) => format!("Float({})", f),
         ast::Value::Bool(b) => format!("Bool({})", b),

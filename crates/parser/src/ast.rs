@@ -61,7 +61,8 @@ pub enum Block {
     CodeBlock(CodeBlock),
     List(List),
     FuncCall(FuncCall),         // e.g. #figure[...] used at block level
-    BlockMath(Math)
+    BlockMath(Math),
+    Table(Table),
 }
 
 impl From<Vec<Inline>> for Block {
@@ -100,6 +101,15 @@ pub struct Math {
     pub is_block: bool,
 }
 
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Table {
+    pub columns: usize,
+    pub header_rows: usize,
+    pub rows: Vec<Vec<Vec<Block>>>,  // row -> cell -> cell content
+    pub id: Option<NodeId>,
+    pub label: Option<String>,
+}
 
 // ── Inline nodes ──────────────────────────────────────────────────────────────
 // These flow horizontally inside a paragraph or heading.
@@ -141,10 +151,23 @@ pub enum Arg {
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub enum Value {
     Str(String),
+    Ident(String),
     Int(i64),
     Float(f64),
     Bool(bool),
     Content(Vec<Block>),        // a nested [...] block as a value
+}
+
+impl Value {
+    pub fn to_string_representation(&self) -> String {
+        match self {
+            Value::Str(s) | Value::Ident(s) => s.clone(),
+            Value::Int(i) => i.to_string(),
+            Value::Float(f) => f.to_string(),
+            Value::Bool(b) => b.to_string(),
+            Value::Content(c) => format!("Content (len={})", c.len()),
+        }
+    }
 }
 
 // ── Metadata ──────────────────────────────────────────────────────────────────
@@ -266,6 +289,9 @@ impl Block {
         let string: String = match self {
             Block::Heading(Heading { level, body, id, label }) => {
                 format!("Heading (L{}, id: {:?}, label: {:?}): {:?}", level, id, label, body)
+            },
+            Block::Table(Table {columns, header_rows, rows: _, id, label }) => {
+                format!("Table (Columns: {}, id: {:?}, label: {:?}, Header rows: {})", columns, id, label, header_rows) // NOTE: TBD Improve the to string conversion 
             },
             Block::Paragraph(body) => {
                 format!("Paragraph {:?}", body)

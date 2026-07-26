@@ -1,0 +1,260 @@
+use crate::ast;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Lowering pass
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// Sits between `parser::parse` and `semantic::resolve` in the pipeline:
+//
+//     parse(src) -> lower::lower_document(doc) -> semantic::resolve(doc)
+//
+// The parser stays completely generic: `#table(columns: 3)[a][b][c][d][e][f]`
+// comes out of `parse_func_call` as an ordinary
+// `FuncCall { name: "table", args, body: Some(vec![Paragraph(a), ...]) }`,
+// no different from any other function call with multiple bracket groups.
+// This pass is the one place that knows `"table"` is special: it walks the
+// tree, recognises `FuncCall`s by name, and rewrites them into a proper
+// `Block::Table` with validated, rectangular `rows`.
+//
+// Doing this here rather than in the parser or in each generator means:
+//   * the parser doesn't grow a special-cased branch per function name
+//   * malformed tables (bad cell count, missing `columns`) are caught once,
+//     in one place, with a real `ParseError` — not per-generator at emit time
+//   * every consumer downstream (JsonGen, a future LaTeX backend,
+//     semantic::resolve itself) gets a `Table` node whose rows are already
+//     guaranteed to be `columns` wide; nobody re-chunks or re-validates
+//   * adding the next special function (`grid`, `cite`, ...) is a new match
+//     arm here, not a new parser branch and not a new resolve special-case
+//
+// This pass does NOT assign `NodeId`s or register labels in a symbol table —
+// that's still `semantic::resolve`'s job, same as it already does for
+// `Heading` and referenceable `FuncCall`s. `resolve` will need a `Block::Table`
+// arm alongside those to decide the table is referenceable and recurse into
+// `rows[..][..]` when resolving `@refs`, but it doesn't need to know anything
+// about *how* the table got built.
+
+/// Lowers every `#table(...)` func call anywhere in the document (top level,
+/// inside list items, inside other func call bodies) into `Block::Table`.
+/// Everything else passes through unchanged.
+///
+/// Returns an error rather than panicking if a `#table` is malformed, so a
+/// single bad table doesn't take down the whole lowering pass silently —
+/// the caller gets a `ParseError` it can report the same way parse errors
+/// are reported today.
+pub fn lower_document(doc: ast::Document) -> Result<ast::Document, ast::ParseError> {
+    let body = doc
+        .body
+        .into_iter()
+        .map(lower_block)
+        .collect::<Result<_, _>>()?;
+    Ok(ast::Document { body })
+}
+
+fn lower_blocks(blocks: Vec<ast::Block>) -> Result<Vec<ast::Block>, ast::ParseError> {
+    blocks.into_iter().map(lower_block).collect()
+}
+
+fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
+    match block {
+        ast::Block::FuncCall(fc) if fc.name == "table" => lower_table(fc),
+
+        // Recurse into any other func call's body — a #table can appear
+        // nested inside e.g. a #note[...] body, not just at top level.
+        ast::Block::FuncCall(ast::FuncCall { name, args, body, id }) => {
+            let body = body.map(lower_blocks).transpose()?;
+            Ok(ast::Block::FuncCall(ast::FuncCall { name, args, body, id }))
+        }
+
+        // Recurse into list items for the same reason.
+        ast::Block::List(ast::List { ordered, items }) => {
+            let items = items
+                .into_iter()
+                .map(lower_blocks)
+                .collect::<Result<_, _>>()?;
+            Ok(ast::Block::List(ast::List { ordered, items }))
+        }
+
+        // Heading/Paragraph/CodeBlock/BlockMath/Table carry no nested
+        // Vec<Block> that could itself contain an unlowered #table, so they
+        // pass straight through. (Heading.body and Paragraph's Vec<Inline>
+        // are inline content, not blocks — a #table can't appear inline
+        // today since parse_inline has no branch for it, only parse_block
+        // does. If that ever changes, Inline::FuncCall would need the same
+        // treatment as Block::FuncCall above.)
+        other => Ok(other),
+    }
+}
+
+/// Reshapes a `#table` FuncCall's flat `body: Vec<Block>` (one entry per
+/// `[...]` group the parser read) into `columns`-wide rows, validating the
+/// `columns` argument exists and the cell count divides evenly.
+fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    let columns = find_int_arg(&fc.args, "columns").ok_or_else(|| {
+        ast::ParseError::new("#table requires a numeric 'columns' argument")
+    })?;
+
+    if columns == 0 {
+        return Err(ast::ParseError::new("#table 'columns' must be greater than 0"));
+    }
+
+    let header_rows = find_int_arg(&fc.args, "header-rows").unwrap_or(0);
+    let label = find_ident_arg(&fc.args, "label");
+
+    // Each entry in `cells` came from one `[...]` group in the source and
+    // may itself contain more than one block (e.g. a paragraph followed by
+    // a nested list) — lower those too before chunking into rows, so a
+    // #table nested inside a cell nested inside another #table still gets
+    // lowered.
+    let cells: Vec<Vec<ast::Block>> = fc
+        .body
+        .unwrap_or_default()
+        .into_iter()
+        .map(|block| lower_blocks(vec![block]))
+        .collect::<Result<_, _>>()?;
+
+    if cells.is_empty() {
+        return Err(ast::ParseError::new("#table has no cells"));
+    }
+    if cells.len() % columns != 0 {
+        return Err(ast::ParseError::new(format!(
+            "#table has {} cell(s), which does not divide evenly into columns={}",
+            cells.len(),
+            columns
+        )));
+    }
+
+    let rows: Vec<Vec<Vec<ast::Block>>> = cells
+        .chunks(columns)
+        .map(|row| row.to_vec())
+        .collect();
+
+    if header_rows > rows.len() {
+        return Err(ast::ParseError::new(format!(
+            "#table 'header-rows' ({}) exceeds the number of rows ({})",
+            header_rows,
+            rows.len()
+        )));
+    }
+
+    Ok(ast::Block::Table(ast::Table {
+        columns,
+        header_rows,
+        rows,
+        id: None,
+        label,
+    }))
+}
+
+// ── Small arg-lookup helpers ──────────────────────────────────────────────
+// Kept local to this module rather than added as methods on FuncCall/Arg
+// since "find a named arg of a given type" is lowering-specific; other
+// callers (parser.rs's own label lookup in parse_heading) do the equivalent
+// find_map inline today rather than sharing a helper, so this follows that
+// existing convention instead of introducing a new shared abstraction.
+
+fn find_int_arg(args: &[ast::Arg], key: &str) -> Option<usize> {
+    args.iter().find_map(|a| match a {
+        ast::Arg::Named { key: k, value: ast::Value::Int(n) } if k == key => Some(*n as usize),
+        _ => None,
+    })
+}
+
+fn find_ident_arg(args: &[ast::Arg], key: &str) -> Option<String> {
+    args.iter().find_map(|a| match a {
+        ast::Arg::Named { key: k, value: ast::Value::Ident(s) } if k == key => Some(s.clone()),
+        _ => None,
+    })
+}
+
+fn find_str_arg(args: &[ast::Arg], key: &str) -> Option<String> {
+    args.iter().find_map(|a| match a {
+        ast::Arg::Named { key: k, value: ast::Value::Str(s) } if k == key => Some(s.clone()),
+        _ => None,
+    })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tests
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parser;
+
+    /// Parses source and runs it through the lowering pass, so tests read
+    /// the same way json.rs's `resolved_from` does — from source text, not
+    /// hand-built ASTs.
+    fn lowered_from(source: &str) -> ast::Document {
+        let doc = parser::parse(source).expect("source should parse");
+        lower_document(doc).expect("should lower")
+    }
+
+    #[test]
+    fn table_lowers_into_rows() {
+        let doc = lowered_from("#table(columns: 2)[a][b][c][d]");
+        assert_eq!(doc.body.len(), 1);
+        match &doc.body[0] {
+            ast::Block::Table(t) => {
+                assert_eq!(t.columns, 2);
+                assert_eq!(t.header_rows, 0);
+                assert_eq!(t.rows.len(), 2);
+                assert_eq!(t.rows[0].len(), 2);
+            }
+            other => panic!("expected Table, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn header_rows_argument_is_read() {
+        let doc = lowered_from("#table(columns: 2, header-rows: 1)[h1][h2][a][b]");
+        match &doc.body[0] {
+            ast::Block::Table(t) => assert_eq!(t.header_rows, 1),
+            other => panic!("expected Table, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn missing_columns_arg_is_an_error() {
+        let doc = parser::parse("#table[a][b][c][d]").unwrap();
+        let err = lower_document(doc).unwrap_err();
+        assert!(err.message.contains("columns"));
+    }
+
+    #[test]
+    fn uneven_cell_count_is_an_error() {
+        let doc = parser::parse("#table(columns: 2)[a][b][c]").unwrap();
+        let err = lower_document(doc).unwrap_err();
+        assert!(err.message.contains("does not divide evenly"));
+    }
+
+    #[test]
+    fn header_rows_exceeding_row_count_is_an_error() {
+        let doc = parser::parse("#table(columns: 2, header-rows: 5)[a][b][c][d]").unwrap();
+        let err = lower_document(doc).unwrap_err();
+        assert!(err.message.contains("header-rows"));
+    }
+
+    #[test]
+    fn non_table_func_calls_pass_through_unchanged() {
+        let doc = lowered_from(r#"#note(type: warning)[heads up]"#);
+        match &doc.body[0] {
+            ast::Block::FuncCall(fc) => assert_eq!(fc.name, "note"),
+            other => panic!("expected FuncCall, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn nested_table_inside_list_item_is_lowered() {
+        // A #table nested inside a list item's blocks should still be
+        // lowered, not just top-level tables.
+        let doc = lowered_from("- #table(columns: 2)[a][b][c][d]");
+        match &doc.body[0] {
+            ast::Block::List(l) => match &l.items[0][0] {
+                ast::Block::Table(t) => assert_eq!(t.columns, 2),
+                other => panic!("expected Table inside list item, got {:?}", other),
+            },
+            other => panic!("expected List, got {:?}", other),
+        }
+    }
+}

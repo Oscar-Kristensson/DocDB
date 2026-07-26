@@ -265,7 +265,17 @@ fn load_book(book_dir: &Path) -> Result<generator::Book, LoaderError> {
 
     let merged = parser::ast::Document::merge_document_array(documents);
 
-    let resolved_document = parser::semantic::resolve(merged);
+    let lowered = match parser::lower::lower_document(merged) {
+        Ok(doc) => doc,
+        Err(e) => return Err(LoaderError::Parse { 
+            path: book_dir.to_path_buf(), 
+            book: book_name, 
+            source: e 
+        })
+
+    };
+
+    let resolved_document = parser::semantic::resolve(lowered);
 
     let meta = generator::BookMeta {
         language: index.language,

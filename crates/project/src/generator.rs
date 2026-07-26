@@ -361,11 +361,22 @@ impl<'a> BacklinkCollector<'a> {
             parser::ast::Block::Paragraph(inlines) => {
                 self.walk_inlines(inlines);
             }
+
             parser::ast::Block::List(list) => {
                 for item in &list.items {
                     self.walk_blocks(item);
                 }
             }
+            
+
+            parser::ast::Block::Table(table) => {
+                for row in &table.rows {
+                    for cell in row {
+                        self.walk_blocks(cell);
+                    }
+                }
+            }
+
             parser::ast::Block::FuncCall(fc) => {
                 let prev = self.current_node.clone();
                 if let Some(id) = &fc.id {

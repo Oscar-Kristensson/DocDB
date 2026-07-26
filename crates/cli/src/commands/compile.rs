@@ -61,6 +61,14 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
     };
 
 
+    let document = match parser::lower::lower_document(document) {
+        Ok(doc) => doc,
+        Err(e) => {
+            return Err(CliError { message: format!("An error occured during function lowering: {}", e.message) })
+        }
+    };
+
+    
     let resolved_document = parser::semantic::resolve(document);
 
 

@@ -17,6 +17,7 @@ impl MarkdownGen {
             parser::ast::Block::Paragraph(ins)   => self.emit_paragraph(ins),
             parser::ast::Block::CodeBlock(cb)      => self.emit_code_block(cb),
             parser::ast::Block::List(l)                 => self.emit_list(l),
+            parser::ast::Block::Table(t)               => self.emit_table(t),
             parser::ast::Block::FuncCall(fc)        => self.emit_func_call_block(fc),
             parser::ast::Block::BlockMath(bm)           => self.emit_block_math(bm),
         }
@@ -77,6 +78,27 @@ impl MarkdownGen {
             if list.ordered { format!("{}. {}", i + 1, content) }
             else             { format!("- {}", content) }
         }).collect()
+    }
+    
+    fn emit_table(&mut self, table: &parser::ast::Table) -> String {
+        let mut lines = Vec::new();
+
+        for (row_idx, row) in table.rows.iter().enumerate() {
+            let cell_strings: Vec<String> = row
+                .iter()
+                .map(|cell| cell.iter().map(|b| self.emit_block(b)).collect::<String>())
+                .collect();
+
+            lines.push(format!("| {} |", cell_strings.join(" | ")));
+
+            // Insert Markdown table header divider after the last header row
+            if table.header_rows > 0 && row_idx + 1 == table.header_rows {
+                let divider = vec!["---"; table.columns].join(" | ");
+                lines.push(format!("| {} |", divider));
+            }
+        }
+
+        lines.join("\n")
     }
 
     fn emit_text(&mut self, s: &str) -> String { s.to_string() }

@@ -16,6 +16,7 @@ pub trait CodeGen {
             parser::ast::Block::Paragraph(ins)  => self.emit_paragraph(ins),
             parser::ast::Block::CodeBlock(cb)   => self.emit_code_block(cb),
             parser::ast::Block::List(l)         => self.emit_list(l),
+            parser::ast::Block::Table(t)         => self.emit_table(t),
             parser::ast::Block::FuncCall(fc)    => self.emit_func_call_block(fc),
             parser::ast::Block::BlockMath(bm)   => self.emit_block_math(bm),
         }
@@ -39,6 +40,7 @@ pub trait CodeGen {
     fn emit_paragraph(&mut self, inlines: &[parser::ast::Inline]) -> String;
     fn emit_code_block(&mut self, cb: &parser::ast::CodeBlock) -> String;
     fn emit_list(&mut self, list: &parser::ast::List) -> String;
+    fn emit_table(&mut self, list: &parser::ast::Table) -> String;
     fn emit_block_math(&mut self, list: &parser::ast::Math) -> String;
     fn emit_text(&mut self, s: &str) -> String;
     fn emit_bold(&mut self, inlines: &[parser::ast::Inline]) -> String;

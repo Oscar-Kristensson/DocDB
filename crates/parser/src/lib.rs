@@ -56,6 +56,7 @@ pub mod ast;
 pub mod parser;
 pub mod registry;
 pub mod semantic;
+pub mod lower;
 
 pub fn add(left: u64, right: u64) -> u64 {
     left + right

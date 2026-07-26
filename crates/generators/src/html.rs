@@ -65,6 +65,7 @@ impl HtmlGen {
             }
             parser::ast::Block::CodeBlock(cb) => self.code_block_to_html(cb, depth),
             parser::ast::Block::List(l) => self.list_to_html(l, depth),
+            parser::ast::Block::Table(t) => self.table_to_html(t, depth),
             parser::ast::Block::FuncCall(fc) => self.func_call_to_html(fc, depth),
             parser::ast::Block::BlockMath(bm) => self.block_math_to_html(bm, depth),
         }
@@ -137,6 +138,51 @@ impl HtmlGen {
         )
     }
 
+    fn table_to_html(&mut self, table: &parser::ast::Table, depth: usize) -> String {
+        let rows: String = table
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(row_idx, row)| {
+                let is_header = row_idx < table.header_rows;
+                let cell_tag = if is_header { "th" } else { "td" };
+
+                let cells: String = row
+                    .iter()
+                    .map(|cell_blocks| {
+                        let inner: String = cell_blocks
+                            .iter()
+                            .map(|b| self.block_to_html(b, depth + 3))
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        format!(
+                            "{open}\n{inner}\n{close}",
+                            open = pad(depth + 2, &format!("<{}>", cell_tag)),
+                            inner = inner,
+                            close = pad(depth + 2, &format!("</{}>", cell_tag))
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+
+                format!(
+                    "{open}\n{cells}\n{close}",
+                    open = pad(depth + 1, "<tr>"),
+                    cells = cells,
+                    close = pad(depth + 1, "</tr>")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        format!(
+            "{open}\n{rows}\n{close}",
+            open = pad(depth, "<table>"),
+            rows = rows,
+            close = pad(depth, "</table>")
+        )
+    }
+
     fn func_call_to_html(&mut self, fc: &parser::ast::FuncCall, depth: usize) -> String {
         // Func calls have no fixed HTML semantics (#note, #figure, etc. are
         // all just "name(args)[body]" at the AST level) — render as a
@@ -151,16 +197,11 @@ impl HtmlGen {
         let mut data_attrs = String::new();
         for arg in &fc.args {
             if let parser::ast::Arg::Named { key, value } = arg {
-                if let parser::ast::Value::Str(s) = value {
-                    data_attrs.push_str(&format!(
-                        " data-{}=\"{}\"",
-                        escape_attr(key),
-                        escape_attr(s)
-                    ));
-                }
-                // Other Value variants (Int/Float/Bool/Content) aren't
-                // simple attribute strings; skipped to keep this generator
-                // purely structural rather than guessing a serialization.
+                data_attrs.push_str(&format!(
+                    " data-{}=\"{}\"",
+                    escape_attr(key),
+                    escape_attr(&value.to_string_representation())
+                ));
             }
         }
 
@@ -353,6 +394,7 @@ mod tests {
         let resolved = resolved_from(r#"#note(type: warning)[heads up]"#);
         let mut generator = HtmlGen::new();
         let out = generator.generate_fragment(&resolved);
+        
         assert!(out.contains("data-func=\"note\""));
         assert!(out.contains("data-type=\"warning\""));
         // body line should be indented two spaces deeper than the div

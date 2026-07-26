@@ -8,7 +8,7 @@
 
 - ☐ Implement components
     - ✅ Lists
-    - ☐ Code (inline and block)
+    - ✅ Code (inline and block)
     - ☐ Figures, images etc
     - ☐ Interactable code
     - ☐ Test your knowledge boxes

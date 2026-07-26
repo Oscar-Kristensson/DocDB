@@ -1,3 +1,5 @@
+use parser::ast::DocDBError;
+
 use crate::commands::args::{CliError, Command, OptSpec, ParsedCommand};
 use std::path::Path;
 use std::fs;
@@ -92,6 +94,11 @@ fn run_debug_html(
     let outcome = match parser::parser::parse(source) {
         Err(e) => CompileOutcome::ParseFailed(e.message),
         Ok(doc) => {
+            let doc = match parser::lower::lower_document(doc) {
+                Ok(d) => d,
+                Err(e) => return Err(CliError { message: format!("failed to lower the document: {}", e.get_printable_message()) }),
+                
+            };
             let resolved = parser::semantic::resolve(doc);
             let json_str = generators::json::JsonGen::new().generate_pretty(&resolved);
             match serde_json::from_str::<serde_json::Value>(&json_str) {

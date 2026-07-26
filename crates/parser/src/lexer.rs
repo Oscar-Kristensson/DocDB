@@ -5,6 +5,7 @@ pub enum Token {
     Hash,
     Ident(String),
     Str(String),
+    Number(f64),    // currently only used in function calls
     Text(String),
     Star,
     Underscore,
@@ -99,6 +100,40 @@ impl Lexer {
             }
         }
         s
+    }
+
+
+    fn read_number(&mut self) -> Option<f64> {
+        let start_pos = self.pos;
+        let mut has_decimal = false;
+
+        while self.pos < self.input.len() {
+            let ch = self.input[self.pos];
+
+            if ch.is_ascii_digit() {
+                self.pos += 1;
+            } else if ch == '.' && !has_decimal {
+                // Ensure '.' is followed by a digit (e.g., handles floats like `123.4` 
+                // without swallowing range syntax `1..2` or method calls `1.to_string()`)
+                if self.pos + 1 < self.input.len() && self.input[self.pos + 1].is_ascii_digit() {
+                    has_decimal = true;
+                    self.pos += 1;
+                } else {
+                    break;
+                }
+            } else {
+                break;
+            }
+        }
+
+        // If no digits were consumed, return None
+        if start_pos == self.pos {
+            return None;
+        }
+
+        // Collect consumed characters into a String and parse into f32
+        let number_str: String = self.input[start_pos..self.pos].iter().collect();
+        number_str.parse::<f64>().ok()
     }
 
 
@@ -291,6 +326,14 @@ fn tokenize_func_call(lexer: &mut Lexer) -> Result<Vec<Token>, ast::ParseError> 
                 Some(c) if c.is_whitespace() => { lexer.advance(); }
                 Some(c) if c.is_alphabetic() => {
                     out.push(Token::Ident(lexer.read_ident()));
+                }
+                Some(c) if c.is_ascii_digit() => {
+                    match lexer.read_number() {
+                        Some(number) => out.push(Token::Number(number)),
+                        None => return Err(ast::ParseError::new(format!(
+                            "unexpected character '{}' in function argument list could not be read as a number", c
+                        ))),
+                    }
                 }
                 Some(c) => return Err(ast::ParseError::new(format!(
                     "unexpected character '{}' in function argument list", c
@@ -548,6 +591,7 @@ impl Token {
 
             // Ownership helper: takes the inner string out directly
             Token::Ident(s) | Token::Text(s) | Token::Str(s) => s,
+            Token::Number(f) => format!("{}", f),
             Token::At(s) => format!("@{}", s),
             Token::Math(s) => format!("Math({})", s.content),
             Token::CodeBlock(cb) => format!("CodeBlock({:?}, {})", cb.language, cb.content),
@@ -597,4 +641,12 @@ mod tests {
         let tokens = vec![Token::Hash, Token::Ident("IdentifierName".to_string())];
         assert!(is_entering_function(&tokens))
     }
+
+    #[test]
+    fn test_read_number_valid() {
+        let source = "148.34";
+        let mut lexer = Lexer::new(source);
+        assert_eq!(lexer.read_number(), Some(148.34));
+    }
+    
 }

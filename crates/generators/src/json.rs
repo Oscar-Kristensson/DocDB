@@ -89,6 +89,7 @@ impl JsonGen {
                 })
             }
             parser::ast::Block::List(l) => self.list_to_json(l),
+            parser::ast::Block::Table(t) => self.table_to_json(t),
             parser::ast::Block::FuncCall(fc) => self.func_call_to_json(fc),
             parser::ast::Block::BlockMath(bm) => self.block_math_to_json(bm),
         }
@@ -155,6 +156,35 @@ impl JsonGen {
         })
     }
 
+    fn table_to_json(&mut self, table: &parser::ast::Table) -> Value {
+        let rows: Vec<Value> = table
+            .rows
+            .iter()
+            .map(|row| {
+                let cells: Vec<Value> = row
+                    .iter()
+                    .map(|cell_blocks| {
+                        let blocks: Vec<Value> = cell_blocks
+                            .iter()
+                            .map(|b| self.block_to_json(b))
+                            .collect();
+                        json!({ "blocks": blocks })
+                    })
+                    .collect();
+                json!({ "cells": cells })
+            })
+            .collect();
+
+        json!({
+            "type": "table",
+            "columns": table.columns,
+            "header_rows": table.header_rows,
+            "rows": rows,
+            "id": table.id,
+            "label": table.label,
+        })
+    }
+
     fn func_call_to_json(&mut self, fc: &parser::ast::FuncCall) -> Value {
         let args: Vec<Value> = fc.args.iter().map(|a| self.arg_to_json(a)).collect();
 
@@ -212,6 +242,7 @@ impl JsonGen {
     fn value_to_json(&mut self, value: &parser::ast::Value) -> Value {
         match value {
             parser::ast::Value::Str(s)     => json!({ "Str":     s }),
+            parser::ast::Value::Ident(i)     => json!({ "Ident":     i }),
             parser::ast::Value::Int(i)     => json!({ "Int":     i }),
             parser::ast::Value::Float(f)   => json!({ "Float":   f }),
             parser::ast::Value::Bool(b)    => json!({ "Bool":    b }),
