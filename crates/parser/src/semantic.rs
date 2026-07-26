@@ -83,6 +83,14 @@ impl Resolver {
                 }
 
                 ast::Block::Table(table) => {
+                    if table.label.is_some() || table.id.is_some() {
+                        let id = table.id.clone().unwrap_or_else(|| self.fresh_id());
+                        let label = resolve_label(&table.label, || format!("table-{}", id.0));
+                        self.insert_symbol(&label, id.clone());
+                        table.id = Some(id);
+                        table.label = Some(label);
+                    }
+
                     for row in table.rows.iter_mut() {
                         for cell in row.iter_mut() {
                             self.collect_symbols(cell);
@@ -263,7 +271,7 @@ impl Resolver {
 /// becomes "really-good-title".
 fn resolve_label(explicit: &Option<String>, fallback: impl FnOnce() -> String) -> String {
     match explicit {
-        Some(label) => slugify(label),
+        Some(label) => label.clone(), // slugify(label),
         None => fallback(),
     }
 }
