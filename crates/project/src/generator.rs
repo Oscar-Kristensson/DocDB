@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::{self, json, Value};
+use sha2::{Digest, Sha256};
 
 // ── Tunables ──────────────────────────────────────────────────────────────────
 
@@ -107,8 +108,8 @@ impl Database {
 
         for book in &self.books {
             book.generate_folder_structure(&books_dir)?;
-            book.generate_index(&books_dir)?;
-            book.write_chunks(&books_dir)?;
+            let filenames = book.write_chunks(&books_dir)?;
+            book.generate_index(&books_dir, filenames)?;
             book.collect_index_data(&mut symbols, &mut backlinks);
         }
 
@@ -210,7 +211,7 @@ impl Book {
     /// `@label` resolution depends on the *whole* book's symbol table, which
     /// is meaningless scoped to a single chunk's blocks. So it's hoisted out
     /// to one shared file per book instead.
-    fn generate_index(&self, books_folder_path: &Path) -> Result<(), Error> {
+    fn generate_index(&self, books_folder_path: &Path, chunks: Vec<String>) -> Result<(), Error> {
         let symbol_table: Value = self
             .document
             .symbol_table
@@ -222,8 +223,8 @@ impl Book {
 
         let mut index = json!({
             "name":          self.name,
-            "chunk_count":   chunk_count,
             "symbol_table":  symbol_table,
+            "chunks": chunks,
         });
 
         // Merge meta's fields (language, description, course, tags) into the top level.
@@ -252,7 +253,7 @@ impl Book {
     /// the same `{ blocks, symbol_table }` envelope, just scoped to this slice.
     /// A `book` and `index` field are added as an outer envelope so readers can
     /// identify the chunk's position without parsing the filename.
-    fn write_chunks(&self, books_folder_path: &Path) -> Result<(), io::Error> {
+    fn write_chunks(&self, books_folder_path: &Path) -> Result<Vec<String>, io::Error> {
         let chunks_dir = books_folder_path.join(&self.name).join("chunks");
 
         self.clean_chunks(books_folder_path)?;
@@ -260,6 +261,9 @@ impl Book {
         
         let body = &self.document.body;
         let mut generator = generators::json::JsonGen::new();
+
+
+        let mut filenames: Vec<String> = Vec::new();
 
         for (i, window) in body.chunks(CHUNK_SIZE).enumerate() {
             // Build a lightweight parser::registry::ResolvedDocument view for this window.
@@ -281,11 +285,27 @@ impl Book {
                 "blocks":       inner["blocks"],
             });
 
-            let filename = format!("chunk{}.json", i);
-            write_pretty_json(&chunks_dir.join(filename), &chunk)?;
+
+            // 1. Format the JSON payload into a string (or pretty string)
+            let json_string = serde_json::to_string_pretty(&chunk)
+                .map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
+
+            // 2. Compute the SHA-256 hash of the JSON content
+            let mut hasher = Sha256::new();
+            hasher.update(json_string.as_bytes());
+            let hash_result = hasher.finalize();
+            let hash_hex = format!("{:x}", hash_result);
+
+            // 3. Name the file using the hash (e.g., `<hash>.json`)
+            let filename = format!("chunk-{}.json", hash_hex);
+            
+            // Write the formatted JSON to disk
+            std::fs::write(chunks_dir.join(&filename), json_string)?;
+            filenames.push(filename);
+
         }
 
-        Ok(())
+        Ok(filenames)
     }
 
     /// Removes all existing chunk files for this book before regeneration.
