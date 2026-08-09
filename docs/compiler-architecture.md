@@ -1,4 +1,4 @@
-# Architecture
+# Compiler Architecture
 
 ## Overview
 
