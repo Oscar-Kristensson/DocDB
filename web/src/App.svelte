@@ -1,8 +1,21 @@
-<script>
+<script lang="ts">
   import svelteLogo from './assets/svelte.svg'
   import viteLogo from './assets/vite.svg'
   import heroImg from './assets/hero.png'
-  import Counter from './lib/Counter.svelte'
+  import { loadManifest, loadNode } from './lib/router';
+
+
+  document.addEventListener("DOMContentLoaded", () => {
+     loadManifest()
+      .then(response => {
+        console.log(response);
+        loadNode("kemi", "chunk0")
+        .then(response => {
+          console.log(response);
+        })
+      })
+
+  });
 </script>
 
 <section id="center">
@@ -15,7 +28,6 @@
     <h1>Get started</h1>
     <p>Edit <code>src/App.svelte</code> and save to test <code>HMR</code></p>
   </div>
-  <Counter />
 </section>
 
 <div class="ticks"></div>
