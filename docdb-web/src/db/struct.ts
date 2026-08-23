@@ -1,3 +1,5 @@
+import { isBlockNode } from "./ast";
+
 export const BASE = import.meta.env.BASE_URL;
 export const BASE_DB = `${BASE}db/`
 
@@ -11,6 +13,23 @@ export interface DBManifest {
     generated_at: string,
     books: Array<DBManifestBookEntry>
 }
+
+export interface DBBookIndex {
+    chunks: string[];
+    course: string;
+    description: string;
+    language: string;
+    name: string;
+    symbol_table: Record<string, string>;
+    tags: string[];
+}
+
+
+export interface DBChunk {
+    blocks: unknown[];
+    index: number;
+}
+
 
 // Validation
 
@@ -40,5 +59,43 @@ export function isDBManifest(data: unknown): data is DBManifest {
     return (
         typeof candidate.version === "string" &&
         typeof candidate.generated_at === "string"
+    );
+}
+
+
+export function isDBBookIndex(data: unknown): data is DBBookIndex {
+    if (typeof data !== "object" || data === null) return false;
+
+    const candidate = data as Record<string, unknown>;
+
+    return (
+        Array.isArray(candidate.chunks) &&
+        candidate.chunks.every((item) => typeof item === "string") &&
+        typeof candidate.course === "string" &&
+        typeof candidate.description === "string" &&
+        typeof candidate.language === "string" &&
+        typeof candidate.name === "string" &&
+        typeof candidate.symbol_table === "object" &&
+        candidate.symbol_table !== null &&
+        !Array.isArray(candidate.symbol_table) &&
+        Object.values(candidate.symbol_table as Record<string, unknown>).every(
+            (val) => typeof val === "string"
+        ) &&
+        Array.isArray(candidate.tags) &&
+        candidate.tags.every((item) => typeof item === "string")
+    );
+}
+
+
+export function isDBChunk(data: unknown): data is DBChunk {
+    if (typeof data !== "object" || data === null) return false;
+
+    const candidate = data as Record<string, unknown>;
+
+    return (
+        Array.isArray(candidate.blocks) &&
+        candidate.blocks.every(node => isBlockNode(node)) &&
+        typeof candidate.index === "number" &&
+        Number.isInteger(candidate.index)
     );
 }

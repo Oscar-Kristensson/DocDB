@@ -38,7 +38,6 @@ export function Chunk() : HTMLElement {
     const callback = (entries: IntersectionObserverEntry[], _observer: IntersectionObserver) => {
         entries.forEach(entry => {
             const target = entry.target as HTMLElement;
-            console.log(target);
 
             if (entry.isIntersecting) {
                 // Mount full component

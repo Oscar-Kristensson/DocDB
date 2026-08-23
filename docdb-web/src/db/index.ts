@@ -1,1 +1,1 @@
-export { loadManifest, loadNode, currentLabel } from "./router"
+export { loadManifest, loadChunk, currentLabel, loadBookIndex } from "./router"
