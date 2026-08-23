@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     db.loadManifest()
     .then(response => {
         console.log("Test", response);
-        response.book
+        if (response.books.length === 0) throw new Error("There must be at least a single book");
     })
     .catch(e => console.error(e));
 

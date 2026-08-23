@@ -9,6 +9,10 @@ const BASE_PATH = ''; // <-- change to '/<your-repo-name>/'
 
 export default defineConfig({
   base: BASE_PATH,
+  test: {
+    environment: 'jsdom',
+    globals: true,
+  },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',

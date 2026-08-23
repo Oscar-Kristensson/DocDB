@@ -1,4 +1,5 @@
-import { BASE_DB } from "./struct";
+import { BASE_DB, type DBManifest } from "./struct";
+import { isDBManifest } from "./struct";
 
 export type Manifest = Record<string, string>; // label -> hash
 
@@ -12,10 +13,15 @@ export interface ResolvedDoc {
   symbol_table: Record<string, string>;
 }
 
-export async function loadManifest(): Promise<Manifest> {
+export async function loadManifest(): Promise<DBManifest> {
   const res = await fetch(`${BASE_DB}manifest.json`);
   if (!res.ok) throw new Error('manifest fetch failed');
-  return res.json();
+
+  const json = res.json();
+  
+  if (!isDBManifest(json)) throw new Error('The mainfest is not valid');
+
+  return json;
 }
 
 export async function loadNode(book: string, hash: string): Promise<ResolvedDoc> {
