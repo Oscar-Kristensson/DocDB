@@ -294,3 +294,8 @@ code {
     border-right-color: var(--border);
   }
 }
+
+
+.app {
+  height: 1000vh;
+}

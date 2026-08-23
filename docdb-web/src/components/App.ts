@@ -1,4 +1,5 @@
 import { h } from '../framework/component';
+import { Chunk } from './Chunk';
 
 function TestSection(): HTMLElement {
     return h("section", {}, [
@@ -7,9 +8,17 @@ function TestSection(): HTMLElement {
     ])
 }
 
+
+
 export function App(): HTMLElement {
+
+    const chunks: HTMLElement[] = [];
+    for (let i = 0; i < 100; i++) {
+        chunks.push(Chunk());
+    }
 
     return h('div', {class: "app"}, [
         TestSection(),
+        ...chunks
     ]);
 }
