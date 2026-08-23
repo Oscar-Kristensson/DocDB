@@ -1,9 +1,11 @@
-
+import { h } from "./framework/component";
 import { signal, effect } from "./framework/signal"
 
-export function setupCounter(element: HTMLButtonElement) {
+export function Counter(): HTMLElement {
     let counter = signal(0);
+    const label = document.createTextNode("");   
 
-    effect(() => element.innerText = `Count: ${counter.value}`);
-    element.addEventListener("click", () => counter.value++);
+    effect(() => label.textContent = `Count: ${counter.value}`);
+
+    return h("button", {type: "button", class: "counter", onClick: () => counter.value++}, [label]);
 }

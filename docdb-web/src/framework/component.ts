@@ -1,0 +1,28 @@
+
+type Component = () => HTMLElement;
+
+export function h(
+    tag: string,
+    props: Record<string, any> = {},
+    children: (Node | string)[] = []
+): HTMLElement {
+    const el = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+        if (key.startsWith('on') && typeof value === 'function') {
+        el.addEventListener(key.slice(2).toLowerCase(), value);
+        } else {
+        el.setAttribute(key, value);
+        }
+    }
+    for (const child of children) {
+        el.append(child);
+    }
+    return el;
+}
+
+
+export function mount(component: Component, target: HTMLElement): () => void {
+    const node = component();
+    target.appendChild(node);
+    return () => node.remove(); // caller decides when to unmount
+}

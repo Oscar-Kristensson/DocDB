@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Vanilla JS Component System</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; line-height: 1.5; color: #1a1a1a; }
+  h2 { margin-top: 48px; border-bottom: 1px solid #ddd; padding-bottom: 6px; }
+  section { padding: 12px 16px; border: 1px solid #e5e5e5; border-radius: 8px; margin-top: 12px; }
+  button { padding: 4px 10px; margin-right: 6px; cursor: pointer; }
+  li { margin: 4px 0; }
+  code { background: #f4f4f4; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<h1>Vanilla JS component system</h1>
+<p>No framework, no build step. Signals for reactivity, plain functions for components.</p>
+
+<!-- ============================================================ -->
+<!-- 1. THE CORE: signals + effects                                -->
+<!-- ============================================================ -->
+<script>
+// A "signal" is a value plus a list of subscribers. Reading it inside
+// an effect auto-subscribes that effect. Writing it re-runs subscribers.
+// This is the entire reactivity engine — everything else is built on it.
+
+let currentEffect = null;
+
+function signal(initialValue) {
+  let value = initialValue;
+  const subscribers = new Set();
+
+  function read() {
+    if (currentEffect) subscribers.add(currentEffect);
+    return value;
+  }
+
+  function write(next) {
+    value = typeof next === 'function' ? next(value) : next;
+    // copy the set: an effect may unsubscribe/resubscribe while running
+    [...subscribers].forEach(fn => fn());
+  }
+
+  return [read, write];
+}
+
+function effect(fn) {
+  const wrapped = () => {
+    currentEffect = wrapped;
+    try { fn(); } finally { currentEffect = null; }
+  };
+  wrapped(); // run once immediately to collect dependencies
+}
+
+function computed(fn) {
+  const [get, set] = signal(undefined);
+  effect(() => set(fn()));
+  return get;
+}
+</script>
+
+<!-- ============================================================ -->
+<!-- 2. THE DOM LAYER: h() builds elements, components are functions -->
+<!-- ============================================================ -->
+<script>
+// h() is a tiny hyperscript helper. Components are just functions that
+// return a DOM node built with h() — nesting components is just calling
+// one function inside another, no special API needed.
+
+function h(tag, props = {}, children = []) {
+  const el = document.createElement(tag);
+
+  for (const [key, val] of Object.entries(props)) {
+    if (key.startsWith('on') && typeof val === 'function') {
+      el.addEventListener(key.slice(2).toLowerCase(), val);
+    } else if (key === 'class') {
+      el.className = val;
+    } else if (val !== undefined && val !== null) {
+      el.setAttribute(key, val);
+    }
+  }
+
+  [].concat(children).forEach(child => appendChild(el, child));
+  return el;
+}
+
+function appendChild(parent, child) {
+  if (child == null) return;
+
+  if (typeof child === 'function') {
+    // A function child is treated as reactive: re-run inside an effect,
+    // and patch in place whenever a signal it reads changes.
+    let node = document.createTextNode('');
+    parent.appendChild(node);
+    effect(() => {
+      const value = child();
+      if (value instanceof Node) {
+        node.replaceWith(value);
+        node = value;
+      } else {
+        if (node.nodeType !== Node.TEXT_NODE) {
+          const text = document.createTextNode(String(value));
+          node.replaceWith(text);
+          node = text;
+        } else {
+          node.textContent = String(value);
+        }
+      }
+    });
+  } else if (child instanceof Node) {
+    parent.appendChild(child);
+  } else {
+    parent.appendChild(document.createTextNode(String(child)));
+  }
+}
+
+// Keyed list helper — like Svelte's {#each list as item (item.id)}.
+// Reuses DOM nodes for keys that persist across updates instead of
+// tearing everything down, which is what you want for long documents.
+function For(itemsSignal, keyFn, renderFn) {
+  const container = h('div');
+  const nodeMap = new Map();
+
+  effect(() => {
+    const items = itemsSignal();
+    const seen = new Set();
+
+    for (const item of items) {
+      const key = keyFn(item);
+      seen.add(key);
+      if (!nodeMap.has(key)) nodeMap.set(key, renderFn(item));
+    }
+    for (const [key, node] of nodeMap) {
+      if (!seen.has(key)) { node.remove(); nodeMap.delete(key); }
+    }
+    // reorder to match current array order
+    items.forEach(item => container.appendChild(nodeMap.get(keyFn(item))));
+  });
+
+  return container;
+}
+</script>
+
+<!-- ============================================================ -->
+<!-- 3. DEMO A: a stateful nested component (Counter inside a Panel) -->
+<!-- ============================================================ -->
+<h2>1. Nested components + reactive state</h2>
+<section id="demo-counter"></section>
+<script>
+function Counter(label) {
+  const [count, setCount] = signal(0);
+
+  return h('div', {}, [
+    h('strong', {}, `${label}: `),
+    () => count(),                     // reactive text node
+    ' ',
+    h('button', { onclick: () => setCount(c => c + 1) }, '+'),
+    h('button', { onclick: () => setCount(c => c - 1) }, '-'),
+  ]);
+}
+
+function Panel() {
+  // A component is just a function returning a node — nesting other
+  // components is literally calling them as children.
+  return h('div', {}, [
+    h('p', {}, 'Two independent counters, each with its own local state:'),
+    Counter('A'),
+    Counter('B'),
+  ]);
+}
+
+document.getElementById('demo-counter').appendChild(Panel());
+</script>
+
+<!-- ============================================================ -->
+<!-- 4. DEMO B: array reactivity with keyed diffing -->
+<!-- ============================================================ -->
+<h2>2. Reactive lists (add / remove without full re-render)</h2>
+<section id="demo-list"></section>
+<script>
+function TodoList() {
+  const [items, setItems] = signal([
+    { id: 1, text: 'Wire up signals' },
+    { id: 2, text: 'Write component fn' },
+  ]);
+  let nextId = 3;
+
+  const list = h('ul', {}, [
+    For(items, item => item.id, item =>
+      h('li', {}, [
+        item.text,
+        ' ',
+        h('button', {
+          onclick: () => setItems(list => list.filter(i => i.id !== item.id))
+        }, 'x'),
+      ])
+    ),
+  ]);
+
+  const add = h('button', {
+    onclick: () => setItems(list => [...list, { id: nextId++, text: `Item ${nextId}` }])
+  }, 'Add item');
+
+  return h('div', {}, [list, add]);
+}
+
+document.getElementById('demo-list').appendChild(TodoList());
+</script>
+
+<!-- ============================================================ -->
+<!-- 5. DEMO C: recursive block-tree renderer — the Block.svelte pattern -->
+<!-- ============================================================ -->
+<h2>3. Recursive tree rendering (your Block.svelte, in vanilla JS)</h2>
+<p>Same shape as your chunk JSON: components call themselves for nested lists.</p>
+<section id="demo-blocks"></section>
+<script>
+function Inline(inline) {
+  if (inline.type === 'text') return inline.value;
+  if (inline.type === 'bold') return h('strong', {}, inline.body.map(Inline));
+  return '';
+}
+
+function Block(block) {
+  switch (block.type) {
+    case 'heading':
+      return h(`h${Math.min(block.level + 2, 6)}`, { id: block.id }, block.body.map(Inline));
+    case 'paragraph':
+      return h('p', {}, block.body.map(Inline));
+    case 'list':
+      return h(block.ordered ? 'ol' : 'ul', {},
+        block.items.map(item => h('li', {}, item.blocks.map(Block))) // recursion = nesting
+      );
+    default:
+      return h('div', {}, `[unsupported block: ${block.type}]`);
+  }
+}
+
+const sampleTree = {
+  type: 'heading', level: 1, id: 'demo', body: [{ type: 'text', value: 'Demo section' }],
+};
+
+const listTree = {
+  type: 'list', ordered: true,
+  items: [
+    { blocks: [{ type: 'paragraph', body: [{ type: 'text', value: 'First point' }] }] },
+    { blocks: [
+        { type: 'paragraph', body: [{ type: 'text', value: 'Second point, with a nested list:' }] },
+        { type: 'list', ordered: false, items: [
+            { blocks: [{ type: 'paragraph', body: [{ type: 'text', value: 'Nested A' }] }] },
+            { blocks: [{ type: 'paragraph', body: [{ type: 'text', value: 'Nested B' }] }] },
+        ]},
+    ]},
+  ],
+};
+
+const container = document.getElementById('demo-blocks');
+container.appendChild(Block(sampleTree));
+container.appendChild(Block(listTree));
+</script>
+
+</body>
+</html>
