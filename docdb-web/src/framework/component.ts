@@ -22,6 +22,7 @@ export function h(
 
 
 export function mount(component: Component, target: HTMLElement): () => void {
+    if (!target) console.error("Error when mounting, target was undefined")
     const node = component();
     target.appendChild(node);
     return () => node.remove(); // caller decides when to unmount
