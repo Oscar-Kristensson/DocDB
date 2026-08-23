@@ -219,8 +219,6 @@ impl Book {
             .map(|(label, id)| (label.clone(), json!(id.0)))
             .collect();
 
-        let chunk_count = self.document.body.chunks(CHUNK_SIZE).len();
-
         let mut index = json!({
             "name":          self.name,
             "symbol_table":  symbol_table,
