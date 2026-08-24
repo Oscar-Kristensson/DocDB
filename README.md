@@ -73,8 +73,8 @@ Generic `#name(...)[...]` syntax, usable at block level or inline:
 Use `\` to escape a character that would otherwise have special meaning, e.g. `\#` or `\*`.
 
 ## Building & Testing
-
-This is a standard Rust (Cargo) project.
+### Compiler
+The compiler is a standard Rust (Cargo) project.
 
 ```bash
 cargo build
@@ -82,6 +82,22 @@ cargo test
 ```
 
 Each module ships with its own unit tests (see the `#[cfg(test)]` blocks in `lexer.rs` and `parser.rs`) covering tokenization, headings, bold/italic inlines, references, and function calls with arguments.
+
+### Web
+To run the website in the development mode
+```bash
+cd docdb-web
+npx vitest run
+npm run dev
+```
+
+Packaging the website is done using
+
+```bash
+cd docdb-web
+npm run build
+```
+
 
 ### Try it
 
