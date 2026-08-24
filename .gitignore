@@ -12,6 +12,8 @@ crates/parser/testtestout2.txt
 
 
 scripts/__pycache__
+scripts/utils/__pycache__
+
 
 dist
 
