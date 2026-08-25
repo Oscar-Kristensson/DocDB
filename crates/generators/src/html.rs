@@ -45,6 +45,18 @@ const HTML_KATEX_SCRIPT: &str = r#"
         throwOnError: false
         });
     });
+    document.querySelectorAll('[data-math="inline"]').forEach(function(element) {
+        // Clean up HTML-escaped strings for proper LaTeX parsing
+        let cleanTex = element.textContent
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+
+        katex.render(cleanTex, element, {
+        displayMode: false,
+        throwOnError: false
+        });
+    });
     });
 </script>
 "#;
@@ -275,6 +287,9 @@ impl HtmlGen {
             Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
             None => String::new(),
         };
+
+        println!("Math: {}", &bm.content);
+        
         pad(
             depth,
             &format!(

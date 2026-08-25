@@ -26,6 +26,18 @@
         throwOnError: false
         });
     });
+    document.querySelectorAll('[data-math="inline"]').forEach(function(element) {
+        // Clean up HTML-escaped strings for proper LaTeX parsing
+        let cleanTex = element.textContent
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+
+        katex.render(cleanTex, element, {
+        displayMode: false,
+        throwOnError: false
+        });
+    });
     });
 </script>
 

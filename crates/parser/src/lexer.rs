@@ -201,35 +201,29 @@ impl Lexer {
         s
     }
 
-    fn read_until(&mut self, stop_char: char) -> String {
+    fn read_until(&mut self, stop_char: char, allow_escaping: bool) -> String {
         let mut s = String::new();
 
         while let Some(ch) = self.peek() {
-            match ch {
-                c if c == stop_char => {
-                    return s;
-                },
-
-                ESCAPE_CHAR => {
-                    // Handle escape logic
-                    self.advance();
-                    match self.peek() {
-                        Some(char) => s.push(char),
-                        None => {
-                            self.advance();
-                            return s
-                        },
-                    }
-
-                    self.advance();
-                },
-
-                _ => {
-                    // Handle normal char
-                    s.push(ch);
-                    self.advance();
+            if allow_escaping && ch == ESCAPE_CHAR {
+                self.advance();
+                match self.peek() {
+                    Some(char) => s.push(char),
+                    None => {
+                        self.advance();
+                        return s
+                    },
                 }
+
+                self.advance();
+
+            } else if ch == stop_char {
+                return s;
+            } else {
+                s.push(ch);
+                self.advance();
             }
+
         }
 
         // Safe fallback: If the stream ends without hitting `stop_char`, 
@@ -317,7 +311,7 @@ fn tokenize_func_call(lexer: &mut Lexer) -> Result<Vec<Token>, ast::ParseError> 
                 }
                 Some('"') => {
                     lexer.advance();
-                    let s = lexer.read_until('"');
+                    let s = lexer.read_until('"', true);
                     lexer.advance();
                     out.push(Token::Str(s));
                 }
@@ -468,7 +462,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                     Some('$') => {
                         // Handled the specific '$' character
                         lexer.advance();
-                        let raw_math = lexer.read_until('$');
+                        let raw_math = lexer.read_until('$', false);
 
                         // Eat the double dollar sign
                         lexer.advance_step(2);
@@ -477,7 +471,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                         let label: Option<String> = match lexer.peek() {
                             Some('<') => {
                                 lexer.advance();
-                                Some(lexer.read_until('>'))
+                                Some(lexer.read_until('>', false))
                             },
                             None | Some(_)     => None,
                         };
@@ -494,7 +488,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                     // Inline math
                     Some(_) => {
                         // Handled any other character (digits, whitespace, punctuation)
-                        let raw_math = lexer.read_until('$');
+                        let raw_math = lexer.read_until('$', false);
                         lexer.advance();
                         Token::Math(ast::Math {
                             content: raw_math,
@@ -534,7 +528,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
 
                 } else {
                     // Inline code
-                    let content = lexer.read_until('`');
+                    let content = lexer.read_until('`', false);
                     lexer.advance(); // closing `
                     Token::InlineCode(content)
                 }
