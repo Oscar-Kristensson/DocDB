@@ -26,7 +26,7 @@ export function Chunk() : HTMLElement {
     
 
     const options = {
-        rootMargin: '400px', // Margin around the root (e.g., '100px' triggers early)
+        rootMargin: '400px', // margin around the root to prevent poping in
     };
 
 
