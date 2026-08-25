@@ -21,6 +21,34 @@
 
 const INDENT_UNIT: &str = "    ";
 
+const HTML_KATEX_SCRIPT: &str = r#"
+<!-- KaTeX CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+
+<!-- KaTeX JS & Auto-render extension -->
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" 
+        onload="renderMathInElement(document.body);"></script>
+</head>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+    // Render elements matching data-math="block"
+    document.querySelectorAll('[data-math="block"]').forEach(function(element) {
+        // Clean up HTML-escaped strings for proper LaTeX parsing
+        let cleanTex = element.textContent
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+
+        katex.render(cleanTex, element, {
+        displayMode: true,
+        throwOnError: false
+        });
+    });
+    });
+</script>
+"#;
+
 pub struct HtmlGen;
 
 impl HtmlGen {
@@ -31,11 +59,18 @@ impl HtmlGen {
     /// Renders the full resolved document as a standalone, pretty-printed
     /// HTML page (`<!DOCTYPE html>` … `</html>`). No styling is added — just
     /// a `<meta charset>` so the output is valid on its own.
-    pub fn generate(&mut self, doc: &parser::registry::ResolvedDocument) -> String {
+    pub fn generate(&mut self, doc: &parser::registry::ResolvedDocument, include_katex: bool) -> String {
         let body = self.generate_fragment(doc);
         let indented_body = indent_lines(&body, 1);
+        
+        let include_katex = if include_katex { 
+            HTML_KATEX_SCRIPT 
+        } else {
+            ""
+        };
+
         format!(
-            "<!DOCTYPE html>\n<html>\n<head>\n{indent}<meta charset=\"utf-8\">\n</head>\n<body>\n{body}\n</body>\n</html>",
+            "<!DOCTYPE html>\n<html>\n<head>\n{indent}<meta charset=\"utf-8\">\n{include_katex}\n</head>\n<body>\n{body}\n</body>\n</html>",
             indent = INDENT_UNIT,
             body = indented_body
         )
@@ -432,7 +467,7 @@ mod tests {
     fn full_document_has_doctype_and_html_wrapper_and_is_indented() {
         let resolved = resolved_from("#h1[Hi]");
         let mut generator = HtmlGen::new();
-        let out = generator.generate(&resolved);
+        let out = generator.generate(&resolved, false);
         assert!(out.starts_with("<!DOCTYPE html>"));
         assert!(out.contains("<body>"));
         assert!(out.ends_with("</html>"));

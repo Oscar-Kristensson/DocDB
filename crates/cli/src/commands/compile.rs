@@ -15,6 +15,7 @@ pub fn command() -> Command {
             "output format (json, html, md) [default: json]",
         ))
         .arg(OptSpec::option("out", Some('o'), "output file path [default: stdout]"))
+        .arg(OptSpec::flag("katex", Some('k'), "add a script and link to the katex module (html only)"))
         .handler(run)
 }
 
@@ -82,7 +83,7 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
         },
         "html" => {
             let mut generator = generators::html::HtmlGen::new();
-            generator.generate(&resolved_document)
+            generator.generate(&resolved_document, cmd.has_flag("katex"))
         },
         "md" | "markdown" => {
             generators::md::MarkdownGen.generate(&resolved_document)
