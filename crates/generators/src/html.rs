@@ -293,7 +293,7 @@ impl HtmlGen {
         pad(
             depth,
             &format!(
-                "<div data-math=\"block\"{id}>$${content}$$</div>",
+                "<div data-math=\"block\"{id}>{content}</div>",
                 id = id_attr,
                 content = escape_text(&bm.content)
             ),
