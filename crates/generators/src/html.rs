@@ -287,9 +287,7 @@ impl HtmlGen {
             Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
             None => String::new(),
         };
-
-        println!("Math: {}", &bm.content);
-        
+       
         pad(
             depth,
             &format!(
@@ -319,7 +317,7 @@ impl HtmlGen {
             }
             parser::ast::Inline::Code(s) => format!("<code>{}</code>", escape_text(s)),
             parser::ast::Inline::InlineMath(s) => {
-                format!("<span data-math=\"inline\">${}$</span>", escape_text(s))
+                format!("<span data-math=\"inline\">{}</span>", escape_text(s))
             }
             parser::ast::Inline::Ref(r) => self.ref_to_html(r),
             // Inline func calls stay on one line, in keeping with the rest
