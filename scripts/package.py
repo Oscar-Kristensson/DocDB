@@ -4,6 +4,7 @@ import time
 import shutil
 import subprocess
 import zipfile
+import platform
 
 BASE_PATH = "dist"
 DOCDB_BUILD = f"{BASE_PATH}/docdb-build"
@@ -23,8 +24,22 @@ def copyFiles():
     print("Copying files...", end="")
     utils.trydo.copy(
         f"target/release/cli{utils.getBinExtension()}",
-        f"{DOCDB_BUILD}/docdb{utils.getBinExtension()}"
+        f"{DOCDB_BUILD}/docdb{utils.getBinExtension()}",
     )
+    system = platform.system()
+    if system == "Windows":
+        print("Copied")
+        utils.trydo.copy(
+            f"scripts/install.bat",
+            f"{DOCDB_BUILD}/install.bat",
+        )
+
+    elif system == "Darwin":
+        pass
+    elif system == "Linux":
+        pass
+    else:
+        print(f"Running on {system}")
 
     utils.trydo.copy(
         f"README.md",
@@ -44,7 +59,7 @@ def cargoBuild():
 
 def compressFolder():
     print("Compressing -> ZIP...", end="")
-    utils.zip_folder(f"{DOCDB_BUILD}", f"{COMPILER_OUT}/docdb.zip", compression=zipfile.ZIP_LZMA)
+    utils.zip_folder(f"{DOCDB_BUILD}", f"{COMPILER_OUT}/docdb.zip", compression=zipfile.ZIP_DEFLATED)
     print("\tfinished")
 
     print("Compressing -> TAR...", end="")
