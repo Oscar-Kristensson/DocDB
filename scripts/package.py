@@ -35,7 +35,10 @@ def copyFiles():
         )
 
     elif system == "Darwin":
-        pass
+        utils.trydo.copy(
+            f"scripts/install.sh",
+            f"{DOCDB_BUILD}/install.sh",
+        )
     elif system == "Linux":
         pass
     else:
