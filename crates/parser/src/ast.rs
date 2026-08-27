@@ -78,7 +78,7 @@ pub struct Heading {
     pub level:  u8,                 // 1–6
     pub body:   Vec<Inline>,
     pub id:     Option<NodeId>,     // assigned by semantic pass
-    pub label:  Option<String>      // explicit or auto-slug
+    pub label:  Option<NodeId>      // explicit or auto-slug
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
@@ -97,7 +97,7 @@ pub struct List {
 pub struct Math {
     pub content: String,
     pub id: Option<NodeId>,
-    pub label: Option<String>, 
+    pub label: Option<NodeId>, 
     pub is_block: bool,
 }
 
@@ -108,7 +108,7 @@ pub struct Table {
     pub header_rows: usize,
     pub rows: Vec<Vec<Vec<Block>>>,  // row -> cell -> cell content
     pub id: Option<NodeId>,
-    pub label: Option<String>,
+    pub label: Option<NodeId>,
 }
 
 // ── Inline nodes ──────────────────────────────────────────────────────────────
@@ -127,7 +127,7 @@ pub enum Inline {
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Ref {
-    pub label:    String,           // the raw label, e.g. "intro"
+    pub label:    NodeId,           // the raw label, e.g. "intro"
     pub resolved: Option<NodeId>,   // filled in by the semantic pass (TBD)
 }
 
@@ -136,7 +136,7 @@ pub struct Ref {
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct FuncCall {
-    pub name:   String,
+    pub name:   NodeId,
     pub args:   Vec<Arg>,           // positional or named arguments
     pub body:   Option<Vec<Block>>, // the [...] content blocks, if present
     pub id:     Option<NodeId>
@@ -151,7 +151,7 @@ pub enum Arg {
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub enum Value {
     Str(String),
-    Ident(String),
+    Ident(NodeId),
     Int(i64),
     Float(f64),
     Bool(bool),
@@ -161,7 +161,8 @@ pub enum Value {
 impl Value {
     pub fn to_string_representation(&self) -> String {
         match self {
-            Value::Str(s) | Value::Ident(s) => s.clone(),
+            Value::Str(s) => s.clone(),
+            Value::Ident(s) => s.0.clone(),
             Value::Int(i) => i.to_string(),
             Value::Float(f) => f.to_string(),
             Value::Bool(b) => b.to_string(),
@@ -181,7 +182,7 @@ pub struct MetaEntry {
 
 /// Stable identifier for a node in the knowledge DB.
 /// Could be a content hash, a slug, or a UUID.
-#[derive(Debug, Serialize, PartialEq, Clone)]
+#[derive(Debug, Serialize, PartialEq, Clone, Eq, Hash)]
 pub struct NodeId(pub String);
 
 
@@ -189,6 +190,52 @@ pub struct NodeId(pub String);
 
 
 
+impl NodeId {
+    pub fn new(raw: &str) -> Self {
+        NodeId(slugify(raw)) // move slugify into ast.rs or a shared module
+    }
+    pub fn as_str(&self) -> &str { &self.0 }
+
+    pub fn slugify(raw: &str) -> NodeId {
+        NodeId(slugify(raw)) // move slugify into ast.rs or a shared module
+    }
+
+    pub fn from_str(input: &str) -> Result<NodeId, &'static str> {
+        if is_valid_nodeid_alphanumeric(input) {
+            Ok(NodeId(input.to_string()))
+        } else {
+            Err("Input contains invalid characters")
+        }
+    }
+}
+
+fn is_valid_nodeid_alphanumeric(input: &str) -> bool {
+    input.chars().all(|c| match c {
+        'a'..='z' | 'A'..='Z' | '0'..='9' | '.' | '_' | '-' => true,
+        _ => false,
+    })
+}
+
+pub fn slugify(text: &str) -> String {
+    let mut slug = String::new();
+    let mut lregistry_was_dash = true; // suppress leading dash
+    for ch in text.chars() {
+        if ch.is_alphanumeric() {
+            slug.push(ch.to_ascii_lowercase());
+            lregistry_was_dash = false;
+        } else if !lregistry_was_dash {
+            slug.push('-');
+            lregistry_was_dash = true;
+        }
+    }
+    while slug.ends_with('-') {
+        slug.pop();
+    }
+    if slug.is_empty() {
+        slug.push_str("untitled");
+    }
+    slug
+}
 
 
 
@@ -314,7 +361,7 @@ impl Block {
                         body_buffer += "Block \n";
                         body_buffer += &content.to_string();
                     }
-                    format!("{} ({:?}): {:?}", name, args, body_buffer)
+                    format!("{} ({:?}): {:?}", name.0, args, body_buffer)
                 } else {
                     String::from("<Body: Empty>")
                 }
@@ -325,8 +372,8 @@ impl Block {
                 
 
                 let label_string = match &math.label {
-                    Some(string) => string,
-                    None => &"No label".to_string(),
+                    Some(string) => &string.0,
+                    None => "No-label",
                 };
                 
                 let id_string = match &math.id {
@@ -368,7 +415,7 @@ fn append_inlines_to_buf(inlines: &[Inline], buf: &mut String) {
             }
             Inline::Ref(reference) => {
                 // Adjust based on your actual Ref struct definition
-                buf.push_str(&format!("@{}", reference.label));
+                buf.push_str(&format!("@{}", reference.label.0));
             }
             Inline::FuncCall(_func) => {
                 // Handle or skip function calls as needed

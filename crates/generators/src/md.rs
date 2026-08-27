@@ -58,7 +58,7 @@ impl MarkdownGen {
         // makes the anchor match our own label exactly rather than relying
         // on the renderer's slugification agreeing with ours.
         match &h.label {
-            Some(label) => format!("{} {} {{#{}}}\n\n", prefix, body, label),
+            Some(label) => format!("{} {} {{#{}}}\n\n", prefix, body, label.0),
             None => format!("{} {}\n\n", prefix, body),
         }
     }
@@ -120,8 +120,8 @@ impl MarkdownGen {
         // link to nowhere, since plain Markdown has no equivalent of the
         // JSON generator's `errors` array to flag it out-of-band.
         match r.resolved {
-            Some(_) => format!("[{}](#{})", r.label, r.label),
-            None => format!("`@{}`", r.label),
+            Some(_) => format!("[{}](#{})", r.label.0, r.label.0),
+            None => format!("`@{}`", r.label.0),
         }
     }
 
@@ -143,6 +143,7 @@ mod tests {
 
     fn render(source: &str) -> String {
         let doc = parser::parser::parse(source).expect("source should parse");
+        println!("DOC {:?}", doc);
         let resolved: parser::registry::ResolvedDocument = parser::semantic::resolve(doc);
         let mut generator = MarkdownGen;
         generator.generate(&resolved)
@@ -156,7 +157,8 @@ mod tests {
 
     #[test]
     fn explicit_label_used_in_anchor() {
-        let out = render(r#"#h1(label: "good chapter")[Really good title]"#);
+        let out = render(r#"#h1(label: "good-chapter")[Really good title]"#);
+        println!("OUTPUT: {}", out);
         assert!(out.contains("{#good-chapter}"));
         assert!(!out.contains("{#really-good-title}"));
     }

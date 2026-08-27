@@ -43,7 +43,7 @@ impl ast::DocDBError for SemanticError {
 #[derive(Debug)]
 pub struct ResolvedDocument {
     pub body: Vec<ast::Block>,
-    pub symbol_table: HashMap<String, ast::NodeId>,
+    pub symbol_table: HashMap<ast::NodeId, ast::NodeId>,
     pub errors: Vec<SemanticError>,
 }
 

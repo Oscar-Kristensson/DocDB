@@ -1,9 +1,9 @@
-use crate::ast;
+use crate::ast::{self, NodeId};
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum Token {
     Hash,
-    Ident(String),
+    Ident(ast::NodeId),
     Str(String),
     Number(f64),    // currently only used in function calls
     Text(String),
@@ -269,14 +269,15 @@ impl Lexer {
 ///
 /// ```
 /// # use parser::lexer::{is_entering_function, Token};
+/// # use parser::ast::{self, NodeId};
 /// let tokens = vec![
 ///     Token::Hash,
-///     Token::Ident("my_func".to_string()),
+///     Token::Ident(ast::NodeId::new("my_func")),
 /// ];
 /// assert!(is_entering_function(&tokens));
 ///
 /// let invalid_tokens = vec![
-///     Token::Ident("my_func".to_string()),
+///     Token::Ident(ast::NodeId::new("my_func")),
 ///     Token::Hash,
 /// ];
 /// assert!(!is_entering_function(&invalid_tokens));
@@ -319,7 +320,12 @@ fn tokenize_func_call(lexer: &mut Lexer) -> Result<Vec<Token>, ast::ParseError> 
                 Some(',') => { lexer.advance(); out.push(Token::Comma); }
                 Some(c) if c.is_whitespace() => { lexer.advance(); }
                 Some(c) if c.is_alphabetic() => {
-                    out.push(Token::Ident(lexer.read_ident()));
+                    let ident = match ast::NodeId::from_str(&lexer.read_ident()) {
+                        Ok(ident) => ident,
+                        Err(e) => return Err(ast::ParseError::new(e)),
+                    };
+                    
+                    out.push(Token::Ident(ident));
                 }
                 Some(c) if c.is_ascii_digit() => {
                     match lexer.read_number() {
@@ -369,14 +375,27 @@ fn tokenize_func_call(lexer: &mut Lexer) -> Result<Vec<Token>, ast::ParseError> 
 ///
 /// # Examples
 ///
-/// ```
-/// # use parser::lexer::{tokenize, Token};
+/// ```rust
+/// use parser::lexer::{tokenize, Token};
+/// use parser::ast::{self, NodeId};
+/// 
 /// let input = "#h1[Test]";
 /// let tokens = tokenize(input).unwrap();
-/// # assert_eq!(tokens, vec![Token::Hash, Token::Ident("h1".to_string()), Token::LBracket, Token::Text("Test".to_string()), Token::RBracket])
+/// assert_eq!(
+///     tokens, 
+///     vec![
+///         Token::Hash, 
+///         Token::Ident(NodeId::new("h1")), 
+///         Token::LBracket, 
+///         Token::Text("Test".to_string()), 
+///         Token::RBracket
+///     ]
+/// );
 /// ```
 pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
     let mut lexer = Lexer::new(input);
+
+    
     let mut tokens = Vec::new();
 
     // If at the line start (is true even if the line has identation)
@@ -406,7 +425,11 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                 lexer.advance();
                 // Immediately read the identifier that follows
                 if lexer.peek().is_some_and(|c| c.is_alphabetic()) {
-                    let ident = lexer.read_ident();
+                    let ident = match ast::NodeId::from_str(&lexer.read_ident()) {
+                        Ok(id) => id,
+                        Err(e) => return Err(ast::ParseError::new(e)),
+                    };
+
                     tokens.push(Token::Hash);
                     tokens.push(Token::Ident(ident));
 
@@ -468,10 +491,14 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                         lexer.advance_step(2);
 
                         // Read a custom label
-                        let label: Option<String> = match lexer.peek() {
+                        let label: Option<NodeId> = match lexer.peek() {
                             Some('<') => {
                                 lexer.advance();
-                                Some(lexer.read_until('>', false))
+                                Some(ast::NodeId::from_str(&lexer.read_until('>', false))
+                                    .map_err(|e| {
+                                        ast::ParseError::new(format!("Failed to read custom label for math object: {e}"))
+                                    })?
+                                )
                             },
                             None | Some(_)     => None,
                         };
@@ -557,8 +584,10 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
 
 #[cfg(debug_assertions)]
 pub fn print_tokens(tokens: &Vec<Token>) {
+    let mut i: u32= 0;
     for token in tokens {
-        println!("  {:?}", token);
+        println!("{}: \t {:?}", i, token);
+        i += 1;
     }
 }
 
@@ -584,7 +613,8 @@ impl Token {
             Token::Indent(level) => " ".repeat(level).to_string(),
 
             // Ownership helper: takes the inner string out directly
-            Token::Ident(s) | Token::Text(s) | Token::Str(s) => s,
+            Token::Ident(s)  => s.0,
+            Token::Text(s) | Token::Str(s) => s,
             Token::Number(f) => format!("{}", f),
             Token::At(s) => format!("@{}", s),
             Token::Math(s) => format!("Math({})", s.content),
@@ -604,7 +634,7 @@ mod tests {
         let tokens = tokenize("#heading[Hello]").unwrap();
         assert_eq!(tokens, vec![
             Token::Hash,
-            Token::Ident("heading".to_string()),
+            Token::Ident(ast::NodeId::from_str("heading").unwrap()),
             Token::LBracket,
             Token::Text("Hello".to_string()),
             Token::RBracket,
@@ -632,7 +662,7 @@ mod tests {
 
     #[test]
     fn test_is_entering_function() {
-        let tokens = vec![Token::Hash, Token::Ident("IdentifierName".to_string())];
+        let tokens = vec![Token::Hash, Token::Ident(ast::NodeId::from_str("IdentifierName").unwrap())];
         assert!(is_entering_function(&tokens))
     }
 

@@ -216,7 +216,7 @@ impl Book {
             .document
             .symbol_table
             .iter()
-            .map(|(label, id)| (label.clone(), json!(id.0)))
+            .map(|(label, id)| (label.0.clone(), json!(id.0)))
             .collect();
 
         let mut index = json!({
@@ -336,7 +336,7 @@ impl Book {
     ) {
         // symbols: label → NodeId
         for (label, node_id) in &self.document.symbol_table {
-            symbols.insert(label.clone(), node_id.0.clone());
+            symbols.insert(label.0.clone(), node_id.0.clone());
         }
 
         // backlinks: walk the AST and record every @ref

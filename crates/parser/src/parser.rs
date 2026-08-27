@@ -74,7 +74,12 @@ impl Parser {
 
             body.push(block.map_err(|mut e| {
                 // If the parsing errored, add context about the error
-                eprintln!("Error occured {:?}", self.tokens[self.pos]);
+                if self.tokens.len() < self.pos {
+                    eprintln!("Error occured {:?}", self.tokens[self.pos]);
+                    
+                } else {
+                    println!("Error occured at EOF");
+                }
                 
                 // Count lines
                 let mut line_number = 1;
@@ -324,24 +329,35 @@ impl Parser {
 
 
         let label = args.iter().find_map(|arg| match arg {
-        ast::Arg::Named { key, value } if key == "label" => Some(value),
-        _ => None,
+            ast::Arg::Named { key, value } if key == "label" => Some(value),
+            _ => None,
         });
 
         // expect [
         if !self.eat(&lexer::Token::LBracket) {
-            return Err(ast::ParseError::new(format!("expected '[' after #{}", name)));
+            return Err(ast::ParseError::new(format!("expected '[' after #{:?}", name)));
         }
 
         let body = self.parse_inlines()?; // reads until ]
 
         // Auto-slag a label if a label was not provided
-        let label = match label {
-            Some(value) => match value {
-                ast::Value::Str(string) => Some(string.clone()),
-                _ => return Err(ast::ParseError::new(format!("The heading must have a string as a label")))
-            },
-            None => None
+        let label: Option<ast::NodeId> = match label {
+            Some(ast::Value::Str(string)) => {
+                let id = ast::NodeId::from_str(string).map_err(|_| {
+                    ast::ParseError::new(format!("label argument must be ascii alphanumeric, not {string}"))
+                })?;
+                Some(id)
+            }
+            Some(ast::Value::Ident(id)) => Some(id.clone()),
+            Some(_) => return Err(ast::ParseError::new("The heading must have a string as a label".to_string())),
+            None => {
+                match &body[0] {
+                    ast::Inline::Text(s) => Some(ast::NodeId::slugify(s)),
+                    _ => None,
+                }
+
+
+            }
         };
 
 
@@ -435,8 +451,15 @@ impl Parser {
             // @reference
             Some(lexer::Token::At(_)) => {
                 if let Some(lexer::Token::At(label)) = self.advance() {
+                    let label_as_node = match ast::NodeId::from_str(label) {
+                        Ok(id) => id,
+                        Err(e) => return Err(ast::ParseError::new(e)),
+
+                    };
+
+
                     let reference = ast::Ref {
-                        label: label.clone(),
+                        label: label_as_node,
                         resolved: None,
                     };
                     Ok(ast::Inline::Ref(reference))
@@ -633,7 +656,7 @@ impl Parser {
             if is_named {
                 // key
                 let key = match self.advance() {
-                    Some(lexer::Token::Ident(k)) => k.clone(),
+                    Some(lexer::Token::Ident(k)) => k.0.clone(),
                     Some(lexer::Token::Str(k))   => k.clone(),
                     other => return Err(ast::ParseError::new(format!(
                         "expected argument key, got {:?}", other
@@ -670,7 +693,7 @@ impl Parser {
                 // positional: just a bare value, no key/colon
                 let value = match self.advance() {
                     Some(lexer::Token::Str(v))   => v.clone(),
-                    Some(lexer::Token::Ident(v)) => v.clone(),
+                    Some(lexer::Token::Ident(v)) => v.0.clone(),
                     other => return Err(ast::ParseError::new(format!(
                         "expected argument value, got {:?}", other
                     ))),
@@ -779,7 +802,7 @@ mod tests {
         let doc = parse("See @intro").unwrap();
         match &doc.body[0] {
             ast::Block::Paragraph(inlines) => {
-                assert!(matches!(&inlines[1], ast::Inline::Ref(l) if l.label == "intro"));
+                assert!(matches!(&inlines[1], ast::Inline::Ref(l) if l.label.0 == "intro"));
             }
             _ => panic!("expected paragraph"),
         }
@@ -793,7 +816,7 @@ mod tests {
         
         match &doc.body[0] {
             ast::Block::FuncCall(fc) => {
-                assert_eq!(fc.name, "note");
+                assert_eq!(fc.name.0, "note");
                 
                 if let ast::Arg::Named { key, value: ast::Value::Str(val_str) } = &fc.args[0] {
                     assert_eq!(key, "aString");
@@ -826,7 +849,7 @@ mod tests {
         
         match &doc.body[0] {
             ast::Block::FuncCall(fc) => {
-                assert_eq!(fc.name, "note");
+                assert_eq!(fc.name.0, "note");
                 
                 if let ast::Arg::Named { key, value: ast::Value::Str(val_str) } = &fc.args[0] {
                     assert_eq!(key, "type");
@@ -865,7 +888,7 @@ mod tests {
         let doc = parse(r#"#fig("a cat")[meow]"#).unwrap();
         match &doc.body[0] {
             ast::Block::FuncCall(fc) => {
-                assert_eq!(fc.name, "fig");
+                assert_eq!(fc.name.0, "fig");
                 assert_eq!(fc.args.len(), 1);
                 match &fc.args[0] {
                     ast::Arg::Positional(ast::Value::Str(v)) => assert_eq!(v, "a cat"),
@@ -975,7 +998,7 @@ mod tests {
                 match &fc.args[0] {
                     ast::Arg::Named { key, value: ast::Value::Ident(v) } => {
                         assert_eq!(key, "type");
-                        assert_eq!(v, "warning");
+                        assert_eq!(v.0, "warning");
                     }
                     other => panic!("expected named Str arg, got {:?}", other),
                 }

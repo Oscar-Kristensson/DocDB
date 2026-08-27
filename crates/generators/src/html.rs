@@ -254,7 +254,7 @@ impl HtmlGen {
 
         let open_tag = format!(
             "<div data-func=\"{name}\"{id}{attrs}>",
-            name = escape_attr(&fc.name),
+            name = escape_attr(&fc.name.0),
             id = id_attr,
             attrs = data_attrs
         );
@@ -338,14 +338,14 @@ impl HtmlGen {
             Some(id) => format!(
                 "<a href=\"#{href}\">{label}</a>",
                 href = escape_attr(&id.0),
-                label = escape_text(&r.label)
+                label = escape_text(&r.label.0)
             ),
             // Unresolved refs still render (output stays complete even with
             // broken links) but as a non-navigating span, flagged via a
             // data attribute rather than a styled "broken link" look.
             None => format!(
                 "<span data-unresolved-ref=\"{label}\">@{label}</span>",
-                label = escape_attr(&r.label)
+                label = escape_attr(&r.label.0)
             ),
         }
     }

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use crate::ast;
+use crate::ast::{self, DocDBError};
+use crate::ast::NodeId;
 use crate::registry;
 
 
@@ -9,7 +10,7 @@ use crate::registry;
 // ═════════════════════════════════════════════════════════════════════════════
 
 pub struct Resolver {
-    symbol_table: HashMap<String, ast::NodeId>,
+    symbol_table: HashMap<ast::NodeId, ast::NodeId>,
     func_registry: HashMap<&'static str, registry::FuncSignature>,
     errors: Vec<registry::SemanticError>,
     next_id: u64,
@@ -53,8 +54,16 @@ impl Resolver {
             match block {
                 ast::Block::Heading(h) => {
                     let id = self.fresh_id();
-                    let label = resolve_label(&h.label, || slugify(&plain_text(&h.body)));
-                    self.insert_symbol(&label, id.clone());
+                    
+                    let label = match resolve_label(&h.label, || plain_text(&h.body)) {
+                        Ok(label) => label,
+                        Err(e) => { 
+                            self.errors.push(registry::SemanticError::new(format!("Resolved label for heading contained illegal characters: {}", e.get_printable_message())) );
+                            continue;
+                        },
+                
+                    };
+                    self.insert_symbol(label.clone(), id.clone());
                     h.id = Some(id);
                     h.label = Some(label);
                 }
@@ -69,8 +78,16 @@ impl Resolver {
                 ast::Block::BlockMath(math) => {
                     if math.label.is_some() || math.id.is_some() {
                         let id = math.id.clone().unwrap_or_else(|| self.fresh_id());
-                        let label = resolve_label(&math.label, || format!("eq-{}", id.0));
-                        self.insert_symbol(&label, id.clone());
+                        let label = match resolve_label(&math.label, || format!("eq-{}", id.0)) {
+                            Ok(l) => l,
+                            Err(e) => { 
+                                self.errors.push(registry::SemanticError::new(format!("Resolved label for block math contained illegal characters: {}", e.get_printable_message())) );
+                                continue;
+                            },                        
+                        };
+
+
+                        self.insert_symbol(label.clone(), id.clone());
                         math.id = Some(id);
                         math.label = Some(label);
                     }
@@ -85,8 +102,14 @@ impl Resolver {
                 ast::Block::Table(table) => {
                     if table.label.is_some() || table.id.is_some() {
                         let id = table.id.clone().unwrap_or_else(|| self.fresh_id());
-                        let label = resolve_label(&table.label, || format!("table-{}", id.0));
-                        self.insert_symbol(&label, id.clone());
+                        let label: NodeId = match resolve_label(&table.label, || format!("table-{}", id.0)) {
+                            Ok(l) => l,
+                            Err(e) => { 
+                                self.errors.push(registry::SemanticError::new(format!("Resolved label for block math contained illegal characters: {}", e.get_printable_message())) );
+                                continue;
+                            },                        
+                        };
+                        self.insert_symbol(label.clone(), id.clone());
                         table.id = Some(id);
                         table.label = Some(label);
                     }
@@ -121,24 +144,41 @@ impl Resolver {
             return;
         }
 
-        let id = self.fresh_id();
-        let explicit_label = named_str_arg(&fc.args, "label");
+        let id: NodeId = self.fresh_id();
+        let explicit_label = named_str_arg(&fc.args, "label").and_then(|r| {
+            match ast::NodeId::from_str(&r) {
+                Ok(id) => Some(id),
+                Err(e) => {
+                    self.errors.push(registry::SemanticError::new(format!(
+                        "Function call label contained illegal characters: {e}"
+                    )));
+                    None
+                }
+            }
+        });
+        
         let fallback_text = body_plain_text(&fc.body);
-        let label = resolve_label(&explicit_label, || slugify(&fallback_text));
+        let label = match resolve_label(&explicit_label, || ast::slugify(&fallback_text)) {
+            Ok(r) => r,
+            Err(e) => {
+                self.errors.push(registry::SemanticError::new(format!("Function call label contained illegal characters: {}", e.message)));
+                return;
+            },
+        };
 
-        self.insert_symbol(&label, id.clone());
+        self.insert_symbol(label, id.clone());
         fc.id = Some(id);
     }
 
-    fn insert_symbol(&mut self, label: &str, id: ast::NodeId) {
-        if let Some(existing) = self.symbol_table.get(label) {
+    fn insert_symbol(&mut self, label: ast::NodeId, id: ast::NodeId) {
+        if let Some(existing) = self.symbol_table.get(&label) {
             self.errors.push(registry::SemanticError::at(
-                format!("duplicate label '{}' (already used by {})", label, existing.0),
+                format!("duplicate label '{}' (already used by {})", label.0, existing.0),
                 id,
             ));
             return;
         }
-        self.symbol_table.insert(label.to_string(), id);
+        self.symbol_table.insert(label, id);
     }
 
     // ── Pass 2: resolve @refs, validate FuncCalls, typecheck Values ──────────
@@ -182,7 +222,7 @@ impl Resolver {
                     match self.symbol_table.get(&r.label) {
                         Some(id) => r.resolved = Some(id.clone()),
                         None => self.errors.push(registry::SemanticError::new(format!(
-                            "unresolved reference: @{}", r.label
+                            "unresolved reference: @{}", r.label.0
                         ))),
                     }
                 }
@@ -209,7 +249,7 @@ impl Resolver {
     fn validate_func_call(&mut self, fc: &ast::FuncCall) {
         let Some(sig) = self.func_registry.get(fc.name.as_str()).copied() else {
             self.errors.push(registry::SemanticError::new(format!(
-                "unknown function: #{}", fc.name
+                "unknown function: #{}", fc.name.0
             )));
             return;
         };
@@ -232,12 +272,12 @@ impl Resolver {
                     if !value_matches_type(value, param.ty) {
                         self.errors.push(registry::SemanticError::new(format!(
                             "#{}: argument '{}' expected {:?}, got {}",
-                            fc.name, key, param.ty, describe_value(value)
+                            fc.name.0, key, param.ty, describe_value(value)
                         )));
                     }
                 }
                 None => self.errors.push(registry::SemanticError::new(format!(
-                    "#{}: unknown argument '{}'", fc.name, key
+                    "#{}: unknown argument '{}'", fc.name.0, key
                 ))),
             }
         }
@@ -245,17 +285,17 @@ impl Resolver {
         for param in sig.params.iter().filter(|p| p.required) {
             if !seen.iter().any(|k| k == param.name) {
                 self.errors.push(registry::SemanticError::new(format!(
-                    "#{}: missing required argument '{}'", fc.name, param.name
+                    "#{}: missing required argument '{}'", fc.name.0, param.name
                 )));
             }
         }
 
         match (sig.requires_body, &fc.body) {
             (registry::BodyRequirement::Required, None) => self.errors.push(registry::SemanticError::new(format!(
-                "#{} requires a body, none given", fc.name
+                "#{} requires a body, none given", fc.name.0
             ))),
             (registry::BodyRequirement::Forbidden, Some(_)) => self.errors.push(registry::SemanticError::new(format!(
-                "#{} does not take a body", fc.name
+                "#{} does not take a body", fc.name.0
             ))),
             _ => {}
         }
@@ -269,33 +309,15 @@ impl Resolver {
 /// Auto-slug unless an explicit label was given. `#h1(label: "good chapter")[Really good title]`
 /// keeps "good chapter" (slugified for safety); a bare `#h1[Really good title]`
 /// becomes "really-good-title".
-fn resolve_label(explicit: &Option<String>, fallback: impl FnOnce() -> String) -> String {
-    match explicit {
-        Some(label) => label.clone(), // slugify(label),
-        None => fallback(),
+fn resolve_label(explicit: &Option<NodeId>, fallback: impl FnOnce() -> String) -> Result<NodeId, ast::ParseError> {
+    if let Some(label) = explicit {
+        return Ok(label.clone());
     }
+
+    ast::NodeId::from_str(&fallback()).map_err(|e| ast::ParseError::new(e))
 }
 
-fn slugify(text: &str) -> String {
-    let mut slug = String::new();
-    let mut lregistry_was_dash = true; // suppress leading dash
-    for ch in text.chars() {
-        if ch.is_alphanumeric() {
-            slug.push(ch.to_ascii_lowercase());
-            lregistry_was_dash = false;
-        } else if !lregistry_was_dash {
-            slug.push('-');
-            lregistry_was_dash = true;
-        }
-    }
-    while slug.ends_with('-') {
-        slug.pop();
-    }
-    if slug.is_empty() {
-        slug.push_str("untitled");
-    }
-    slug
-}
+
 
 /// Flattens inline content to plain text, for slug generation. Nested
 /// formatting (bold/italic) contributes its inner text; refs/func calls
@@ -360,7 +382,7 @@ fn value_matches_type(value: &ast::Value, ty: registry::ValueType) -> bool {
 fn describe_value(value: &ast::Value) -> String {
     match value {
         ast::Value::Str(s) => format!("Str(\"{}\")", s),
-        ast::Value::Ident(s) => format!("Ident(\"{}\")", s),
+        ast::Value::Ident(s) => format!("Ident(\"{}\")", s.0),
         ast::Value::Int(i) => format!("Int({})", i),
         ast::Value::Float(f) => format!("Float({})", f),
         ast::Value::Bool(b) => format!("Bool({})", b),
@@ -383,23 +405,25 @@ pub fn resolve(doc: ast::Document) -> registry::ResolvedDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parser;
+    use crate::{lexer, parser};
 
     #[test]
     fn test_auto_slug_label() {
         let doc = parser::parse("#h1[Getting Started]").unwrap();
         let resolved = resolve(doc);
         assert!(resolved.is_ok());
-        assert!(resolved.symbol_table.contains_key("getting-started"));
+        assert!(resolved.symbol_table.contains_key(&ast::NodeId::from_str("getting-started").unwrap()));
     }
 
     #[test]
     fn test_explicit_label_overrides_slug() {
-        let doc = parser::parse(r#"#h1(label: "good chapter")[Really good title]"#).unwrap();
+        let tokens = lexer::tokenize(r#"#h1(label: good-chapter)[Really good title]"#).unwrap();
+        lexer::print_tokens(&tokens);
+        let doc = parser::parse(r#"#h1(label: good-chapter)[Really good title]"#).unwrap();
         let resolved = resolve(doc);
         assert!(resolved.is_ok());
-        assert!(resolved.symbol_table.contains_key("good-chapter"));
-        assert!(!resolved.symbol_table.contains_key("really-good-title"));
+        assert!(resolved.symbol_table.contains_key(&ast::NodeId::from_str("good-chapter").unwrap()));
+        assert!(!resolved.symbol_table.contains_key(&ast::NodeId::from_str("really-good-title").unwrap()));
     }
 
     #[test]

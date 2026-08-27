@@ -52,7 +52,7 @@ impl JsonGen {
         let symbol_table: Value = Value::Object(
             doc.symbol_table
                 .iter()
-                .map(|(label, id)| (label.clone(), json!(id.0)))
+                .map(|(label, id)| (label.0.clone(), json!(id.0)))
                 .collect(),
         );
 
@@ -132,7 +132,7 @@ impl JsonGen {
 
         json!({
             "type":     "ref",
-            "label":    r.label,
+            "label":    r.label.0,
             "resolved": resolved_string_id,
         })
     }
@@ -476,6 +476,7 @@ mod tests {
         let resolved = resolved_from("#h1[Getting Started]");
         let mut generator = JsonGen::new();
         let out = generator.generate_compact(&resolved);
+        println!("OUT: {}", out);
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         let h = &v["blocks"][0];
         assert_eq!(h["type"], "heading");
