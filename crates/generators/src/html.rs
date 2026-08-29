@@ -392,8 +392,6 @@ impl HtmlGen {
             );
         }
 
-        println!("Inline: {}", self.inline_images);
-
         match load_image_for_inlining(src) {
             Some(InlineImage::Svg(markup)) => inline_svg(&markup, id_attr, alt),
             Some(InlineImage::Raster { mime, data }) => format!(
@@ -578,34 +576,45 @@ fn guess_raster_mime(path: &Path) -> &'static str {
 
 
 
-/// Splices `id_attr` and (when `alt` is non-empty) a `role="img"
-/// aria-label="..."` pair onto the root `<svg ...>` tag, after stripping any
-/// XML prolog/DOCTYPE that's valid in a standalone .svg file but not wanted
-/// inside an HTML document.
-///
-/// This is a plain string splice, not a real XML parse — it assumes `<svg`
-/// isn't split across a comment/CDATA section, which holds for normally
-/// authored/exported SVGs but not adversarial input.
+/// Renders an inlined SVG as `<img src="data:image/svg+xml,...">` rather
+/// than raw `<svg>` markup — keeps the element a normal replaced `<img>`
+/// (so id/alt behave exactly like the raster and non-inlined cases) at the
+/// cost of losing CSS-styleability/scriptability of the SVG internals.
 fn inline_svg(markup: &str, id_attr: &str, alt: &str) -> String {
     let body = strip_xml_prolog(markup);
+    let encoded = encode_svg_for_data_uri(body);
+    format!(
+        "<img{id} src=\"data:image/svg+xml,{data}\" alt=\"{alt}\">",
+        id = id_attr,
+        data = encoded,
+        alt = escape_attr(alt),
+    )
+}
 
-    let mut extra_attrs = String::new();
-    extra_attrs.push_str(id_attr);
-    if !alt.is_empty() {
-        extra_attrs.push_str(&format!(" role=\"img\" aria-label=\"{}\"", escape_attr(alt)));
-    }
-
-    if extra_attrs.is_empty() {
-        return body.to_string();
-    }
-
-    match body.find("<svg") {
-        Some(idx) => {
-            let insert_at = idx + "<svg".len();
-            format!("{}{}{}", &body[..insert_at], extra_attrs, &body[insert_at..])
+/// Minimal percent-encoding for an SVG data URI. Only encodes characters
+/// that would otherwise break the URI or the surrounding HTML `src="..."`
+/// attribute (`"`, `<`, `>`, `&`, `#`, `%`, whitespace). Deliberately does
+/// NOT touch `'` or attempt to normalize quote style — SVGs frequently mix
+/// double-quoted attributes with single-quoted values nested inside them
+/// (e.g. `style="font-family: 'Arial'"`), and swapping quote characters
+/// naively corrupts those. Leaving both quote styles as-is and only
+/// encoding `"` avoids that collision entirely.
+fn encode_svg_for_data_uri(svg: &str) -> String {
+    let mut out = String::with_capacity(svg.len());
+    for c in svg.chars() {
+        match c {
+            '"' => out.push_str("%22"),
+            '%' => out.push_str("%25"),
+            '#' => out.push_str("%23"),
+            '&' => out.push_str("%26"),
+            '<' => out.push_str("%3C"),
+            '>' => out.push_str("%3E"),
+            '\n' | '\r' | '\t' => out.push(' '),
+            ' ' => out.push_str("%20"),
+            _ => out.push(c),
         }
-        None => body.to_string(),
     }
+    out
 }
 
 fn strip_xml_prolog(markup: &str) -> &str {
