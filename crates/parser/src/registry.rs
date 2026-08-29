@@ -118,6 +118,7 @@ pub fn func_registry() -> HashMap<&'static str, FuncSignature> {
         params: &[
             ParamSpec { name: "caption", ty: STR, required: false },
             ParamSpec { name: "src", ty: STR, required: false },
+            ParamSpec { name: "height", ty: ValueType::Int, required: false },
         ],
         requires_body: BodyRequirement::Forbidden,
         referenceable: true,

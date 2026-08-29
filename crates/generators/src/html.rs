@@ -346,12 +346,19 @@ impl HtmlGen {
     fn image_to_html(&mut self, img: &parser::ast::Image, depth: usize) -> String {
         // Mirrors heading_to_html's id-anchor pattern so a resolved @ref to
         // this image's label lands on the outer element (the <figure> when
-        // there's a caption, the bare <img>/<svg> otherwise) — same as
+        // there's a caption, the bare <img> otherwise) — same as
         // headings put their id on the <hN>, not on some inner span.
         let id_attr = match &img.id {
             Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
             None => String::new(),
         };
+
+        let height_attr = match &img.height {
+            Some(h) => format!(" height=\"{}px\"", h),
+            None => String::new()
+        };
+
+        println!("Height: {}", height_attr);
 
         // No separate alt-text field on Image today, so fall back to the
         // caption for basic accessibility rather than leaving alt empty;
@@ -361,7 +368,7 @@ impl HtmlGen {
         match &img.caption {
             Some(caption) => {
                 // id goes on <figure>, so the inner element gets none.
-                let element = self.render_image_element(&img.src, alt, "");
+                let element = self.render_image_element(&img.src, alt, &id_attr, &height_attr);
                 format!(
                     "{open}\n{img}\n{cap}\n{close}",
                     open = pad(depth, &format!("<figure{id}>", id = id_attr)),
@@ -373,7 +380,7 @@ impl HtmlGen {
             // No caption: collapse to a single self-contained line, same as
             // func_call_to_html does for an empty/absent body.
             None => {
-                let element = self.render_image_element(&img.src, alt, &id_attr);
+                let element = self.render_image_element(&img.src, alt, &id_attr, &height_attr);
                 pad(depth, &element)
             }
         }
@@ -382,20 +389,19 @@ impl HtmlGen {
     /// Renders either a normal `<img src="...">`, a base64 data-URI `<img>`,
     /// or raw inlined `<svg>` markup, depending on `self.inline_images` and
     /// whether the file can actually be read/encoded.
-    fn render_image_element(&mut self, src: &str, alt: &str, id_attr: &str) -> String {
+    fn render_image_element(&mut self, src: &str, alt: &str, id_attr: &str, height_attr: &str) -> String {
         if !self.inline_images {
             return format!(
-                "<img{id} src=\"{src}\" alt=\"{alt}\">",
-                id = id_attr,
+                "<img{id_attr}{height_attr} src=\"{src}\" alt=\"{alt}\">",
                 src = escape_attr(src),
                 alt = escape_attr(alt),
             );
         }
 
         match load_image_for_inlining(src) {
-            Some(InlineImage::Svg(markup)) => inline_svg(&markup, id_attr, alt),
+            Some(InlineImage::Svg(markup)) => inline_svg(&markup, id_attr, alt, height_attr),
             Some(InlineImage::Raster { mime, data }) => format!(
-                "<img{id} src=\"data:{mime};base64,{data}\" alt=\"{alt}\">",
+                "<img{id}{height_attr} src=\"data:{mime};base64,{data}\" alt=\"{alt}\">",
                 id = id_attr,
                 mime = mime,
                 data = data,
@@ -407,7 +413,7 @@ impl HtmlGen {
             None => {
                 self.add_error(HTMLGenError { message: format!("Could not inline image since {} does not exist", src), severity: ast::ErrorSeverity::Warning });
                 format!(
-                    "<img{id} src=\"{src}\" alt=\"{alt}\">",
+                    "<img{id}{height_attr} src=\"{src}\" alt=\"{alt}\">",
                     id = id_attr,
                     src = escape_attr(src),
                     alt = escape_attr(alt),
@@ -580,11 +586,11 @@ fn guess_raster_mime(path: &Path) -> &'static str {
 /// than raw `<svg>` markup — keeps the element a normal replaced `<img>`
 /// (so id/alt behave exactly like the raster and non-inlined cases) at the
 /// cost of losing CSS-styleability/scriptability of the SVG internals.
-fn inline_svg(markup: &str, id_attr: &str, alt: &str) -> String {
+fn inline_svg(markup: &str, id_attr: &str, alt: &str, height_attr: &str) -> String {
     let body = strip_xml_prolog(markup);
     let encoded = encode_svg_for_data_uri(body);
     format!(
-        "<img{id} src=\"data:image/svg+xml,{data}\" alt=\"{alt}\">",
+        "<img{id}{height_attr} src=\"data:image/svg+xml,{data}\" alt=\"{alt}\">",
         id = id_attr,
         data = encoded,
         alt = escape_attr(alt),

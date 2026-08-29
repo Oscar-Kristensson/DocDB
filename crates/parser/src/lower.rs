@@ -164,12 +164,14 @@ fn lower_figure_img(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         .ok_or_else(|| ast::ParseError::new("#figure_img requires a 'src' argument"))?;
     let caption = find_str_arg(&fc.args, "caption");
     let label = find_ident_arg(&fc.args, "label");
+    let height = find_int_arg(&fc.args, "height");
 
     Ok(ast::Block::Image(ast::Image {
         src,
         caption,
         id: None,
         label,
+        height
     }))
 }
 

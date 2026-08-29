@@ -89,6 +89,7 @@ pub struct Image {
     pub caption: Option<String>,
     pub id:      Option<NodeId>,   // assigned by semantic pass
     pub label:   Option<NodeId>,   // explicit or auto-slug
+    pub height:   Option<usize>,
 }
 
 
@@ -403,8 +404,8 @@ impl Block {
                 format!("(id: {}, label: {}): {}", id_string, label_string, math.content)
             },
 
-            Block::Image(Image { src, caption, id, label }) => {
-                format!("Image (src: {:?}, caption: {:?}, id: {:?}, label: {:?})", src, caption, id, label)
+            Block::Image(Image { src, caption, id, label, height }) => {
+                format!("Image (src: {:?}, caption: {:?}, id: {:?}, label: {:?}, height: {:?})", src, caption, id, label, height)
             }
 
         };
