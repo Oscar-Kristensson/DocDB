@@ -21,6 +21,9 @@
 
 const INDENT_UNIT: &str = "    ";
 
+
+const DEFAULT_CSS: &str = include_str!("html_styles.css");
+
 const HTML_KATEX_SCRIPT: &str = r#"
 <!-- KaTeX CSS -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
@@ -61,6 +64,12 @@ const HTML_KATEX_SCRIPT: &str = r#"
 </script>
 "#;
 
+pub enum CssOption<'a> {
+    Default,
+    Custom(&'a str),
+    None,
+}
+
 pub struct HtmlGen;
 
 impl HtmlGen {
@@ -71,7 +80,7 @@ impl HtmlGen {
     /// Renders the full resolved document as a standalone, pretty-printed
     /// HTML page (`<!DOCTYPE html>` … `</html>`). No styling is added — just
     /// a `<meta charset>` so the output is valid on its own.
-    pub fn generate(&mut self, doc: &parser::registry::ResolvedDocument, include_katex: bool) -> String {
+    pub fn generate(&mut self, doc: &parser::registry::ResolvedDocument, include_katex: bool, include_css: bool) -> String {
         let body = self.generate_fragment(doc);
         let indented_body = indent_lines(&body, 1);
         
@@ -81,8 +90,15 @@ impl HtmlGen {
             ""
         };
 
+        let css_content = if include_css { 
+            format!("<style>\n{DEFAULT_CSS}\n</style>") 
+        } else {
+            String::new()
+        };
+
+
         format!(
-            "<!DOCTYPE html>\n<html>\n<head>\n{indent}<meta charset=\"utf-8\">\n{include_katex}\n</head>\n<body>\n{body}\n</body>\n</html>",
+            "<!DOCTYPE html>\n<html>\n<head>\n{indent}<meta charset=\"utf-8\">\n{include_katex}\n{css_content}</head>\n<body>\n{body}\n</body>\n</html>",
             indent = INDENT_UNIT,
             body = indented_body
         )
@@ -522,7 +538,7 @@ mod tests {
     fn full_document_has_doctype_and_html_wrapper_and_is_indented() {
         let resolved = resolved_from("#h1[Hi]");
         let mut generator = HtmlGen::new();
-        let out = generator.generate(&resolved, false);
+        let out = generator.generate(&resolved, false, false);
         assert!(out.starts_with("<!DOCTYPE html>"));
         assert!(out.contains("<body>"));
         assert!(out.ends_with("</html>"));

@@ -16,6 +16,7 @@ pub fn command() -> Command {
         ))
         .arg(OptSpec::option("out", Some('o'), "output file path [default: stdout]"))
         .arg(OptSpec::flag("katex", Some('k'), "add a script and link to the katex module (html only)"))
+        .arg(OptSpec::flag("css", Some('s'), "add default css (html only)"))
         .handler(run)
 }
 
@@ -83,7 +84,7 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
         },
         "html" => {
             let mut generator = generators::html::HtmlGen::new();
-            generator.generate(&resolved_document, cmd.has_flag("katex"))
+            generator.generate(&resolved_document, cmd.has_flag("katex"), cmd.has_flag("css"))
         },
         "md" | "markdown" => {
             generators::md::MarkdownGen.generate(&resolved_document)
