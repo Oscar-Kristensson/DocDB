@@ -5,7 +5,7 @@ use std::process;
 
 
 fn main() {
-    pretty_print::heading1("docdb");
+    pretty_print::heading1(&format!("docdb {}", env!("CARGO_PKG_VERSION")));
     println!("Current working dir: {}", std::env::current_dir().unwrap().display());
 
 
