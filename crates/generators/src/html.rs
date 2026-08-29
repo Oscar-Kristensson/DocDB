@@ -18,6 +18,10 @@
 // Inline content (text, bold, italic, refs, inline func calls/math) is never
 // broken across lines internally, since whitespace is significant inside a
 // paragraph/heading — only the *block* structure around it gets indented.
+use base64::{engine::general_purpose, Engine as _};
+use parser::ast;
+use std::fs;
+use std::path::Path;
 
 const INDENT_UNIT: &str = "    ";
 
@@ -64,17 +68,41 @@ const HTML_KATEX_SCRIPT: &str = r#"
 </script>
 "#;
 
-pub enum CssOption<'a> {
-    Default,
-    Custom(&'a str),
-    None,
+
+#[derive(Debug)]
+pub struct HTMLGenError {
+    pub message: String,
+    pub severity: ast::ErrorSeverity,
 }
 
-pub struct HtmlGen;
+impl HTMLGenError {
+    pub fn to_str(&self) -> String {
+        format!("{}: {}", self.get_error_severity_string(), self.message)
+    }
+
+    fn get_error_severity_string(&self) -> &str {
+        match &self.severity {
+            ast::ErrorSeverity::Error => "ERROR",
+            ast::ErrorSeverity::Warning => "WARNING",
+            ast::ErrorSeverity::Info => "INFO",
+        }
+
+    }
+}
+
+pub struct HtmlGen {
+    inline_images: bool,
+    error_messages: Vec<HTMLGenError>,
+}
+
+enum InlineImage {
+    Svg(String),
+    Raster { mime: &'static str, data: String },
+}
 
 impl HtmlGen {
-    pub fn new() -> Self {
-        Self
+    pub fn new(inline_images: bool) -> Self {
+        Self { inline_images, error_messages: vec![] }
     }
 
     /// Renders the full resolved document as a standalone, pretty-printed
@@ -318,42 +346,95 @@ impl HtmlGen {
     fn image_to_html(&mut self, img: &parser::ast::Image, depth: usize) -> String {
         // Mirrors heading_to_html's id-anchor pattern so a resolved @ref to
         // this image's label lands on the outer element (the <figure> when
-        // there's a caption, the bare <img> otherwise) — same as headings put
-        // their id on the <hN>, not on some inner span.
+        // there's a caption, the bare <img>/<svg> otherwise) — same as
+        // headings put their id on the <hN>, not on some inner span.
         let id_attr = match &img.id {
             Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
             None => String::new(),
         };
 
-        let img_tag = format!(
-            "<img src=\"{src}\" alt=\"{alt}\">",
-            src = escape_attr(&img.src),
-            // No separate alt-text field on Image today, so fall back to the
-            // caption for basic accessibility rather than leaving alt empty;
-            // revisit if/when an explicit `alt` arg is added to #figure_img.
-            alt = escape_attr(img.caption.as_deref().unwrap_or_default()),
-        );
+        // No separate alt-text field on Image today, so fall back to the
+        // caption for basic accessibility rather than leaving alt empty;
+        // revisit if/when an explicit `alt` arg is added to #figure_img.
+        let alt = img.caption.as_deref().unwrap_or_default();
 
         match &img.caption {
             Some(caption) => {
-                // <figure>/<figcaption> block, indented one level deeper —
-                // same nesting convention func_call_to_html uses for its body.
+                // id goes on <figure>, so the inner element gets none.
+                let element = self.render_image_element(&img.src, alt, "");
                 format!(
                     "{open}\n{img}\n{cap}\n{close}",
                     open = pad(depth, &format!("<figure{id}>", id = id_attr)),
-                    img = pad(depth + 1, &img_tag),
+                    img = pad(depth + 1, &element),
                     cap = pad(depth + 1, &format!("<figcaption>{}</figcaption>", escape_text(caption))),
                     close = pad(depth, "</figure>")
                 )
             }
             // No caption: collapse to a single self-contained line, same as
             // func_call_to_html does for an empty/absent body.
-            None => pad(depth, &format!("<img{id} src=\"{src}\" alt=\"\">",
-                id = id_attr,
-                src = escape_attr(&img.src),
-            )),
+            None => {
+                let element = self.render_image_element(&img.src, alt, &id_attr);
+                pad(depth, &element)
+            }
         }
     }
+
+    /// Renders either a normal `<img src="...">`, a base64 data-URI `<img>`,
+    /// or raw inlined `<svg>` markup, depending on `self.inline_images` and
+    /// whether the file can actually be read/encoded.
+    fn render_image_element(&mut self, src: &str, alt: &str, id_attr: &str) -> String {
+        if !self.inline_images {
+            return format!(
+                "<img{id} src=\"{src}\" alt=\"{alt}\">",
+                id = id_attr,
+                src = escape_attr(src),
+                alt = escape_attr(alt),
+            );
+        }
+
+        println!("Inline: {}", self.inline_images);
+
+        match load_image_for_inlining(src) {
+            Some(InlineImage::Svg(markup)) => inline_svg(&markup, id_attr, alt),
+            Some(InlineImage::Raster { mime, data }) => format!(
+                "<img{id} src=\"data:{mime};base64,{data}\" alt=\"{alt}\">",
+                id = id_attr,
+                mime = mime,
+                data = data,
+                alt = escape_attr(alt),
+            ),
+            // Couldn't read it (remote URL, missing file, bad permissions,
+            // etc.) — degrade gracefully to a plain reference rather than
+            // failing the whole render.
+            None => {
+                self.add_error(HTMLGenError { message: format!("Could not inline image since {} does not exist", src), severity: ast::ErrorSeverity::Warning });
+                format!(
+                    "<img{id} src=\"{src}\" alt=\"{alt}\">",
+                    id = id_attr,
+                    src = escape_attr(src),
+                    alt = escape_attr(alt),
+                )
+            },
+        }
+    }
+
+    fn add_error(&mut self, error: HTMLGenError) {
+        self.error_messages.push(error);
+    }
+
+    pub fn maybe_print_messages(&self) {
+        if self.error_messages.is_empty() {
+            return; 
+        }
+
+        println!("Some errors and/or warnings occured during HTML generation");
+
+
+        for error in &self.error_messages {
+            println!("{}", error.to_str());
+        }
+    }
+
 
     fn inlines_to_html(&mut self, inlines: &[parser::ast::Inline]) -> String {
         inlines
@@ -444,6 +525,117 @@ fn escape_attr(s: &str) -> String {
     escape_text(s).replace('"', "&quot;")
 }
 
+
+
+
+
+
+
+
+/// Reads `src` off disk and prepares it for inlining. Returns `None` for
+/// anything we shouldn't/can't inline (remote URLs, existing data URIs,
+/// unreadable files) so the caller can fall back to a plain `src=`.
+fn load_image_for_inlining(src: &str) -> Option<InlineImage> {
+    if src.starts_with("data:") || src.starts_with("http://") || src.starts_with("https://") {
+        return None;
+    }
+
+    let path = Path::new(src);
+    let is_svg = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("svg"))
+        .unwrap_or(false);
+
+    if is_svg {
+        return fs::read_to_string(path).ok().map(InlineImage::Svg);
+    }
+
+    let bytes = fs::read(path).ok()?;
+    Some(InlineImage::Raster {
+        mime: guess_raster_mime(path),
+        data: general_purpose::STANDARD.encode(bytes),
+    })
+}
+
+fn guess_raster_mime(path: &Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("bmp") => "image/bmp",
+        Some("ico") => "image/x-icon",
+        Some("avif") => "image/avif",
+        _ => "application/octet-stream",
+    }
+}
+
+
+
+/// Splices `id_attr` and (when `alt` is non-empty) a `role="img"
+/// aria-label="..."` pair onto the root `<svg ...>` tag, after stripping any
+/// XML prolog/DOCTYPE that's valid in a standalone .svg file but not wanted
+/// inside an HTML document.
+///
+/// This is a plain string splice, not a real XML parse — it assumes `<svg`
+/// isn't split across a comment/CDATA section, which holds for normally
+/// authored/exported SVGs but not adversarial input.
+fn inline_svg(markup: &str, id_attr: &str, alt: &str) -> String {
+    let body = strip_xml_prolog(markup);
+
+    let mut extra_attrs = String::new();
+    extra_attrs.push_str(id_attr);
+    if !alt.is_empty() {
+        extra_attrs.push_str(&format!(" role=\"img\" aria-label=\"{}\"", escape_attr(alt)));
+    }
+
+    if extra_attrs.is_empty() {
+        return body.to_string();
+    }
+
+    match body.find("<svg") {
+        Some(idx) => {
+            let insert_at = idx + "<svg".len();
+            format!("{}{}{}", &body[..insert_at], extra_attrs, &body[insert_at..])
+        }
+        None => body.to_string(),
+    }
+}
+
+fn strip_xml_prolog(markup: &str) -> &str {
+    let mut s = markup.trim_start();
+    if s.starts_with("<?xml") {
+        if let Some(end) = s.find("?>") {
+            s = s[end + 2..].trim_start();
+        }
+    }
+    while s.starts_with("<!--") {
+        match s.find("-->") {
+            Some(end) => s = s[end + 3..].trim_start(),
+            None => break,
+        }
+    }
+    if s.len() >= 9 && s[..9].eq_ignore_ascii_case("<!DOCTYPE") {
+        if let Some(end) = s.find('>') {
+            s = s[end + 1..].trim_start();
+        }
+    }
+    s
+}
+
+
+
+
+
+
+
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Tests
 // ─────────────────────────────────────────────────────────────────────────────
@@ -461,7 +653,7 @@ mod tests {
     #[test]
     fn heading_renders_with_id() {
         let resolved = resolved_from("#h1[Getting Started]");
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("<h1"));
         assert!(out.contains("Getting Started"));
@@ -471,7 +663,7 @@ mod tests {
     #[test]
     fn bold_and_italic_nest_correctly() {
         let resolved = resolved_from("Hello *world* and _friends_");
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("<strong>world</strong>"));
         assert!(out.contains("<em>friends</em>"));
@@ -480,7 +672,7 @@ mod tests {
     #[test]
     fn resolved_ref_becomes_anchor_link() {
         let resolved = resolved_from("See @intro\n\n#h1[Intro]");
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("href=\"#"));
         assert!(out.contains(">intro</a>"));
@@ -489,7 +681,7 @@ mod tests {
     #[test]
     fn unresolved_ref_renders_as_flagged_span() {
         let resolved = resolved_from("See @nowhere");
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("data-unresolved-ref=\"nowhere\""));
         assert!(out.contains("@nowhere"));
@@ -498,7 +690,7 @@ mod tests {
     #[test]
     fn func_call_with_body_is_indented_one_level_deeper() {
         let resolved = resolved_from(r#"#note(type: warning)[heads up]"#);
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         
         assert!(out.contains("data-func=\"note\""));
@@ -519,7 +711,7 @@ mod tests {
                                                   // this lexer/parser yet,
                                                   // so we just sanity-check
                                                   // heading indentation here.
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         assert!(out.lines().all(|l| !l.starts_with(' ') || l.trim_start() != l));
     }
@@ -527,7 +719,7 @@ mod tests {
     #[test]
     fn text_is_html_escaped() {
         let resolved = resolved_from("1 < 2 & 3 > 0");
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("&lt;"));
         assert!(out.contains("&amp;"));
@@ -537,7 +729,7 @@ mod tests {
     #[test]
     fn full_document_has_doctype_and_html_wrapper_and_is_indented() {
         let resolved = resolved_from("#h1[Hi]");
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate(&resolved, false, false);
         assert!(out.starts_with("<!DOCTYPE html>"));
         assert!(out.contains("<body>"));
@@ -553,7 +745,7 @@ mod tests {
     #[test]
     fn image_without_caption_renders_bare_img_tag() {
         let resolved = resolved_from(r#"#figure_img(src: "test.jpg")"#);
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("<img"));
         assert!(out.contains("src=\"test.jpg\""));
@@ -563,7 +755,7 @@ mod tests {
     #[test]
     fn image_with_caption_renders_figure_and_figcaption() {
         let resolved = resolved_from(r#"#figure_img(src: "test.jpg", caption: "a cat")"#);
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("<figure"));
         assert!(out.contains("<figcaption>a cat</figcaption>"));
@@ -574,7 +766,7 @@ mod tests {
     fn image_carries_id_for_ref_linking() {
         let resolved = resolved_from(r#"#figure_img(src: "test.jpg", caption: "a cat", label: a-cat)
 See @a-cat"#);
-        let mut generator = HtmlGen::new();
+        let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         println!("Out: {}", out);
         assert!(out.contains("id=\""));

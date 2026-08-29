@@ -15,8 +15,9 @@ pub fn command() -> Command {
             "output format (json, html, md) [default: json]",
         ))
         .arg(OptSpec::option("out", Some('o'), "output file path [default: stdout]"))
-        .arg(OptSpec::flag("katex", Some('k'), "add a script and link to the katex module (html only)"))
-        .arg(OptSpec::flag("css", Some('s'), "add default css (html only)"))
+        .arg(OptSpec::flag("h_katex", Some('k'), "add a script and link to the katex module (html only)"))
+        .arg(OptSpec::flag("h_css", None, "add default css (html only)"))
+        .arg(OptSpec::flag("h_inline_images", None, "inline images by converting loading from CWD using path and converting to base64 (html only)"))
         .handler(run)
 }
 
@@ -77,20 +78,23 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
     pretty_print::heading2("Generating output");
 
 
+    let mut html_generator: Option<generators::html::HtmlGen> = None;
+
     let output = match format {
         "json" => {
             let mut generator = generators::json::JsonGen::new();
             generator.generate_pretty(&resolved_document)
         },
         "html" => {
-            let mut generator = generators::html::HtmlGen::new();
-            generator.generate(&resolved_document, cmd.has_flag("katex"), cmd.has_flag("css"))
+            let mut generator = generators::html::HtmlGen::new(cmd.has_flag("h_inline_images"));
+            let res = generator.generate(&resolved_document, cmd.has_flag("h_katex"), cmd.has_flag("h_css"));
+            html_generator = Some(generator);
+            res
         },
         "md" | "markdown" => {
             generators::md::MarkdownGen.generate(&resolved_document)
-            
         },
-        _ => return Err(CliError { message: format!("Invalid format: {}", format) })
+        _ => return Err(CliError { message: format!("Invalid format: {}", format) }),
     };
 
 
@@ -110,6 +114,10 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
     if !resolved_document.errors.is_empty() {
         println!("Some errors occured during compilation:");
         resolved_document.print_errors();
+    }
+
+    if let Some(ref html_generator) = html_generator {
+        html_generator.maybe_print_messages();
     }
     
 

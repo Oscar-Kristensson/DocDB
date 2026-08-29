@@ -260,6 +260,14 @@ pub fn slugify(text: &str) -> String {
 
 
 // ── Errors  ───────────────────────────────────────────────────────────────────
+#[derive(Debug)]
+pub enum ErrorSeverity {
+    Error,
+    Warning,
+    Info,
+}
+
+
 
 #[derive(Debug)]
 pub struct ParseError {
