@@ -20,6 +20,7 @@ impl MarkdownGen {
             parser::ast::Block::Table(t)               => self.emit_table(t),
             parser::ast::Block::FuncCall(fc)        => self.emit_func_call_block(fc),
             parser::ast::Block::BlockMath(bm)           => self.emit_block_math(bm),
+            parser::ast::Block::Image(img)             => self.emit_image(img), // ← new
         }
     }
 
@@ -131,6 +132,22 @@ impl MarkdownGen {
     fn emit_inline_math(&mut self, bm: &str) -> String {
         format!("${}$", bm)
     }
+
+    /// Standard Markdown image syntax: `![alt](src)`. The `caption` (if any)
+    /// doubles as the alt text — Markdown's image syntax has no separate
+    /// "caption" concept, so this is the closest fit without inventing an
+    /// HTML-in-Markdown escape hatch. A resolved `label` gets the same
+    /// `{#slug}` anchor treatment as headings, so `@refs` to a figure can
+    /// still land somewhere in renderers that support kramdown-style IALs
+    /// (GitHub/plain CommonMark will just ignore the trailing `{#...}` text).
+    fn emit_image(&mut self, img: &parser::ast::Image) -> String {
+        let alt = img.caption.as_deref().unwrap_or("");
+        match &img.label {
+            Some(label) => format!("![{}]({}) {{#{}}}\n\n", alt, img.src, label.0),
+            None => format!("![{}]({})\n\n", alt, img.src),
+        }
+    }
+
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -143,6 +160,7 @@ mod tests {
 
     fn render(source: &str) -> String {
         let doc = parser::parser::parse(source).expect("source should parse");
+        let doc = parser::lower::lower_document(doc).expect("document should be lowered");
         println!("DOC {:?}", doc);
         let resolved: parser::registry::ResolvedDocument = parser::semantic::resolve(doc);
         let mut generator = MarkdownGen;
@@ -182,4 +200,23 @@ mod tests {
         assert!(out.contains("**world**"));
         assert!(out.contains("_friend_"));
     }
+
+    #[test]
+    fn image_renders_as_markdown_image() {
+        let out = render(r#"#figure_img(src: "test.jpg")"#);
+        assert!(out.contains("![](test.jpg)"), "got: {out}");
+    }
+
+    #[test]
+    fn image_caption_becomes_alt_text() {
+        let out = render(r#"#figure_img(src: "test.jpg", caption: "a cat")"#);
+        assert!(out.contains("![a cat](test.jpg)"), "got: {out}");
+    }
+
+    #[test]
+    fn image_with_label_gets_anchor() {
+        let out = render(r#"#figure_img(src: "test.jpg", label: cat-pic)"#);
+        assert!(out.contains("{#cat-pic}"), "got: {out}");
+    }
+
 }

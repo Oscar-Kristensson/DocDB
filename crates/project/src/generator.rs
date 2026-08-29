@@ -385,7 +385,6 @@ impl<'a> BacklinkCollector<'a> {
                     self.walk_blocks(item);
                 }
             }
-            
 
             parser::ast::Block::Table(table) => {
                 for row in &table.rows {
@@ -413,9 +412,28 @@ impl<'a> BacklinkCollector<'a> {
                 // Math has no children to recurse into
                 self.current_node = prev;
             }
+
+            // New: an image is referenceable (gets an id from semantic::resolve,
+            // same as Heading/FuncCall/Math) but — like Math — has no nested
+            // Vec<Block>/Vec<Inline> to walk. A @ref appearing inside... nothing,
+            // since an image has no body slot for inline content. Still update
+            // current_node so backlinks pointing *at* an image (e.g. "see @my-photo")
+            // resolve correctly if something later needs to record an outgoing ref
+            // from within an image (it can't today, but this keeps the scope
+            // bookkeeping consistent with the other referenceable node types).
+            parser::ast::Block::Image(img) => {
+                let prev = self.current_node.clone();
+                if let Some(id) = &img.id {
+                    self.current_node = Some(id.0.clone());
+                }
+                self.current_node = prev;
+            }
+
             parser::ast::Block::CodeBlock(_) => {} // no refs inside code
         }
     }
+
+
 
     fn walk_inlines(&mut self, inlines: &[parser::ast::Inline]) {
         for inline in inlines {

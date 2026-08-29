@@ -115,6 +115,7 @@ impl HtmlGen {
             parser::ast::Block::Table(t) => self.table_to_html(t, depth),
             parser::ast::Block::FuncCall(fc) => self.func_call_to_html(fc, depth),
             parser::ast::Block::BlockMath(bm) => self.block_math_to_html(bm, depth),
+            parser::ast::Block::Image(img) => self.image_to_html(img, depth), // ← new
         }
     }
 
@@ -298,6 +299,46 @@ impl HtmlGen {
         )
     }
 
+    fn image_to_html(&mut self, img: &parser::ast::Image, depth: usize) -> String {
+        // Mirrors heading_to_html's id-anchor pattern so a resolved @ref to
+        // this image's label lands on the outer element (the <figure> when
+        // there's a caption, the bare <img> otherwise) — same as headings put
+        // their id on the <hN>, not on some inner span.
+        let id_attr = match &img.id {
+            Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
+            None => String::new(),
+        };
+
+        let img_tag = format!(
+            "<img src=\"{src}\" alt=\"{alt}\">",
+            src = escape_attr(&img.src),
+            // No separate alt-text field on Image today, so fall back to the
+            // caption for basic accessibility rather than leaving alt empty;
+            // revisit if/when an explicit `alt` arg is added to #figure_img.
+            alt = escape_attr(img.caption.as_deref().unwrap_or_default()),
+        );
+
+        match &img.caption {
+            Some(caption) => {
+                // <figure>/<figcaption> block, indented one level deeper —
+                // same nesting convention func_call_to_html uses for its body.
+                format!(
+                    "{open}\n{img}\n{cap}\n{close}",
+                    open = pad(depth, &format!("<figure{id}>", id = id_attr)),
+                    img = pad(depth + 1, &img_tag),
+                    cap = pad(depth + 1, &format!("<figcaption>{}</figcaption>", escape_text(caption))),
+                    close = pad(depth, "</figure>")
+                )
+            }
+            // No caption: collapse to a single self-contained line, same as
+            // func_call_to_html does for an empty/absent body.
+            None => pad(depth, &format!("<img{id} src=\"{src}\" alt=\"\">",
+                id = id_attr,
+                src = escape_attr(&img.src),
+            )),
+        }
+    }
+
     fn inlines_to_html(&mut self, inlines: &[parser::ast::Inline]) -> String {
         inlines
             .iter()
@@ -397,6 +438,7 @@ mod tests {
 
     fn resolved_from(source: &str) -> parser::registry::ResolvedDocument {
         let doc = parser::parser::parse(source).expect("source should parse");
+        let doc = parser::lower::lower_document(doc).expect("document should be lowered");
         parser::semantic::resolve(doc)
     }
 
@@ -490,4 +532,37 @@ mod tests {
         // Checks if any line starts with your indented tag
         assert!(out.lines().any(|line| line.starts_with(&expected_line)));    
     }
+
+
+    #[test]
+    fn image_without_caption_renders_bare_img_tag() {
+        let resolved = resolved_from(r#"#figure_img(src: "test.jpg")"#);
+        let mut generator = HtmlGen::new();
+        let out = generator.generate_fragment(&resolved);
+        assert!(out.contains("<img"));
+        assert!(out.contains("src=\"test.jpg\""));
+        assert!(!out.contains("<figure"));
+    }
+
+    #[test]
+    fn image_with_caption_renders_figure_and_figcaption() {
+        let resolved = resolved_from(r#"#figure_img(src: "test.jpg", caption: "a cat")"#);
+        let mut generator = HtmlGen::new();
+        let out = generator.generate_fragment(&resolved);
+        assert!(out.contains("<figure"));
+        assert!(out.contains("<figcaption>a cat</figcaption>"));
+        assert!(out.contains("</figure>"));
+    }
+
+    #[test]
+    fn image_carries_id_for_ref_linking() {
+        let resolved = resolved_from(r#"#figure_img(src: "test.jpg", caption: "a cat", label: a-cat)
+See @a-cat"#);
+        let mut generator = HtmlGen::new();
+        let out = generator.generate_fragment(&resolved);
+        println!("Out: {}", out);
+        assert!(out.contains("id=\""));
+        assert!(out.contains("href=\"#"));
+    }
+
 }

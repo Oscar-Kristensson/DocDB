@@ -114,6 +114,15 @@ pub fn func_registry() -> HashMap<&'static str, FuncSignature> {
         referenceable: true,
     });
 
+    m.insert("figure_img", FuncSignature {
+        params: &[
+            ParamSpec { name: "caption", ty: STR, required: false },
+            ParamSpec { name: "src", ty: STR, required: false },
+        ],
+        requires_body: BodyRequirement::Forbidden,
+        referenceable: true,
+    });
+
     m.insert("note", FuncSignature {
         params: &[
             ParamSpec { name: "type", ty: STR, required: false },

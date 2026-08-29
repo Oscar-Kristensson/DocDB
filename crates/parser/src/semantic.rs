@@ -105,7 +105,7 @@ impl Resolver {
                         let label: NodeId = match resolve_label(&table.label, || format!("table-{}", id.0)) {
                             Ok(l) => l,
                             Err(e) => { 
-                                self.errors.push(registry::SemanticError::new(format!("Resolved label for block math contained illegal characters: {}", e.get_printable_message())) );
+                                self.errors.push(registry::SemanticError::new(format!("Resolved label for table contained illegal characters: {}", e.get_printable_message())) );
                                 continue;
                             },                        
                         };
@@ -125,6 +125,23 @@ impl Resolver {
                     // Neither currently carries an id/label to register.
                     // If CodeBlock ever gains one (e.g. for #figure-style
                     // captioned code), give it the same treatment as Heading.
+                },
+
+                ast::Block::Image(img) => {
+                    let id = self.fresh_id();
+                    // let fallback_text = img.caption.clone().unwrap_or_else(|| img.src.clone());
+                    let label: NodeId = match resolve_label(&img.label, || format!("image-{}", id.0)) {
+                        Ok(l) => l,
+                        Err(e) => { 
+                            self.errors.push(registry::SemanticError::new(format!("Resolved label for image contained illegal characters: {}", e.get_printable_message())) );
+                            continue;
+                        },                        
+                    };
+
+
+                    self.insert_symbol(label, id.clone());
+                    img.id = Some(id);
+                    // img.label set to the resolved NodeId/label per however Table does it today
                 }
             }
         }
@@ -210,7 +227,7 @@ impl Resolver {
                     }
                 }
 
-                ast::Block::CodeBlock(_) | ast::Block::BlockMath(_) => {}
+                ast::Block::CodeBlock(_) | ast::Block::BlockMath(_) | ast::Block::Image(_) => {}
             }
         }
     }

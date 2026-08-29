@@ -57,6 +57,7 @@ fn lower_blocks(blocks: Vec<ast::Block>) -> Result<Vec<ast::Block>, ast::ParseEr
 fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
     match block {
         ast::Block::FuncCall(fc) if fc.name.0 == "table" => lower_table(fc),
+        ast::Block::FuncCall(fc) if fc.name.0 == "figure_img" => lower_figure_img(fc), // ← new
 
         // Recurse into any other func call's body — a #table can appear
         // nested inside e.g. a #note[...] body, not just at top level.
@@ -144,6 +145,41 @@ fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         label,
     }))
 }
+
+
+/// Lowers a `#figure_img(src: "...", caption: "...")` FuncCall into
+/// `Block::Image`. Unlike `#table`, `figure_img` takes no body at all (see
+/// `requires_body: BodyRequirement::Forbidden` in the registry), so there's
+/// no `Vec<Block>` to reshape or recurse into — just two optional string
+/// args to lift out. We still reject a body here explicitly: once this is
+/// an `Image` node rather than a `FuncCall`, `semantic::validate_func_call`
+/// never runs against it again, so this is the only place left that can
+/// catch `#figure_img(src: "x")[oops]`.
+fn lower_figure_img(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    if fc.body.is_some() {
+        return Err(ast::ParseError::new("#figure_img does not take a body"));
+    }
+
+    let src = find_str_arg(&fc.args, "src")
+        .ok_or_else(|| ast::ParseError::new("#figure_img requires a 'src' argument"))?;
+    let caption = find_str_arg(&fc.args, "caption");
+    let label = find_ident_arg(&fc.args, "label");
+
+    Ok(ast::Block::Image(ast::Image {
+        src,
+        caption,
+        id: None,
+        label,
+    }))
+}
+
+
+
+
+
+
+
+
 
 // ── Small arg-lookup helpers ──────────────────────────────────────────────
 // Kept local to this module rather than added as methods on FuncCall/Arg
@@ -243,6 +279,47 @@ mod tests {
             other => panic!("expected FuncCall, got {:?}", other),
         }
     }
+
+    #[test]
+    fn figure_img_lowers_into_image() {
+        let doc = lowered_from(r#"#figure_img(src: "test.jpg")"#);
+        assert_eq!(doc.body.len(), 1);
+        match &doc.body[0] {
+            ast::Block::Image(img) => {
+                assert_eq!(img.src, "test.jpg");
+                assert_eq!(img.caption, None);
+            }
+            other => panic!("expected Image, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn figure_img_with_caption_lowers() {
+        let doc = lowered_from(r#"#figure_img(src: "test.jpg", caption: "a cat")"#);
+        match &doc.body[0] {
+            ast::Block::Image(img) => assert_eq!(img.caption.as_deref(), Some("a cat")),
+            other => panic!("expected Image, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn figure_img_missing_src_is_an_error() {
+        let doc = parser::parse(r#"#figure_img(caption: "a cat")"#).unwrap();
+        let err = lower_document(doc).unwrap_err();
+        assert!(err.message.contains("src"));
+    }
+
+    #[test]
+    fn figure_img_with_body_is_an_error() {
+        let doc = parser::parse(r#"#figure_img(src: "test.jpg")[oops]"#).unwrap();
+        let err = lower_document(doc).unwrap_err();
+        assert!(err.message.contains("does not take a body"));
+    }
+
+
+
+
+
 
     /* NOTE:  This test is commented out since the design decision 
               of whether to allow inline tables is not taken yet

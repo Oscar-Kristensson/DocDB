@@ -19,6 +19,7 @@ pub trait CodeGen {
             parser::ast::Block::Table(t)         => self.emit_table(t),
             parser::ast::Block::FuncCall(fc)    => self.emit_func_call_block(fc),
             parser::ast::Block::BlockMath(bm)   => self.emit_block_math(bm),
+            parser::ast::Block::Image(_img)   => "TBD".to_string(),
         }
     }
 

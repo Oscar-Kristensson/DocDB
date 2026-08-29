@@ -63,6 +63,7 @@ pub enum Block {
     FuncCall(FuncCall),         // e.g. #figure[...] used at block level
     BlockMath(Math),
     Table(Table),
+    Image(Image)
 }
 
 impl From<Vec<Inline>> for Block {
@@ -80,6 +81,16 @@ pub struct Heading {
     pub id:     Option<NodeId>,     // assigned by semantic pass
     pub label:  Option<NodeId>      // explicit or auto-slug
 }
+
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Image {
+    pub src:     String,
+    pub caption: Option<String>,
+    pub id:      Option<NodeId>,   // assigned by semantic pass
+    pub label:   Option<NodeId>,   // explicit or auto-slug
+}
+
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct CodeBlock {
@@ -383,6 +394,10 @@ impl Block {
 
                 format!("(id: {}, label: {}): {}", id_string, label_string, math.content)
             },
+
+            Block::Image(Image { src, caption, id, label }) => {
+                format!("Image (src: {:?}, caption: {:?}, id: {:?}, label: {:?})", src, caption, id, label)
+            }
 
         };
 

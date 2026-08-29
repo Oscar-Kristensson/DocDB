@@ -87,6 +87,14 @@ impl JsonGen {
                     "language": cb.language,
                     "content":  cb.content,
                 })
+            },
+            parser::ast::Block::Image(img) => {
+                json!({
+                    "type":    "image",
+                    "src":     img.src,
+                    "caption": img.caption,
+                    "id":      img.id.as_ref().map(|n| &n.0),
+                })
             }
             parser::ast::Block::List(l) => self.list_to_json(l),
             parser::ast::Block::Table(t) => self.table_to_json(t),
