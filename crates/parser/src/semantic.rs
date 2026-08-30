@@ -68,6 +68,13 @@ impl Resolver {
                     h.label = Some(label);
                 }
 
+                ast::Block::Definition(def) => {
+                    self.collect_symbols(&mut def.body)
+                }
+                ast::Block::Theorem(th) => {
+                    self.collect_symbols(&mut th.body)
+                }
+
                 ast::Block::FuncCall(fc) => {
                     self.maybe_register_func_call(fc);
                     if let Some(body) = &mut fc.body {
@@ -211,6 +218,14 @@ impl Resolver {
                     if let Some(body) = &mut fc.body {
                         self.resolve_refs(body);
                     }
+                }
+
+                ast::Block::Theorem(th) => {
+                    self.resolve_refs(&mut th.body);
+                }
+
+                ast::Block::Definition(def) => {
+                    self.resolve_refs(&mut def.body);
                 }
 
                 ast::Block::List(list) => {

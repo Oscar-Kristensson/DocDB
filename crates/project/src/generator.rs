@@ -413,14 +413,6 @@ impl<'a> BacklinkCollector<'a> {
                 self.current_node = prev;
             }
 
-            // New: an image is referenceable (gets an id from semantic::resolve,
-            // same as Heading/FuncCall/Math) but — like Math — has no nested
-            // Vec<Block>/Vec<Inline> to walk. A @ref appearing inside... nothing,
-            // since an image has no body slot for inline content. Still update
-            // current_node so backlinks pointing *at* an image (e.g. "see @my-photo")
-            // resolve correctly if something later needs to record an outgoing ref
-            // from within an image (it can't today, but this keeps the scope
-            // bookkeeping consistent with the other referenceable node types).
             parser::ast::Block::Image(img) => {
                 let prev = self.current_node.clone();
                 if let Some(id) = &img.id {
@@ -429,10 +421,35 @@ impl<'a> BacklinkCollector<'a> {
                 self.current_node = prev;
             }
 
+            // New: unlike Image/Math, a Theorem has a real `Vec<Block>` body —
+            // same shape as FuncCall's — so a @ref inside a theorem (e.g.
+            // "as shown in @earlier-lemma") needs to actually recurse into it
+            // rather than just updating scope and stopping, or that reference
+            // would be silently dropped from the backlink graph.
+            parser::ast::Block::Theorem(t) => {
+                let prev = self.current_node.clone();
+                if let Some(id) = &t.id {
+                    self.current_node = Some(id.0.clone());
+                }
+                self.walk_blocks(&t.body);
+                self.current_node = prev;
+            }
+
+            // Same reasoning as Theorem: Definition's body is a Vec<Block>,
+            // not an empty leaf like Math/Image, so it needs the recursive
+            // walk_blocks call, not just scope bookkeeping.
+            parser::ast::Block::Definition(d) => {
+                let prev = self.current_node.clone();
+                if let Some(id) = &d.id {
+                    self.current_node = Some(id.0.clone());
+                }
+                self.walk_blocks(&d.body);
+                self.current_node = prev;
+            }
+
             parser::ast::Block::CodeBlock(_) => {} // no refs inside code
         }
     }
-
 
 
     fn walk_inlines(&mut self, inlines: &[parser::ast::Inline]) {

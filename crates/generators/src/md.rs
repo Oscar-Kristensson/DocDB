@@ -13,14 +13,16 @@ impl MarkdownGen {
     // Blocks
     fn emit_block(&mut self, block: &parser::ast::Block) -> String {    
         match block {
-            parser::ast::Block::Heading(h)           => self.emit_heading(h),
-            parser::ast::Block::Paragraph(ins)   => self.emit_paragraph(ins),
-            parser::ast::Block::CodeBlock(cb)      => self.emit_code_block(cb),
-            parser::ast::Block::List(l)                 => self.emit_list(l),
-            parser::ast::Block::Table(t)               => self.emit_table(t),
-            parser::ast::Block::FuncCall(fc)        => self.emit_func_call_block(fc),
-            parser::ast::Block::BlockMath(bm)           => self.emit_block_math(bm),
-            parser::ast::Block::Image(img)             => self.emit_image(img), // ← new
+            parser::ast::Block::Heading(h)          => self.emit_heading(h),
+            parser::ast::Block::Paragraph(ins)  => self.emit_paragraph(ins),
+            parser::ast::Block::CodeBlock(cb)     => self.emit_code_block(cb),
+            parser::ast::Block::List(l)                => self.emit_list(l),
+            parser::ast::Block::Table(t)              => self.emit_table(t),
+            parser::ast::Block::FuncCall(fc)       => self.emit_func_call_block(fc),
+            parser::ast::Block::BlockMath(bm)          => self.emit_block_math(bm),
+            parser::ast::Block::Image(img)            => self.emit_image(img),
+            parser::ast::Block::Theorem(t)          => self.emit_theorem(t),    // ← new
+            parser::ast::Block::Definition(d)    => self.emit_definition(d), // ← new
         }
     }
 
@@ -101,6 +103,66 @@ impl MarkdownGen {
 
         lines.join("\n")
     }
+
+    /// Renders as a bold heading line ("**Theorem.**" / "**Theorem
+    /// (Pythagoras).**") followed by the body blocks, blockquoted the way
+    /// LaTeX's amsthm environments visually set themselves apart from
+    /// surrounding prose. Gets the same `{#label}` anchor treatment as
+    /// `emit_heading` so `@refs` to a theorem land somewhere, for renderers
+    /// that support kramdown-style IALs (plain CommonMark/GitHub will just
+    /// ignore the trailing `{#...}` text, same caveat as headings/images).
+    fn emit_theorem(&mut self, t: &parser::ast::Theorem) -> String {
+        let heading_text = match &t.title {
+            Some(title) => format!("{} ({})", t.kind.display_name(), self.emit_inlines(title)),
+            None => t.kind.display_name().to_string(),
+        };
+
+        let anchor = match &t.label {
+            Some(label) => format!(" {{#{}}}", label),
+            None => String::new(),
+        };
+
+        let body: String = t.body.iter().map(|b| self.emit_block(b)).collect();
+
+        // Blockquote every line (including body lines) so the whole
+        // environment reads as one visually distinct unit rather than the
+        // heading standing alone above ordinary paragraphs.
+        let blockquoted_body = body
+            .lines()
+            .map(|line| if line.is_empty() { ">".to_string() } else { format!("> {}", line) })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, blockquoted_body)
+    }
+
+    /// Same shape as `emit_theorem` minus the `kind` dispatch — `term` plays
+    /// the role `title` does for theorems.
+    fn emit_definition(&mut self, d: &parser::ast::Definition) -> String {
+        let heading_text = match &d.term {
+            Some(term) => format!("Definition ({})", self.emit_inlines(term)),
+            None => "Definition".to_string(),
+        };
+
+        let anchor = match &d.label {
+            Some(label) => format!(" {{#{}}}", label),
+            None => String::new(),
+        };
+
+        let body: String = d.body.iter().map(|b| self.emit_block(b)).collect();
+
+        let blockquoted_body = body
+            .lines()
+            .map(|line| if line.is_empty() { ">".to_string() } else { format!("> {}", line) })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, blockquoted_body)
+    }
+
+
+
+
 
     fn emit_text(&mut self, s: &str) -> String { s.to_string() }
     fn emit_bold(&mut self, ins: &[parser::ast::Inline]) -> String {

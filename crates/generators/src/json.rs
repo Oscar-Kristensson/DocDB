@@ -96,10 +96,36 @@ impl JsonGen {
                     "id":      img.id.as_ref().map(|n| &n.0),
                 })
             }
-            parser::ast::Block::List(l) => self.list_to_json(l),
-            parser::ast::Block::Table(t) => self.table_to_json(t),
-            parser::ast::Block::FuncCall(fc) => self.func_call_to_json(fc),
-            parser::ast::Block::BlockMath(bm) => self.block_math_to_json(bm),
+            parser::ast::Block::Theorem(t) => {
+                // `kind` is emitted as its lowercase display name (e.g.
+                // "lemma") rather than the Rust enum variant name, so the
+                // viewer can match it against a plain string the same way
+                // it already switches on block "type" — no separate enum
+                // decoding step needed on the JS side.
+                let body: Vec<Value> = t.body.iter().map(|b| self.block_to_json(b)).collect();
+                json!({
+                    "type":  "theorem",
+                    "kind":  t.kind.display_name().to_lowercase(),
+                    "title": t.title,
+                    "body":  body,
+                    "id":    t.id.as_ref().map(|n| &n.0),
+                    "label": t.label,
+                })
+            }
+            parser::ast::Block::Definition(d) => {
+                let body: Vec<Value> = d.body.iter().map(|b| self.block_to_json(b)).collect();
+                json!({
+                    "type":  "definition",
+                    "term":  d.term,
+                    "body":  body,
+                    "id":    d.id.as_ref().map(|n| &n.0),
+                    "label": d.label,
+                })
+            }
+            parser::ast::Block::List(l)             => self.list_to_json(l),
+            parser::ast::Block::Table(t)           => self.table_to_json(t),
+            parser::ast::Block::FuncCall(fc)    => self.func_call_to_json(fc),
+            parser::ast::Block::BlockMath(bm)       => self.block_math_to_json(bm),
         }
     }
 

@@ -57,7 +57,9 @@ fn lower_blocks(blocks: Vec<ast::Block>) -> Result<Vec<ast::Block>, ast::ParseEr
 fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
     match block {
         ast::Block::FuncCall(fc) if fc.name.0 == "table" => lower_table(fc),
-        ast::Block::FuncCall(fc) if fc.name.0 == "figure_img" => lower_figure_img(fc), // ← new
+        ast::Block::FuncCall(fc) if fc.name.0 == "figure_img" => lower_figure_img(fc),
+        ast::Block::FuncCall(fc) if fc.name.0 == "theorem" => lower_theorem(fc),
+        ast::Block::FuncCall(fc) if fc.name.0 == "definition" => lower_definition(fc),
 
         // Recurse into any other func call's body — a #table can appear
         // nested inside e.g. a #note[...] body, not just at top level.
@@ -177,7 +179,97 @@ fn lower_figure_img(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
 
 
 
+/// Parses a `kind` argument value into a `TheoremKind`. Case-insensitive
+/// since args come through as free-form `Value::Str` (see `parse_args`),
+/// so there's no lexer-level guarantee about casing the way there is for
+/// `"h1".."h6"` in `parse_heading`.
+fn parse_theorem_kind(s: &str) -> Result<ast::TheoremKind, ast::ParseError> {
+    match s.trim().to_lowercase().as_str() {
+        "theorem"     => Ok(ast::TheoremKind::Theorem),
+        "lemma"       => Ok(ast::TheoremKind::Lemma),
+        "corollary"   => Ok(ast::TheoremKind::Corollary),
+        "proposition" => Ok(ast::TheoremKind::Proposition),
+        "claim"       => Ok(ast::TheoremKind::Claim),
+        other => Err(ast::ParseError::new(format!(
+            "unknown theorem kind '{}': expected one of theorem, lemma, corollary, proposition, claim",
+            other
+        ))),
+    }
+}
 
+
+
+
+
+/// Lowers a `#theorem(kind: "lemma", title: "...")[...]` FuncCall into
+/// `Block::Theorem`. Unlike the earlier draft, `kind` is no longer decided
+/// by which name the writer typed after `#` — it's a single `#theorem`
+/// func, and the *kind* comes from the `kind` argument instead. This means
+/// there's exactly one func name to route in `parse_block`'s dispatch table
+/// rather than five, at the cost of needing to validate the arg value here.
+///
+/// Defaults to `TheoremKind::Theorem` when `kind` is omitted, on the theory
+/// that "just a theorem" is the common case and shouldn't require
+/// boilerplate — same spirit as `parse_heading` treating a bare `#heading`
+/// as level 1.
+///
+/// Body is still required, for the same reason as before: a theorem with no
+/// content isn't meaningful, and this is the last point that can reject a
+/// missing one before `validate_func_call` stops seeing this node at all.
+fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    let body = fc.body.ok_or_else(|| {
+        ast::ParseError::new("#theorem requires a body")
+    })?;
+
+    let kind = match find_str_arg(&fc.args, "kind") {
+        Some(s) => parse_theorem_kind(&s)?,
+        None => ast::TheoremKind::Theorem,
+    };
+
+    let title = match find_str_arg(&fc.args, "title") {
+        Some(str) => Some(vec![ast::Inline::Text(str)]),
+        None => None,
+    };
+    
+    let label = find_str_arg(&fc.args, "label");
+
+    Ok(ast::Block::Theorem(ast::Theorem {
+        kind,
+        title,
+        body,
+        id: None,
+        label,
+    }))
+}
+
+/// Lowers a `#definition(term: "...", label: "...")[...]` FuncCall into
+/// `Block::Definition`. Same shape as `lower_theorem` minus the `kind`
+/// dispatch — there's only one flavor of definition — and `term` plays the
+/// role `title` does for theorems: an optional display name pulled straight
+/// out of the args, not parsed as inline content.
+///
+/// Body is required for the same reason as `lower_theorem`: a definition
+/// with nothing defined in it isn't useful, and this is the only remaining
+/// place that can reject `#definition(term: "Group")` with no body.
+fn lower_definition(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    let body = fc.body.ok_or_else(|| {
+        ast::ParseError::new("#definition requires a body")
+    })?;
+
+    let term = match find_str_arg(&fc.args, "term") {
+        Some(str) => Some(vec![ast::Inline::Text(str)]),
+        None => None,
+    };
+
+    let label = find_str_arg(&fc.args, "label");
+
+    Ok(ast::Block::Definition(ast::Definition {
+        term,
+        body,
+        id: None,
+        label,
+    }))
+}
 
 
 

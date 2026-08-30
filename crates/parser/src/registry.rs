@@ -148,5 +148,32 @@ pub fn func_registry() -> HashMap<&'static str, FuncSignature> {
         referenceable: false,
     });
 
+    // "kind" isn't type-checked as an enum here — value_matches_type only
+    // knows Str/Int/Float/Bool/Content, so an invalid kind (e.g. "banana")
+    // still passes semantic::validate_func_call's arg check and is only
+    // caught later, in lower_theorem's parse_theorem_kind. That's a real gap
+    // (a bad kind reports a lowering error instead of a semantic one) but
+    // fixing it would mean either adding an Enum ValueType or special-casing
+    // "kind" in validate_func_call — left as-is for now to keep the registry
+    // generic.
+    m.insert("theorem", FuncSignature {
+        params: &[
+            ParamSpec { name: "kind", ty: STR, required: false },
+            ParamSpec { name: "title", ty: STR, required: false },
+            ParamSpec { name: "label", ty: STR, required: false },
+        ],
+        requires_body: BodyRequirement::Required,
+        referenceable: true,
+    });
+
+    m.insert("definition", FuncSignature {
+        params: &[
+            ParamSpec { name: "term", ty: STR, required: false },
+            ParamSpec { name: "label", ty: STR, required: false },
+        ],
+        requires_body: BodyRequirement::Required,
+        referenceable: true,
+    });
+
     m
 }

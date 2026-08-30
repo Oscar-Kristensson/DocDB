@@ -63,7 +63,9 @@ pub enum Block {
     FuncCall(FuncCall),         // e.g. #figure[...] used at block level
     BlockMath(Math),
     Table(Table),
-    Image(Image)
+    Image(Image),
+    Theorem(Theorem),      
+    Definition(Definition),
 }
 
 impl From<Vec<Inline>> for Block {
@@ -122,6 +124,61 @@ pub struct Table {
     pub id: Option<NodeId>,
     pub label: Option<NodeId>,
 }
+
+// ── Theorem-like environments ─────────────────────────────────────────────────
+// Numbered/labelable math environments, the same shape LaTeX's amsthm gives
+// you (\begin{theorem}[optional title] ... \end{theorem}). Kept as its own
+// Block variant (not folded into FuncCall) because it needs the same
+// id/label referenceable treatment as Heading and Math, and having a fixed
+// `kind` enum lets generators pick the right LaTeX environment name /
+// CSS class without string-matching a func-call name.
+
+#[derive(Debug, Serialize, PartialEq, Clone)]
+pub enum TheoremKind {
+    Theorem,
+    Lemma,
+    Corollary,
+    Proposition,
+    Claim,
+}
+
+impl TheoremKind {
+    /// Human-readable label used as a fallback heading, e.g. "Theorem",
+    /// "Lemma" — generators prefix this before an optional custom title.
+    pub fn display_name(&self) -> &'static str {
+        match self {
+            TheoremKind::Theorem => "Theorem",
+            TheoremKind::Lemma => "Lemma",
+            TheoremKind::Corollary => "Corollary",
+            TheoremKind::Proposition => "Proposition",
+            TheoremKind::Claim => "Claim",
+        }
+    }
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Theorem {
+    pub kind:  TheoremKind,
+    /// Optional parenthetical name, e.g. `#theorem(title: "Pythagoras")[...]`
+    /// renders as "Theorem (Pythagoras)." Distinct from `label`, which is
+    /// the @ref slug rather than display text.
+    pub title: Option<Vec<Inline>>,
+    pub body:  Vec<Block>,
+    pub id:    Option<NodeId>,     // assigned by semantic pass, like Heading
+    pub label: Option<String>,     // explicit or auto-slug, like Heading
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Definition {
+    /// The term being defined, e.g. `#definition(term: "Group")[...]`
+    /// renders as "Definition (Group)." Optional since not every definition
+    /// names a single term up front.
+    pub term:  Option<Vec<Inline>>,
+    pub body:  Vec<Block>,
+    pub id:    Option<NodeId>,
+    pub label: Option<String>,
+}
+
 
 // ── Inline nodes ──────────────────────────────────────────────────────────────
 // These flow horizontally inside a paragraph or heading.
@@ -406,7 +463,22 @@ impl Block {
 
             Block::Image(Image { src, caption, id, label, height }) => {
                 format!("Image (src: {:?}, caption: {:?}, id: {:?}, label: {:?}, height: {:?})", src, caption, id, label, height)
+            },
+            
+            Block::Theorem(Theorem { kind, title, body, id, label }) => {
+                format!(
+                    "{:?} (id: {:?}, label: {:?}, title: {:?}): {:?}",
+                    kind, id, label, title, body
+                )
             }
+            Block::Definition(Definition { term, body, id, label }) => {
+                format!(
+                    "Definition (id: {:?}, label: {:?}, term: {:?}): {:?}",
+                    id, label, term, body
+                )
+            }
+
+
 
         };
 
