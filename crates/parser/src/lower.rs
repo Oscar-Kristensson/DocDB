@@ -230,7 +230,7 @@ fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         Some(str) => Some(vec![ast::Inline::Text(str)]),
         None => None,
     };
-    
+
     let label = find_str_arg(&fc.args, "label");
 
     Ok(ast::Block::Theorem(ast::Theorem {
@@ -435,5 +435,107 @@ mod tests {
         }
     }
     */
+
+
+    
+    #[cfg(test)]
+    mod theorem_definition_tests {
+        use super::*;
+
+        #[test]
+        fn theorem_defaults_to_kind_theorem() {
+            let doc = parser::parse("#theorem[Every prime > 2 is odd.]").unwrap();
+            let doc = lower_document(doc).expect("Document should lower");
+
+            match &doc.body[0] {
+                ast::Block::Theorem(t) => {
+                    assert_eq!(t.kind, ast::TheoremKind::Theorem);
+                    assert!(t.title.is_none());
+                }
+                _ => panic!("expected theorem"),
+            }
+        }
+
+        #[test]
+        fn theorem_kind_from_arg() {
+            let doc = parser::parse(r#"#theorem(kind: "lemma")[A helper fact.]"#).unwrap();
+            let doc = lower_document(doc).expect("Document should lower");
+            match &doc.body[0] {
+                ast::Block::Theorem(t) => assert_eq!(t.kind, ast::TheoremKind::Lemma),
+                _ => panic!("expected theorem"),
+            }
+        }
+
+        #[test]
+        fn theorem_unknown_kind_errors() {
+            let doc = parser::parse(r#"#theorem(kind: "banana")[huh]"#).unwrap();
+            let result = lower_document(doc);
+
+            assert!(result.unwrap_err().message.contains("unknown theorem kind"));
+        }
+
+        #[test]
+        fn theorem_title_and_label_captured() {
+            let doc = parser::parse(r#"#theorem(kind: "corollary", title: "Pythagoras", label: "pyth")[a^2+b^2=c^2]"#).unwrap();
+            let doc = lower_document(doc).expect("Document should lower");
+
+            
+            match &doc.body[0] {
+                ast::Block::Theorem(t) => {
+                    assert_eq!(t.kind, ast::TheoremKind::Corollary);
+                    assert_eq!(t.title, Some(vec![ast::Inline::Text(String::from("Pythagoras"))]));
+                    assert_eq!(t.label.as_deref(), Some("pyth"));
+                }
+                _ => panic!("expected theorem"),
+            }
+        }
+
+        #[test]
+        fn theorem_without_body_errors() {
+            let doc = parser::parse(r#"#theorem(kind: "lemma")"#).expect("Document should parse");
+            let result = lower_document(doc);
+            
+            assert!(result.is_err());
+            assert!(result.unwrap_err().message.contains("requires a body"));
+        }
+
+        #[test]
+        fn definition_term_and_label_captured() {
+            let doc = parser::parse(r#"#definition(term: "Group", label: "grp-def")[A set with an operation...]"#).unwrap();
+            let doc = lower_document(doc).expect("Document should lower");
+
+            match &doc.body[0] {
+                ast::Block::Definition(d) => {
+                    assert_eq!(d.term, Some(vec![ast::Inline::Text(String::from("Group"))]));
+                    assert_eq!(d.label.as_deref(), Some("grp-def"));
+                }
+                _ => panic!("expected definition"),
+            }
+        }
+
+        #[test]
+        fn definition_term_is_optional() {
+            let doc = parser::parse("#definition[Some unnamed concept.]").unwrap();
+            let doc = lower_document(doc).expect("Document should lower");
+
+            
+            
+            match &doc.body[0] {
+                ast::Block::Definition(d) => assert!(d.term.is_none()),
+                _ => panic!("expected definition"),
+            }
+        }
+
+        #[test]
+        fn definition_without_body_errors() {
+            let doc = parser::parse(r#"#definition(term: "Group")"#).expect("Document should parse");
+            let result = lower_document(doc);
+
+            assert!(result.is_err());
+            assert!(result.unwrap_err().message.contains("requires a body"));
+        }
+    }
+
+
 
 }
