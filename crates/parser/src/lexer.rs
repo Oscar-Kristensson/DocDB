@@ -622,6 +622,19 @@ impl Token {
             Token::InlineCode(s) => format!("`{}`", s),
         }
     }
+
+    pub fn get_newlines_count() -> usize {
+        match self {
+            Token::Newline => 1,
+            Token::Math(m) => count_newlines(&m.content),
+        }
+        
+    }
+}
+
+
+fn count_newlines(string: &str) -> usize {
+    string.bytes().filter(|&b| b == b'\n').count()
 }
 
 

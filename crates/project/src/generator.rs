@@ -47,7 +47,12 @@ pub struct Database {
 }
 
 impl Database {
-    pub fn new(root_path: PathBuf, output_path: Option<PathBuf>, name: &str, books: Vec<Book>) -> Database {
+    pub fn new(
+        root_path: PathBuf,
+        output_path: Option<PathBuf>,
+        name: &str,
+        books: Vec<Book>,
+    ) -> Database {
         Self {
             root_path,
             output_path: output_path,
@@ -63,7 +68,6 @@ impl Database {
     pub fn root_path(&self) -> &Path {
         &self.root_path
     }
-
 
     // ── Public entry point ────────────────────────────────────────────────────
 
@@ -86,10 +90,13 @@ impl Database {
     pub fn generate_folder_structure(&self) -> Result<(), io::Error> {
         let output_path = match &self.output_path {
             Some(path) => path,
-            None => return Err(io::Error::new(ErrorKind::InvalidInput, "The database must have a output path inorder to be able to generate the folder structure"))
-            
+            None => {
+                return Err(io::Error::new(
+                    ErrorKind::InvalidInput,
+                    "The database must have a output path inorder to be able to generate the folder structure",
+                ));
+            }
         };
-
 
         // Root directory
         create_dir_ok(&output_path)?;
@@ -130,10 +137,13 @@ impl Database {
     fn write_manifest(&self) -> Result<(), io::Error> {
         let output_path = match &self.output_path {
             Some(path) => path,
-            None => return Err(io::Error::new(ErrorKind::InvalidInput, "The database must have a output path inorder to be able to generate the folder structure"))
-            
+            None => {
+                return Err(io::Error::new(
+                    ErrorKind::InvalidInput,
+                    "The database must have a output path inorder to be able to generate the folder structure",
+                ));
+            }
         };
-
 
         let books: Vec<BookEntry> = self
             .books
@@ -150,8 +160,6 @@ impl Database {
             books,
         };
 
-
-
         write_pretty_json(&output_path.join("manifest.json"), &manifest)
     }
 }
@@ -165,7 +173,6 @@ pub struct BookMeta {
     pub course: Option<String>,
     pub tags: Vec<String>, // default empty rather than Option, simpler downstream
 }
-
 
 pub struct Book {
     name: String,
@@ -203,7 +210,6 @@ impl Book {
         Ok(())
     }
 
-
     /// Writes this book's `index.json` — the one place its symbol table
     /// lives, instead of duplicated into every chunk.
     ///
@@ -232,12 +238,9 @@ impl Book {
             }
         }
 
-        let index_path = books_folder_path
-            .join(&self.name)
-            .join("index.json");
+        let index_path = books_folder_path.join(&self.name).join("index.json");
 
-        write_pretty_json(&index_path, &index)
-            .map_err(|e| Error::new(ErrorKind::InvalidData, e))
+        write_pretty_json(&index_path, &index).map_err(|e| Error::new(ErrorKind::InvalidData, e))
     }
 
     // ── Chunk serialisation ───────────────────────────────────────────────────
@@ -256,10 +259,8 @@ impl Book {
 
         self.clean_chunks(books_folder_path)?;
 
-        
         let body = &self.document.body;
         let mut generator = generators::json::JsonGen::new();
-
 
         let mut filenames: Vec<String> = Vec::new();
 
@@ -283,7 +284,6 @@ impl Book {
                 "blocks":       inner["blocks"],
             });
 
-
             // 1. Format the JSON payload into a string (or pretty string)
             let json_string = serde_json::to_string_pretty(&chunk)
                 .map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
@@ -296,11 +296,10 @@ impl Book {
 
             // 3. Name the file using the hash (e.g., `<hash>.json`)
             let filename = format!("chunk-{}.json", hash_hex);
-            
+
             // Write the formatted JSON to disk
             std::fs::write(chunks_dir.join(&filename), json_string)?;
             filenames.push(filename);
-
         }
 
         Ok(filenames)
@@ -329,11 +328,7 @@ impl Book {
 
     /// Merges this book's symbol table and reference graph into the corpus-wide
     /// `symbols` and `backlinks` maps.
-    fn collect_index_data(
-        &self,
-        symbols: &mut SymbolIndex,
-        backlinks: &mut BacklinkIndex,
-    ) {
+    fn collect_index_data(&self, symbols: &mut SymbolIndex, backlinks: &mut BacklinkIndex) {
         // symbols: label → NodeId
         for (label, node_id) in &self.document.symbol_table {
             symbols.insert(label.0.clone(), node_id.0.clone());
@@ -451,7 +446,6 @@ impl<'a> BacklinkCollector<'a> {
         }
     }
 
-
     fn walk_inlines(&mut self, inlines: &[parser::ast::Inline]) {
         for inline in inlines {
             self.walk_inline(inline);
@@ -502,8 +496,8 @@ fn create_dir_ok(path: &Path) -> Result<(), io::Error> {
 
 /// Serialise `value` as pretty-printed JSON and write it to `path`.
 fn write_pretty_json<T: Serialize>(path: &Path, value: &T) -> Result<(), io::Error> {
-    let json = serde_json::to_string_pretty(value)
-        .map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
+    let json =
+        serde_json::to_string_pretty(value).map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
     fs::write(path, json)
 }
 

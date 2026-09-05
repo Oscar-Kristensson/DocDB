@@ -23,6 +23,11 @@ impl Parser {
     fn peek(&self) -> Option<&lexer::Token> {
         self.tokens.get(self.pos)
     }
+    
+    /// Reads the next character. Returns None if the lexer is at the end.
+    fn peek_forward(&self, count: usize) -> Option<&lexer::Token> {
+        self.tokens.get(self.pos + count)
+    }
 
     fn previous(&self) -> Option<&lexer::Token> {
         if self.pos == 0 {
@@ -84,6 +89,12 @@ impl Parser {
                 // Count lines
                 let mut line_number = 1;
                 for i in 0..self.pos {
+                    match self.tokens[i] {
+                        lexer::Token::Newline => line_number += 1,
+                        lexer::Token::CodeBlock(cb) => cb.content
+                        _ => {}
+                        
+                    } 
                     if self.tokens[i] == lexer::Token::Newline { line_number += 1; }
                 }
 
@@ -91,6 +102,7 @@ impl Parser {
                     Approximate line number: {} \n\
                     Previous token: {} \n\
                     Current token: {} \n\
+                    Next token: {}
                     ", 
                     self.pos, 
                     line_number, 
@@ -100,8 +112,12 @@ impl Parser {
                     },
                     match self.peek() {
                         Some(token) => token.clone().to_string(), 
-                        None => String::from("There is no next token"), 
+                        None => String::from("There is no current token"), 
                     },
+                    match self.peek_forward(1) {
+                        Some(token) => token.clone().to_string(),
+                        None => String::from("There is no next token"), 
+                    }
                 );
 
 
@@ -1002,6 +1018,25 @@ mod tests {
                     }
                     other => panic!("expected named Str arg, got {:?}", other),
                 }
+            }
+            _ => panic!("expected func call"),
+        }
+    }
+
+    #[test]
+    fn test_multiline_blocks_in_func_calls() {
+        let doc = parse("#note[\nheads up\n]").unwrap();
+        println!("Doc: {:?}", doc);
+        match &doc.body[0] {
+            ast::Block::FuncCall(fc) => {
+                println!("Body: {:?}", &fc.body);
+                /*match &fc.body {
+                    ast::Arg::Named { key, value: ast::Value::Ident(v) } => {
+                        assert_eq!(key, "type");
+                        assert_eq!(v.0, "warning");
+                    }
+                    other => panic!("expected named Str arg, got {:?}", other),
+                }*/
             }
             _ => panic!("expected func call"),
         }
