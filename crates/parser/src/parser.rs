@@ -748,9 +748,6 @@ pub fn parse(input: &str) -> Result<ast::Document, ast::ParseError> {
         Ok(result) => result,
         Err(e) => return Err(e),
     };
-
-    lexer::print_tokens(&tokens);
-
     let mut parser = Parser::new(tokens);
     parser.parse_document()
 }

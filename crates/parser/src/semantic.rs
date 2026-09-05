@@ -467,8 +467,6 @@ mod tests {
 
     #[test]
     fn test_explicit_label_overrides_slug() {
-        let tokens = lexer::tokenize(r#"#h1(label: good-chapter)[Really good title]"#).unwrap();
-        lexer::print_tokens(&tokens);
         let doc = parser::parse(r#"#h1(label: good-chapter)[Really good title]"#).unwrap();
         let resolved = resolve(doc);
         assert!(resolved.is_ok());
