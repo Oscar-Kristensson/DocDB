@@ -50,6 +50,10 @@ pub fn lower_document(doc: ast::Document) -> Result<ast::Document, ast::ParseErr
     Ok(ast::Document { body })
 }
 
+fn lower_bodies(bodies: Vec<Vec<ast::Block>>) -> Result<Vec<Vec<ast::Block>>, ast::ParseError> {
+    bodies.into_iter().map(lower_blocks).collect()
+}
+
 fn lower_blocks(blocks: Vec<ast::Block>) -> Result<Vec<ast::Block>, ast::ParseError> {
     blocks.into_iter().map(lower_block).collect()
 }
@@ -63,9 +67,13 @@ fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
 
         // Recurse into any other func call's body — a #table can appear
         // nested inside e.g. a #note[...] body, not just at top level.
-        ast::Block::FuncCall(ast::FuncCall { name, args, body, id }) => {
-            let body = body.map(lower_blocks).transpose()?;
-            Ok(ast::Block::FuncCall(ast::FuncCall { name, args, body, id }))
+        ast::Block::FuncCall(ast::FuncCall { name, args, bodies, id }) => {
+            let bodies: Option<Vec<Vec<ast::Block>>> = match bodies {
+                Some(b) => Some(lower_bodies(b)?),
+                None => None,
+            };
+
+            Ok(ast::Block::FuncCall(ast::FuncCall { name, args, bodies, id }))
         }
 
         // Recurse into list items for the same reason.
@@ -77,13 +85,6 @@ fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
             Ok(ast::Block::List(ast::List { ordered, items }))
         }
 
-        // Heading/Paragraph/CodeBlock/BlockMath/Table carry no nested
-        // Vec<Block> that could itself contain an unlowered #table, so they
-        // pass straight through. (Heading.body and Paragraph's Vec<Inline>
-        // are inline content, not blocks — a #table can't appear inline
-        // today since parse_inline has no branch for it, only parse_block
-        // does. If that ever changes, Inline::FuncCall would need the same
-        // treatment as Block::FuncCall above.)
         other => Ok(other),
     }
 }
@@ -108,12 +109,12 @@ fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     // a nested list) — lower those too before chunking into rows, so a
     // #table nested inside a cell nested inside another #table still gets
     // lowered.
-    let cells: Vec<Vec<ast::Block>> = fc
-        .body
-        .unwrap_or_default()
-        .into_iter()
-        .map(|block| lower_blocks(vec![block]))
-        .collect::<Result<_, _>>()?;
+
+    let cells: Vec<Vec<ast::Block>> = match fc.bodies {
+        Some(b) => lower_bodies(b)?,
+        None => return Err(ast::ParseError::new("#table must take in content blocks")),
+    };
+
 
     if cells.is_empty() {
         return Err(ast::ParseError::new("#table has no cells"));
@@ -158,7 +159,7 @@ fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
 /// never runs against it again, so this is the only place left that can
 /// catch `#figure_img(src: "x")[oops]`.
 fn lower_figure_img(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
-    if fc.body.is_some() {
+    if fc.bodies.is_some() {
         return Err(ast::ParseError::new("#figure_img does not take a body"));
     }
 
@@ -217,9 +218,14 @@ fn parse_theorem_kind(s: &str) -> Result<ast::TheoremKind, ast::ParseError> {
 /// content isn't meaningful, and this is the last point that can reject a
 /// missing one before `validate_func_call` stops seeing this node at all.
 fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
-    let body = fc.body.ok_or_else(|| {
-        ast::ParseError::new("#theorem requires a body")
-    })?;
+    let body = match fc.bodies.as_deref() {
+        None | Some([]) => return Err(ast::ParseError::new("#theorem requires a body")),
+        Some([single]) => single.clone(),
+        Some(bodies) => return Err(ast::ParseError::new(format!(
+            "#theorem requires a single body, not {}",
+            bodies.len()
+        ))),
+    };
 
     let kind = match find_str_arg(&fc.args, "kind") {
         Some(s) => parse_theorem_kind(&s)?,
@@ -252,9 +258,14 @@ fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
 /// with nothing defined in it isn't useful, and this is the only remaining
 /// place that can reject `#definition(term: "Group")` with no body.
 fn lower_definition(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
-    let body = fc.body.ok_or_else(|| {
-        ast::ParseError::new("#definition requires a body")
-    })?;
+    let body = match fc.bodies.as_deref() {
+        None | Some([]) => return Err(ast::ParseError::new("#definition requires a body")),
+        Some([single]) => single.clone(),
+        Some(bodies) => return Err(ast::ParseError::new(format!(
+            "#definition requires a single body, not {}",
+            bodies.len()
+        ))),
+    };
 
     let term = match find_str_arg(&fc.args, "term") {
         Some(str) => Some(vec![ast::Inline::Text(str)]),
@@ -361,6 +372,7 @@ mod tests {
     #[test]
     fn header_rows_exceeding_row_count_is_an_error() {
         let doc = parser::parse("#table(columns: 2, header-rows: 5)[a][b][c][d]").unwrap();
+        println!("Doc: {}", doc.to_string());
         let err = lower_document(doc).unwrap_err();
         assert!(err.message.contains("header-rows"));
     }

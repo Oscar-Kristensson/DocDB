@@ -207,7 +207,7 @@ pub struct Ref {
 pub struct FuncCall {
     pub name:   NodeId,
     pub args:   Vec<Arg>,           // positional or named arguments
-    pub body:   Option<Vec<Block>>, // the [...] content blocks, if present
+    pub bodies:   Option<Vec<Vec<Block>>>, // the [...] content blocks, if present
     pub id:     Option<NodeId>
 }
 
@@ -430,13 +430,15 @@ impl Block {
             Block::List(List { ordered, items }) => {
                 format!("List (ordered: {}): {:?}", ordered, items)
             },
-            Block::FuncCall(FuncCall { name, args, body, id:_ }) => {
+            Block::FuncCall(FuncCall { name, args, bodies, id:_ }) => {
                 let mut body_buffer = String::from("");
 
-                if let Some(blocks) = body.as_ref() {
-                    for content in blocks {
+                if let Some(content_blocks) = bodies.as_ref() {
+                    for block in content_blocks {
                         body_buffer += "Block \n";
-                        body_buffer += &content.to_string();
+                        for content in block {
+                            body_buffer += &content.to_string();
+                        }
                     }
                     format!("{} ({:?}): {:?}", name.0, args, body_buffer)
                 } else {
