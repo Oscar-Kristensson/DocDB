@@ -101,6 +101,7 @@ def package():
 
     duration = time.perf_counter_ns() - start_time
     print(f"Succesfully finished packaging in {round(duration)/1e6} ms")
+    print(f"The output can be found in {os.getcwd().replace("\\", "/") + "/" + COMPILER_OUT}")
 
     
 
