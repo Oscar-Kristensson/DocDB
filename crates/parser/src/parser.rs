@@ -99,14 +99,8 @@ impl Parser {
 
                 // Count lines
                 let mut line_number = 1;
-                for i in 0..self.pos {
-                    match self.tokens[i] {
-                        lexer::Token::Newline => line_number += 1,
-                        lexer::Token::CodeBlock(cb) => cb.content
-                        _ => {}
-                        
-                    } 
-                    if self.tokens[i] == lexer::Token::Newline { line_number += 1; }
+                for token in &self.tokens[0..self.pos] {
+                    line_number += token.get_newlines_count();
                 }
 
                 let context_string = format!("Token number: {}\n\
@@ -133,7 +127,7 @@ impl Parser {
 
                 // Adding context
                 e.message += &format!("\nAdditional context: \n{}", context_string);
-                e.set_line_number(line_number);
+                e.set_line_number(line_number.try_into().expect("usize exceeded u64 bounds"));
                 e
             })?);
 
@@ -1044,7 +1038,7 @@ mod tests {
         println!("Doc: {:?}", doc);
         match &doc.body[0] {
             ast::Block::FuncCall(fc) => {
-                println!("Body: {:?}", &fc.body);
+                println!("Body: {:?}", &fc.bodies);
                 /*match &fc.body {
                     ast::Arg::Named { key, value: ast::Value::Ident(v) } => {
                         assert_eq!(key, "type");
