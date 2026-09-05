@@ -8,6 +8,7 @@ use crate::ast;
 // ═════════════════════════════════════════════════════════════════════════════
 
 
+
 pub struct Parser {
     tokens: Vec<lexer::Token>,
     pos:    usize,
@@ -51,6 +52,11 @@ impl Parser {
         }
     }
 
+
+    fn is_at_eof(&self) -> bool {
+        self.pos >= self.tokens.len()
+    }
+
     /// Skip any leading newlines.
     fn skip_newlines(&mut self) {
         while self.peek() == Some(&lexer::Token::Newline) {
@@ -58,29 +64,34 @@ impl Parser {
         }
     }
 
-    // ── Top-level entry point ─────────────────────────────────────────────────
-
-    fn parse_document(&mut self) -> Result<ast::Document, ast::ParseError> {
+    // ── Content block parsing ─────────────────────────────────────────────────
+    // Parses a run of blocks until the content block is finished: either EOF,
+    // or a `]` that closes an enclosing construct (e.g. a func-call body). The
+    // `]` itself is left unconsumed so the caller (whoever opened it) decides
+    // what to do with it — this function only knows how to stop, not how to
+    // consume the closer.
+    fn parse_content_block(&mut self) -> Result<Vec<ast::Block>, ast::ParseError> {
         let mut body = Vec::new();
         loop {
-            
             self.skip_newlines();
-            if self.peek().is_none() { break; }
+
+            match self.peek() {
+                None | Some(lexer::Token::RBracket) => break,
+                _ => {}
+            }
 
             // Push to the document. If an error occured add context
             let block = self.parse_block();
-
-
+            println!("POS: {}", self.debug_current_position());
 
             body.push(block.map_err(|mut e| {
                 // If the parsing errored, add context about the error
                 if self.tokens.len() < self.pos {
                     eprintln!("Error occured {:?}", self.tokens[self.pos]);
-                    
                 } else {
                     println!("Error occured at EOF");
                 }
-                
+
                 // Count lines
                 let mut line_number = 1;
                 for i in 0..self.pos {
@@ -104,8 +115,6 @@ impl Parser {
                     },
                 );
 
-
-
                 // Adding context
                 e.message += &format!("\nAdditional context: \n{}", context_string);
                 e.set_line_number(line_number);
@@ -115,8 +124,18 @@ impl Parser {
             // self.advance();
         }
 
+        Ok(body)
+    }
+
+    // ── Top-level entry point ─────────────────────────────────────────────────
+
+    fn parse_document(&mut self) -> Result<ast::Document, ast::ParseError> {
+        // At the top level there's no enclosing `]`, so parse_content_block
+        // will only ever stop at EOF — same behavior as before the split.
+        let body = self.parse_content_block()?;
         Ok(ast::Document { body })
     }
+
 
     /// Indentation level at the cursor: the Indent(n) token's value if one is
     /// present, or 0 if the next token is a marker with no Indent in front of
@@ -212,7 +231,7 @@ impl Parser {
         
     }
 
-// ── List item ─────────────────────────────────────────────────────────────
+    // ── List item ─────────────────────────────────────────────────────────────
     // Inline content of a single list item: from right after the consumed
     // marker until end-of-line, EOF, the start of the next item (sibling or
     // nested), or a block-level #. One item = one line, no blank-line
@@ -377,12 +396,10 @@ impl Parser {
                     self.eat(&lexer::Token::Newline);
                     break;
                 }
-                // a block-level # at the start of a new line ends the paragraph
-                Some(lexer::Token::Hash) => { 
-                    break
-                }
-
-                Some(lexer::Token::CodeBlock(_)) => break,
+                
+                Some(lexer::Token::Hash) 
+                | Some(lexer::Token::CodeBlock(_)) 
+                | Some(lexer::Token::RBracket) => break, // Stop paragraph on ]
 
                 _ => {
                     inlines.push(self.parse_inline()?);
@@ -408,6 +425,16 @@ impl Parser {
                     self.advance();
                     // a newline inside [...] becomes a space
                     inlines.push(ast::Inline::Text(" ".into()));
+                }
+
+                Some(lexer::Token::Plus) => {
+                    self.advance();
+                    inlines.push(ast::Inline::Text("+".to_string()));
+                }
+
+                Some(lexer::Token::Dash) => {
+                    self.advance();
+                    inlines.push(ast::Inline::Text("-".to_string()));
                 }
 
                 // Some(lexer::Token::Colon) => { self.advance(); inlines.push(ast::Inline::Text(":".to_string())) }
@@ -575,8 +602,16 @@ impl Parser {
 
         
         
-        // optional body: [inline content]
-        let body = self.parse_multiple_blocks();
+        // optional body: [block content]
+        let bodies = self.parse_multiple_bodies()?;
+        if let Some(bodies) = &bodies {
+            println!("Block count: {}", bodies.len());
+        }
+        if let Some(block_groups) = &bodies {
+            for block in block_groups.iter().flatten() {
+                println!("Block: {:?}", block);
+            }
+        }
         /*
         let body = if self.peek() == Some(&lexer::Token::LBracket) {
             self.advance(); // consume [
@@ -587,46 +622,24 @@ impl Parser {
             
         */
 
-        Ok(ast::FuncCall { name, args, body, id: None })
+        Ok(ast::FuncCall { name, args, bodies, id: None })
     }
 
 
-    fn parse_multiple_blocks(&mut self) -> Option<Vec<ast::Block>> {
-        let mut paragraphs: Vec<ast::Block> = Vec::new();
-        loop {
-            // let inlines: Option<Vec<ast::Inline>> = 
+    fn parse_multiple_bodies(&mut self) -> Result<Option<Vec<Vec<ast::Block>>>, ast::ParseError> {
+        let mut bodies: Vec<Vec<ast::Block>> = Vec::new();
 
-            match self.peek() {
-                Some(lexer::Token::LBracket) => {
-                    self.advance(); // consume [
-                    match self.parse_inlines() {
-                        Ok(inlines_vec) => {
-                            // `inlines_vec` is your Vec<ast::Inline>
-                            let para = ast::Block::from(inlines_vec);
-                            paragraphs.push(para);
-                        }
-                        Err(e) => {
-                            // Handle the error here (e.g., log it, panic, or return an empty vec)
-                            eprintln!("Error parsing inlines: {:?}", e);
-                        }
-                    };
-
-                },
-
-                _ => {
-                    break;
-                }
+        while self.peek() == Some(&lexer::Token::LBracket) {
+            self.advance(); // consume [
+            let body = self.parse_content_block()?; // stops at ] or EOF, doesn't consume it
+            // if not at EOF or ], throw error
+            if !self.is_at_eof() && !self.eat(&lexer::Token::RBracket) {
+                return Err(ast::ParseError::new(format!("expected ']' to close content block")));
             }
-
+            bodies.push(body);
         }
 
-        if paragraphs.len() == 0 {
-            None
-        } else {
-            Some(paragraphs)
-        }
-
-
+        Ok(if bodies.is_empty() { None } else { Some(bodies) })
     }
     
 
@@ -725,6 +738,8 @@ pub fn parse(input: &str) -> Result<ast::Document, ast::ParseError> {
         Ok(result) => result,
         Err(e) => return Err(e),
     };
+
+    lexer::print_tokens(&tokens);
 
     let mut parser = Parser::new(tokens);
     parser.parse_document()
@@ -834,7 +849,7 @@ mod tests {
                     panic!("Expected a Named argument containing a Value::String");
                 }
                 
-                assert!(fc.body.is_some());
+                assert!(fc.bodies.is_some());
             }
             
             _ => panic!("expected func call"),
@@ -858,7 +873,7 @@ mod tests {
                     panic!("Expected a Named argument containing a Value::String");
                 }
                 
-                assert!(fc.body.is_some());
+                assert!(fc.bodies.is_some());
             }
             
             _ => panic!("expected func call"),

@@ -222,11 +222,16 @@ impl JsonGen {
     fn func_call_to_json(&mut self, fc: &parser::ast::FuncCall) -> Value {
         let args: Vec<Value> = fc.args.iter().map(|a| self.arg_to_json(a)).collect();
 
-        // body is Option<Vec<Block>>
-        let body: Value = match &fc.body {
-            Some(blocks) => {
-                Value::Array(blocks.iter().map(|b| self.block_to_json(b)).collect())
-            }
+        // bodies is Option<Vec<Vec<Block>>>
+        let bodies: Value = match &fc.bodies {
+            Some(list_of_blocks) => Value::Array(
+                list_of_blocks
+                    .iter()
+                    .map(|blocks| {
+                        Value::Array(blocks.iter().map(|b| self.block_to_json(b)).collect())
+                    })
+                    .collect(),
+            ),
             None => Value::Null,
         };
 
@@ -234,7 +239,7 @@ impl JsonGen {
             "type": "func_call",
             "name": fc.name,
             "args": args,
-            "body": body,
+            "bodies": bodies,
             // Only Some for "referenceable" functions (e.g. #figure), per
             // semantic::Resolver::maybe_register_func_call. Stays null for
             // everything else (e.g. #note), same as an un-labeled heading

@@ -305,11 +305,13 @@ impl HtmlGen {
             id = id_attr,
             attrs = data_attrs
         );
+        
 
-        match &fc.body {
-            Some(blocks) if !blocks.is_empty() => {
-                let body_html: String = blocks
+        match &fc.bodies {
+            Some(bodies) if !bodies.is_empty() => {
+                let body_html: String = bodies
                     .iter()
+                    .flat_map(|blocks| blocks.iter())
                     .map(|b| self.block_to_html(b, depth + 1))
                     .collect::<Vec<_>>()
                     .join("\n");
@@ -320,8 +322,7 @@ impl HtmlGen {
                     close = pad(depth, "</div>")
                 )
             }
-            // No body, or an empty body list: collapse onto a single line
-            // rather than leaving an awkward empty gap between tags.
+            // No bodies, or an empty list: collapse onto a single line
             _ => pad(depth, &format!("{}</div>", open_tag)),
         }
     }

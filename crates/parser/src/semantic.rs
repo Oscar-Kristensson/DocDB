@@ -77,8 +77,10 @@ impl Resolver {
 
                 ast::Block::FuncCall(fc) => {
                     self.maybe_register_func_call(fc);
-                    if let Some(body) = &mut fc.body {
-                        self.collect_symbols(body);
+                    if let Some(content_blocks) = &mut fc.bodies {
+                        for content_block in content_blocks {
+                            self.collect_symbols(content_block);
+                        }
                     }
                 }
 
@@ -181,7 +183,7 @@ impl Resolver {
             }
         });
         
-        let fallback_text = body_plain_text(&fc.body);
+        let fallback_text = bodies_plain_text(&fc.bodies);
         let label = match resolve_label(&explicit_label, || ast::slugify(&fallback_text)) {
             Ok(r) => r,
             Err(e) => {
@@ -215,8 +217,10 @@ impl Resolver {
 
                 ast::Block::FuncCall(fc) => {
                     self.validate_func_call(fc);
-                    if let Some(body) = &mut fc.body {
-                        self.resolve_refs(body);
+                    if let Some(bodies) = &mut fc.bodies {
+                        for body in bodies {
+                            self.resolve_refs(body);
+                        }
                     }
                 }
 
@@ -265,8 +269,10 @@ impl Resolver {
 
                 ast::Inline::FuncCall(fc) => {
                     self.validate_func_call(fc);
-                    if let Some(body) = &mut fc.body {
-                        self.resolve_refs(body);
+                    if let Some(bodies) = &mut fc.bodies {
+                        for body in bodies {
+                            self.resolve_refs(body);
+                        }
                     }
                 }
 
@@ -322,7 +328,7 @@ impl Resolver {
             }
         }
 
-        match (sig.requires_body, &fc.body) {
+        match (sig.requires_body, &fc.bodies) {
             (registry::BodyRequirement::Required, None) => self.errors.push(registry::SemanticError::new(format!(
                 "#{} requires a body, none given", fc.name.0
             ))),
@@ -369,12 +375,24 @@ fn plain_text(inlines: &[ast::Inline]) -> String {
     out
 }
 
-fn body_plain_text(body: &Option<Vec<ast::Block>>) -> String {
-    let Some(blocks) = body else { return String::new() };
+fn bodies_plain_text(bodies: &Option<Vec<Vec<ast::Block>>>) -> String {
+    match bodies {
+        Some(bodies) => {
+            let mut out = String::new();
+            for body in bodies {
+                out.push_str(&body_plain_text(&body));
+            }
+            out
+        }
+        None => String::new(),
+    }
+}
+
+fn body_plain_text(body: &Vec<ast::Block>) -> String {
     let mut out = String::new();
-    for block in blocks {
+    for block in body {
         match block {
-            ast::Block::Paragraph(inlines) => out.push_str(&plain_text(inlines)),
+            ast::Block::Paragraph(inlines) => out.push_str(&plain_text(&inlines)),
             ast::Block::Heading(h) => out.push_str(&plain_text(&h.body)),
             _ => {}
         }

@@ -399,8 +399,10 @@ impl<'a> BacklinkCollector<'a> {
                 if let Some(id) = &fc.id {
                     self.current_node = Some(id.0.clone());
                 }
-                if let Some(body) = &fc.body {
-                    self.walk_blocks(body);
+                if let Some(bodies) = &fc.bodies {
+                    for body in bodies {
+                        self.walk_blocks(body);
+                    }
                 }
                 self.current_node = prev;
             }
@@ -474,8 +476,10 @@ impl<'a> BacklinkCollector<'a> {
                 self.walk_inlines(inner);
             }
             parser::ast::Inline::FuncCall(fc) => {
-                if let Some(body) = &fc.body {
-                    self.walk_blocks(body);
+                if let Some(bodies) = &fc.bodies {
+                    for body in bodies {
+                        self.walk_blocks(body);
+                    }
                 }
             }
             // Leaf nodes — nothing to recurse
