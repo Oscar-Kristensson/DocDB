@@ -473,7 +473,6 @@ impl Parser {
     // ── Single inline node ────────────────────────────────────────────────────
 
     fn parse_inline(&mut self) -> Result<ast::Inline, ast::ParseError> {
-        println!("POS: {}", {self.debug_current_position()});
         match self.peek() {
             Some(lexer::Token::Text(_)) => {
                 if let Some(lexer::Token::Text(s)) = self.advance() {
@@ -523,7 +522,6 @@ impl Parser {
             // #funcname — inline function call
             Some(lexer::Token::Hash) => {
                 let fc = self.parse_func_call()?;
-                println!("Inline funccall {:?}", &fc);
                 Ok(ast::Inline::FuncCall(fc))
             }
 
@@ -630,14 +628,7 @@ impl Parser {
         
         // optional body: [block content]
         let bodies = self.parse_multiple_bodies()?;
-        if let Some(bodies) = &bodies {
-            println!("Block count: {}", bodies.len());
-        }
-        if let Some(block_groups) = &bodies {
-            for block in block_groups.iter().flatten() {
-                println!("Block: {:?}", block);
-            }
-        }
+
         /*
         let body = if self.peek() == Some(&lexer::Token::LBracket) {
             self.advance(); // consume [
@@ -1048,10 +1039,8 @@ mod tests {
     #[test]
     fn test_multiline_blocks_in_func_calls() {
         let doc = parse("#note[\nheads up\n]").unwrap();
-        println!("Doc: {:?}", doc);
         match &doc.body[0] {
             ast::Block::FuncCall(fc) => {
-                println!("Body: {:?}", &fc.bodies);
                 /*match &fc.body {
                     ast::Arg::Named { key, value: ast::Value::Ident(v) } => {
                         assert_eq!(key, "type");

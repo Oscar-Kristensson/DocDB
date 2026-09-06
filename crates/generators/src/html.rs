@@ -817,11 +817,11 @@ mod tests {
 
     #[test]
     fn func_call_with_body_is_indented_one_level_deeper() {
-        let resolved = resolved_from(r#"#note(type: warning)[heads up]"#);
+        let resolved = resolved_from(r#"#test_func(type: warning)[heads up]"#);
         let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         
-        assert!(out.contains("data-func=\"note\""));
+        assert!(out.contains("data-func=\"test_func\""));
         assert!(out.contains("data-type=\"warning\""));
         // body line should be indented two spaces deeper than the div
         let lines: Vec<&str> = out.lines().collect();
@@ -896,7 +896,6 @@ mod tests {
 See @a-cat"#);
         let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
-        println!("Out: {}", out);
         assert!(out.contains("id=\""));
         assert!(out.contains("href=\"#"));
     }

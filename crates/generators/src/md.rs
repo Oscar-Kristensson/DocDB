@@ -247,7 +247,6 @@ mod tests {
     fn render(source: &str) -> String {
         let doc = parser::parser::parse(source).expect("source should parse");
         let doc = parser::lower::lower_document(doc).expect("document should be lowered");
-        println!("DOC {:?}", doc);
         let resolved: parser::registry::ResolvedDocument = parser::semantic::resolve(doc);
         let mut generator = MarkdownGen;
         generator.generate(&resolved)
@@ -262,7 +261,6 @@ mod tests {
     #[test]
     fn explicit_label_used_in_anchor() {
         let out = render(r#"#h1(label: "good-chapter")[Really good title]"#);
-        println!("OUTPUT: {}", out);
         assert!(out.contains("{#good-chapter}"));
         assert!(!out.contains("{#really-good-title}"));
     }

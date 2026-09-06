@@ -52,9 +52,6 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
         Err(e) => panic!("File loading failed: {}", e)
     };
 
-    let tokens = parser::lexer::tokenize(&source).unwrap();
-    parser::lexer::print_tokens(&tokens);
-
     
     pretty_print::heading2("Parsing file");
 

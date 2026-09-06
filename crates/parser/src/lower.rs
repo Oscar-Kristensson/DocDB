@@ -42,7 +42,6 @@ use crate::ast::{self, NodeId};
 /// the caller gets a `ParseError` it can report the same way parse errors
 /// are reported today.
 pub fn lower_document(doc: ast::Document) -> Result<ast::Document, ast::ParseError> {
-    println!("Doc: {}", doc.to_string());
     let body = doc
         .body
         .into_iter()
@@ -80,7 +79,6 @@ fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
         // level concept node, which is a bug
         ast::Block::FuncCall(fc) if fc.name.0 == "concept" => {
             let inline = lower_concept(fc)?;
-            println!("Block level concept");
             Ok(ast::Block::Paragraph(vec![inline]))
         }
 
@@ -110,7 +108,6 @@ fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
         // would silently fall through the `other` catch-all as a plain,
         // un-lowered Inline::FuncCall.
         ast::Block::Paragraph(inlines) => {
-            println!("Inlines: {:?}", inlines);
             Ok(ast::Block::Paragraph(lower_inlines(inlines)?))
         }
         ast::Block::Heading(h) => {
@@ -486,16 +483,15 @@ mod tests {
     #[test]
     fn header_rows_exceeding_row_count_is_an_error() {
         let doc = parser::parse("#table(columns: 2, header-rows: 5)[a][b][c][d]").unwrap();
-        println!("Doc: {}", doc.to_string());
         let err = lower_document(doc).unwrap_err();
         assert!(err.message.contains("header-rows"));
     }
 
     #[test]
     fn non_table_func_calls_pass_through_unchanged() {
-        let doc = lowered_from(r#"#note(type: warning)[heads up]"#);
+        let doc = lowered_from(r#"#test_func(type: warning)[heads up]"#);
         match &doc.body[0] {
-            ast::Block::FuncCall(fc) => assert_eq!(fc.name.0, "note"),
+            ast::Block::FuncCall(fc) => assert_eq!(fc.name.0, "test_func"),
             other => panic!("expected FuncCall, got {:?}", other),
         }
     }
@@ -602,7 +598,7 @@ mod tests {
 
         #[test]
         fn theorem_title_and_label_captured() {
-            let doc = parser::parse(r#"#theorem(kind: "corollary", title: "Pythagoras", label: "pyth")[a^2+b^2=c^2]"#).unwrap();
+            let doc = parser::parse(r#"#theorem(kind: "corollary", title: "Pythagoras", label: pyth)[a^2+b^2=c^2]"#).unwrap();
             let doc = lower_document(doc).expect("Document should lower");
 
             
@@ -627,7 +623,7 @@ mod tests {
 
         #[test]
         fn definition_term_and_label_captured() {
-            let doc = parser::parse(r#"#definition(term: "Group", label: "grp-def")[A set with an operation...]"#).unwrap();
+            let doc = parser::parse(r#"#definition(term: "Group", label: grp-def)[A set with an operation...]"#).unwrap();
             let doc = lower_document(doc).expect("Document should lower");
 
             match &doc.body[0] {

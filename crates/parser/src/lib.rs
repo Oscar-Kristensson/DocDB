@@ -145,7 +145,6 @@ use super::*;
     fn escape_character_test() {
         let source = r"\#test This is an escape character test \@";
         let document = parser::parse(source).unwrap();
-        println!("D{:?}", document);
 
         assert_eq!(document.body.len(), 1);
 

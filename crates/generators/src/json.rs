@@ -537,7 +537,6 @@ mod tests {
         let resolved = resolved_from("#h1[Getting Started]");
         let mut generator = JsonGen::new();
         let out = generator.generate_compact(&resolved);
-        println!("OUT: {}", out);
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         let h = &v["blocks"][0];
         assert_eq!(h["type"], "heading");
