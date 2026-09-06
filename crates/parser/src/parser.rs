@@ -87,7 +87,6 @@ impl Parser {
 
             // Push to the document. If an error occured add context
             let block = self.parse_block();
-            println!("POS: {}", self.debug_current_position());
 
             body.push(block.map_err(|mut e| {
                 // If the parsing errored, add context about the error
@@ -194,15 +193,31 @@ impl Parser {
                     Some(lexer::Token::Ident(n)) => n.clone(),
                     _ => return Err(ast::ParseError::new("expected identifier after #")),
                 };
-
-                // Determin wether it is a header or a function
+            
                 match name.as_str() {
                     "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "heading" => {
                         self.parse_heading()
                     }
                     _ => {
+                        // Remember where the call started in case we need to backtrack.
+                        let start = self.pos;
                         let fc = self.parse_func_call()?;
-                        Ok(ast::Block::FuncCall(fc))
+            
+                        match self.peek() {
+                            // Nothing (or a newline) follows the closing `]` → this
+                            // call really is alone on its line, keep it as a block.
+                            None | Some(lexer::Token::Newline) => {
+                                Ok(ast::Block::FuncCall(fc))
+                            }
+                            // Something else trails on the same line → this was never
+                            // a standalone block, it's inline content inside a
+                            // paragraph. Rewind and reparse the whole line as a
+                            // paragraph, which will hand the `#` off to parse_inline.
+                            _ => {
+                                self.pos = start;
+                                self.parse_paragraph()
+                            }
+                        }
                     }
                 }
             }
@@ -407,8 +422,7 @@ impl Parser {
                     break;
                 }
                 
-                Some(lexer::Token::Hash) 
-                | Some(lexer::Token::CodeBlock(_)) 
+                Some(lexer::Token::CodeBlock(_)) 
                 | Some(lexer::Token::RBracket) => break, // Stop paragraph on ]
 
                 _ => {
@@ -459,6 +473,7 @@ impl Parser {
     // ── Single inline node ────────────────────────────────────────────────────
 
     fn parse_inline(&mut self) -> Result<ast::Inline, ast::ParseError> {
+        println!("POS: {}", {self.debug_current_position()});
         match self.peek() {
             Some(lexer::Token::Text(_)) => {
                 if let Some(lexer::Token::Text(s)) = self.advance() {
@@ -508,6 +523,7 @@ impl Parser {
             // #funcname — inline function call
             Some(lexer::Token::Hash) => {
                 let fc = self.parse_func_call()?;
+                println!("Inline funccall {:?}", &fc);
                 Ok(ast::Inline::FuncCall(fc))
             }
 

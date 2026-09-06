@@ -154,14 +154,15 @@ impl HtmlGen {
             parser::ast::Block::Paragraph(inlines) => {
                 pad(depth, &format!("<p>{}</p>", self.inlines_to_html(inlines)))
             }
-            parser::ast::Block::Theorem(th)               => self.theorem_to_html(th, depth),
-            parser::ast::Block::Definition(th)         => self.definition_to_html(th, depth),
-            parser::ast::Block::CodeBlock(cb)           => self.code_block_to_html(cb, depth),
-            parser::ast::Block::List(l)                      => self.list_to_html(l, depth),
-            parser::ast::Block::Table(t)                    => self.table_to_html(t, depth),
-            parser::ast::Block::FuncCall(fc)             => self.func_call_to_html(fc, depth),
-            parser::ast::Block::BlockMath(bm)                => self.block_math_to_html(bm, depth),
-            parser::ast::Block::Image(img)                  => self.image_to_html(img, depth),
+            parser::ast::Block::Theorem(th)         => self.theorem_to_html(th, depth),
+            parser::ast::Block::Definition(th)      => self.definition_to_html(th, depth),
+            parser::ast::Block::CodeBlock(cb)       => self.code_block_to_html(cb, depth),
+            parser::ast::Block::List(l)             => self.list_to_html(l, depth),
+            parser::ast::Block::Table(t)            => self.table_to_html(t, depth),
+            parser::ast::Block::FuncCall(fc)        => self.func_call_to_html(fc, depth),
+            parser::ast::Block::BlockMath(bm)       => self.block_math_to_html(bm, depth),
+            parser::ast::Block::Image(img)          => self.image_to_html(img, depth),
+            parser::ast::Block::Note(note)          => self.note_to_html(note, depth),
         }
     }
 
@@ -409,6 +410,31 @@ impl HtmlGen {
         )
     }
 
+    
+   fn note_to_html(&mut self, note: &parser::ast::Note, depth: usize) -> String {
+        let heading_text = match &note.title {
+            Some(title) => format!("Note ({})", escape_text(&title)),
+            None => "Note".to_string(),
+        };
+
+        let open_tag = format!("<div class=\"note\">");
+
+        let body_html: String = note
+            .body
+            .iter()
+            .map(|b| self.block_to_html(b, depth + 1))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        format!(
+            "{open}\n{heading}\n{body}\n{close}",
+            open = pad(depth, &open_tag),
+            heading = pad(depth + 1, &format!("<p class=\"definition-heading\"><strong>{}.</strong></p>", heading_text)),
+            body = body_html,
+            close = pad(depth, "</div>")
+        )
+    }
+
 
     fn block_math_to_html(&mut self, bm: &parser::ast::Math, depth: usize) -> String {
         // Display-mode math wrapped in $$...$$ — the delimiter convention
@@ -540,6 +566,9 @@ impl HtmlGen {
             }
             parser::ast::Inline::Italic(inner) => {
                 format!("<em>{}</em>", self.inlines_to_html(inner))
+            }
+            parser::ast::Inline::Concept(con) => {
+                format!("<span class=\"concept\">{}</span>", escape_text(&con.name))
             }
             parser::ast::Inline::Code(s) => format!("<code>{}</code>", escape_text(s)),
             parser::ast::Inline::InlineMath(s) => {

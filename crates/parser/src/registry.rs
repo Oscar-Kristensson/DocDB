@@ -1,6 +1,6 @@
-use std::collections::HashMap;
-use serde::Serialize;
 use crate::ast::{self, DocDBError};
+use serde::Serialize;
+use std::collections::HashMap;
 // ═════════════════════════════════════════════════════════════════════════════
 // Public result types
 // ═════════════════════════════════════════════════════════════════════════════
@@ -15,20 +15,25 @@ pub struct SemanticError {
 
 impl SemanticError {
     pub fn new(message: impl Into<String>) -> Self {
-        SemanticError { message: message.into(), node_id: None }
+        SemanticError {
+            message: message.into(),
+            node_id: None,
+        }
     }
 
     pub fn at(message: impl Into<String>, node_id: ast::NodeId) -> Self {
-        SemanticError { message: message.into(), node_id: Some(node_id) }
+        SemanticError {
+            message: message.into(),
+            node_id: Some(node_id),
+        }
     }
 }
-
 
 impl ast::DocDBError for SemanticError {
     fn get_printable_message(&self) -> String {
         let node_string = match &self.node_id {
             Some(value) => format!("at node {}", value.0),
-            None => String::new()
+            None => String::new(),
         };
 
         format!("SemanticError: {} {}", self.message, node_string)
@@ -95,7 +100,6 @@ pub struct FuncSignature {
     pub referenceable: bool,
 }
 
-
 /// The set of known functions and the shape of arguments/body they accept.
 /// Headings (#h1..#h6) are handled separately since they're a dedicated
 /// Block variant rather than a FuncCall, but they follow the same labeling
@@ -105,48 +109,89 @@ pub fn func_registry() -> HashMap<&'static str, FuncSignature> {
 
     let mut m: HashMap<&'static str, FuncSignature> = HashMap::new();
 
-    m.insert("figure", FuncSignature {
-        params: &[
-            ParamSpec { name: "caption", ty: STR, required: false },
-            ParamSpec { name: "label", ty: STR, required: false },
-        ],
-        requires_body: BodyRequirement::Required,
-        referenceable: true,
-    });
+    m.insert(
+        "figure",
+        FuncSignature {
+            params: &[
+                ParamSpec {
+                    name: "caption",
+                    ty: STR,
+                    required: false,
+                },
+                ParamSpec {
+                    name: "label",
+                    ty: STR,
+                    required: false,
+                },
+            ],
+            requires_body: BodyRequirement::Required,
+            referenceable: true,
+        },
+    );
 
-    m.insert("figure_img", FuncSignature {
-        params: &[
-            ParamSpec { name: "caption", ty: STR, required: false },
-            ParamSpec { name: "src", ty: STR, required: false },
-            ParamSpec { name: "height", ty: ValueType::Int, required: false },
-        ],
-        requires_body: BodyRequirement::Forbidden,
-        referenceable: true,
-    });
+    m.insert(
+        "figure_img",
+        FuncSignature {
+            params: &[
+                ParamSpec {
+                    name: "caption",
+                    ty: STR,
+                    required: false,
+                },
+                ParamSpec {
+                    name: "src",
+                    ty: STR,
+                    required: false,
+                },
+                ParamSpec {
+                    name: "height",
+                    ty: ValueType::Int,
+                    required: false,
+                },
+            ],
+            requires_body: BodyRequirement::Forbidden,
+            referenceable: true,
+        },
+    );
 
-    m.insert("note", FuncSignature {
-        params: &[
-            ParamSpec { name: "type", ty: STR, required: false },
-        ],
-        requires_body: BodyRequirement::Optional,
-        referenceable: false,
-    });
+    m.insert(
+        "note",
+        FuncSignature {
+            params: &[ParamSpec {
+                name: "type",
+                ty: STR,
+                required: false,
+            }],
+            requires_body: BodyRequirement::Optional,
+            referenceable: false,
+        },
+    );
 
-    m.insert("code", FuncSignature {
-        params: &[
-            ParamSpec { name: "language", ty: STR, required: false },
-        ],
-        requires_body: BodyRequirement::Optional,
-        referenceable: false,
-    });
+    m.insert(
+        "code",
+        FuncSignature {
+            params: &[ParamSpec {
+                name: "language",
+                ty: STR,
+                required: false,
+            }],
+            requires_body: BodyRequirement::Optional,
+            referenceable: false,
+        },
+    );
 
-    m.insert("link", FuncSignature {
-        params: &[
-            ParamSpec { name: "target", ty: STR, required: true },
-        ],
-        requires_body: BodyRequirement::Optional,
-        referenceable: false,
-    });
+    m.insert(
+        "link",
+        FuncSignature {
+            params: &[ParamSpec {
+                name: "target",
+                ty: STR,
+                required: true,
+            }],
+            requires_body: BodyRequirement::Optional,
+            referenceable: false,
+        },
+    );
 
     // "kind" isn't type-checked as an enum here — value_matches_type only
     // knows Str/Int/Float/Bool/Content, so an invalid kind (e.g. "banana")
@@ -156,24 +201,65 @@ pub fn func_registry() -> HashMap<&'static str, FuncSignature> {
     // fixing it would mean either adding an Enum ValueType or special-casing
     // "kind" in validate_func_call — left as-is for now to keep the registry
     // generic.
-    m.insert("theorem", FuncSignature {
-        params: &[
-            ParamSpec { name: "kind", ty: STR, required: false },
-            ParamSpec { name: "title", ty: STR, required: false },
-            ParamSpec { name: "label", ty: STR, required: false },
-        ],
-        requires_body: BodyRequirement::Required,
-        referenceable: true,
-    });
+    m.insert(
+        "theorem",
+        FuncSignature {
+            params: &[
+                ParamSpec {
+                    name: "kind",
+                    ty: STR,
+                    required: false,
+                },
+                ParamSpec {
+                    name: "title",
+                    ty: STR,
+                    required: false,
+                },
+                ParamSpec {
+                    name: "label",
+                    ty: STR,
+                    required: false,
+                },
+            ],
+            requires_body: BodyRequirement::Required,
+            referenceable: true,
+        },
+    );
 
-    m.insert("definition", FuncSignature {
-        params: &[
-            ParamSpec { name: "term", ty: STR, required: false },
-            ParamSpec { name: "label", ty: STR, required: false },
-        ],
-        requires_body: BodyRequirement::Required,
-        referenceable: true,
-    });
+    m.insert(
+        "definition",
+        FuncSignature {
+            params: &[
+                ParamSpec {
+                    name: "term",
+                    ty: STR,
+                    required: false,
+                },
+                ParamSpec {
+                    name: "label",
+                    ty: STR,
+                    required: false,
+                },
+            ],
+            requires_body: BodyRequirement::Required,
+            referenceable: true,
+        },
+    );
+
+    m.insert(
+        "concept",
+        FuncSignature {
+            params: &[
+                ParamSpec {
+                    name: "label",
+                    ty: STR,
+                    required: false,
+                },
+            ],
+            requires_body: BodyRequirement::Required,
+            referenceable: true,
+        },
+    );
 
     m
 }

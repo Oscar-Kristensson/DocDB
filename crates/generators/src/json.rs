@@ -122,6 +122,14 @@ impl JsonGen {
                     "label": d.label,
                 })
             }
+            parser::ast::Block::Note(note) => {
+                let body: Vec<Value> = note.body.iter().map(|b| self.block_to_json(b)).collect();
+                json!({
+                    "type":  "note",
+                    "title":  &note.title,
+                    "body":   body
+                })
+            }
             parser::ast::Block::List(l)             => self.list_to_json(l),
             parser::ast::Block::Table(t)           => self.table_to_json(t),
             parser::ast::Block::FuncCall(fc)    => self.func_call_to_json(fc),
@@ -151,6 +159,8 @@ impl JsonGen {
                 "type":  "inline_code",
                 "value": s,
             }),
+
+            parser::ast::Inline::Concept(con) => self.concept_to_json(con),
             parser::ast::Inline::Ref(r) => self.ref_to_json(r),
             parser::ast::Inline::FuncCall(fc) => self.func_call_to_json(fc),
             parser::ast::Inline::InlineMath(im) => self.inline_math_to_json(im),
@@ -168,6 +178,18 @@ impl JsonGen {
             "type":     "ref",
             "label":    r.label.0,
             "resolved": resolved_string_id,
+        })
+    }
+
+    fn concept_to_json(&mut self, concept: &parser::ast::Concept) -> Value {
+        json!({
+            "type": "concept",
+            "body": concept.name,
+            // Only Some once semantic::resolve has registered it in the symbol
+            // table — same nullable-until-resolved pattern as Heading.id and
+            // FuncCall.id, so the viewer can tell "not yet resolved" from
+            // "genuinely has no id" the same way it does for those.
+            "id": concept.id.as_ref().map(|n| &n.0),
         })
     }
 

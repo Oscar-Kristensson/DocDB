@@ -1,4 +1,5 @@
 use serde::Serialize;
+use std::ops::Deref;
 
 // ── The top level ────────────────────────────────────────────────────────────
 
@@ -15,7 +16,7 @@ impl Document {
         let mut counter = 0;
         for block in &self.body {
             let block_string = block.to_string();
-            string += &format!("\nBLCK{}{}", counter, block_string);
+            string += &format!("\n\nBLCK{}{}", counter, block_string);
             counter += 1;
         };
 
@@ -66,6 +67,7 @@ pub enum Block {
     Image(Image),
     Theorem(Theorem),      
     Definition(Definition),
+    Note(Note),
 }
 
 impl From<Vec<Inline>> for Block {
@@ -165,7 +167,7 @@ pub struct Theorem {
     pub title: Option<Vec<Inline>>,
     pub body:  Vec<Block>,
     pub id:    Option<NodeId>,     // assigned by semantic pass, like Heading
-    pub label: Option<String>,     // explicit or auto-slug, like Heading
+    pub label: Option<NodeId>,     // explicit or auto-slug, like Heading
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
@@ -176,7 +178,23 @@ pub struct Definition {
     pub term:  Option<Vec<Inline>>,
     pub body:  Vec<Block>,
     pub id:    Option<NodeId>,
-    pub label: Option<String>,
+    pub label: Option<NodeId>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Note {
+    pub body: Vec<Block>,
+    pub title: Option<String>,
+}
+
+/// A marked "important word/term" (begrepp). Mirrors Heading's id/label
+/// pattern so it can be registered in the symbol table and later linked to
+/// or collected into a glossary index — unlike Bold/Italic, which are pure
+/// styling with no semantic identity.
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Concept {
+    pub name:  String,        // the marked text, e.g. "mitokondrie", should probably be changed to content
+    pub id:    Option<NodeId>,
 }
 
 
@@ -192,6 +210,7 @@ pub enum Inline {
     InlineMath(String),         // $...$
     Ref(Ref),                   // @some-label
     FuncCall(FuncCall),         // #link[...] used inline
+    Concept(Concept)
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
@@ -254,6 +273,16 @@ pub struct MetaEntry {
 #[derive(Debug, Serialize, PartialEq, Clone, Eq, Hash)]
 pub struct NodeId(pub String);
 
+
+
+
+impl Deref for NodeId {
+    type Target = str;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
 
 
 
@@ -479,6 +508,12 @@ impl Block {
                     id, label, term, body
                 )
             }
+            Block::Note(Note { body, title }) => {
+                format!(
+                    "Note {:?}: {:?}",
+                    title, body
+                )
+            }
 
 
 
@@ -518,6 +553,67 @@ fn append_inlines_to_buf(inlines: &[Inline], buf: &mut String) {
             Inline::FuncCall(_func) => {
                 // Handle or skip function calls as needed
             }
+
+            Inline::Concept(con) => {
+                buf.push_str(&con.name);
+            }
         }
+    }
+}
+
+
+/// Flattens a list of blocks down to their inline content, in document
+/// order. Containers (List, FuncCall, Table) are recursed into; blocks with
+/// no inline representation (CodeBlock, BlockMath, Image) are skipped.
+pub fn blocks_to_inlines(blocks: &[Block]) -> Vec<Inline> {
+    let mut out = Vec::new();
+    for block in blocks {
+        append_block_inlines(block, &mut out);
+    }
+    out
+}
+
+fn append_block_inlines(block: &Block, out: &mut Vec<Inline>) {
+    match block {
+        Block::Heading(h) => out.extend(h.body.iter().cloned()),
+        Block::Paragraph(inlines) => out.extend(inlines.iter().cloned()),
+
+        Block::List(list) => {
+            for item in &list.items {
+                out.extend(blocks_to_inlines(item));
+            }
+        }
+
+        Block::Table(table) => {
+            for row in &table.rows {
+                for cell in row {
+                    out.extend(blocks_to_inlines(cell));
+                }
+            }
+        }
+
+        Block::FuncCall(fc) => {
+            if let Some(bodies) = &fc.bodies {
+                for body in bodies {
+                    out.extend(blocks_to_inlines(body));
+                }
+            }
+        }
+        
+        Block::Theorem(th) => {
+            out.extend(blocks_to_inlines(&th.body));
+        }
+        
+        Block::Definition(def) => {
+            out.extend(blocks_to_inlines(&def.body));
+        }
+        
+        Block::Note(note) => {
+            out.extend(blocks_to_inlines(&note.body));
+        }
+
+
+        // No inline content to contribute.
+        Block::CodeBlock(_) | Block::BlockMath(_) | Block::Image(_) => {}
     }
 }
