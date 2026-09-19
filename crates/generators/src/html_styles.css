@@ -132,6 +132,11 @@ li p {
     border: none;
     padding: 1.25rem;
   }
+
+  img {
+    max-width: 100%;
+  }
+
 }
 
 

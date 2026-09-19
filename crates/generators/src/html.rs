@@ -126,7 +126,7 @@ impl HtmlGen {
 
 
         format!(
-            "<!DOCTYPE html>\n<html>\n<head>\n{indent}<meta charset=\"utf-8\">\n{include_katex}\n{css_content}</head>\n<body>\n{body}\n</body>\n</html>",
+            "<!DOCTYPE html>\n<html>\n<head>\n{indent}<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n{include_katex}\n{css_content}</head>\n<body>\n{body}\n</body>\n</html>",
             indent = INDENT_UNIT,
             body = indented_body
         )
