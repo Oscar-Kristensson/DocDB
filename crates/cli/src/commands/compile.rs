@@ -51,7 +51,6 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
         Ok(res) => res,
         Err(e) => panic!("File loading failed: {}", e)
     };
-    
 
     
     pretty_print::heading2("Parsing file");

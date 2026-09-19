@@ -17,6 +17,7 @@ pub trait CodeGen {
             parser::ast::Block::CodeBlock(cb)      => self.emit_code_block(cb),
             parser::ast::Block::Theorem(_)                     => "TBD".to_string(),
             parser::ast::Block::Definition(_)                  => "TBD".to_string(),
+            parser::ast::Block::Note(_)                  => "TBD".to_string(),
             parser::ast::Block::List(l)                 => self.emit_list(l),
             parser::ast::Block::Table(t)               => self.emit_table(t),
             parser::ast::Block::FuncCall(fc)        => self.emit_func_call_block(fc),
@@ -35,6 +36,7 @@ pub trait CodeGen {
             parser::ast::Inline::Ref(r)                => self.emit_ref(r),
             parser::ast::Inline::FuncCall(fc)     => self.emit_func_call_inline(fc),
             parser::ast::Inline::InlineMath(im)     => self.emit_inline_math(im),
+            _ => String::from("Implement this type!"),
         }
     }
 

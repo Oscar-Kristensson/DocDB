@@ -4,7 +4,8 @@
   --card-bg: #ffffff;
   --text-primary: #1e293b;
   --text-secondary: hsl(215, 0%, 0%);
-  --accent-color: hsl(221, 83%, 53%);
+  --accent-color1: hsl(221, 83%, 53%);
+  --accent-color2: hsl(28, 83%, 53%);
   --accent-light: hsl(221, 0%, 95%);
   --border-color: #e2e8f0;
   --radius: 8px;
@@ -36,7 +37,7 @@ h1 {
   font-size: 2rem;
   font-weight: 700;
   color: var(--text-primary);
-  border-bottom: 2px solid var(--accent-color);
+  border-bottom: 2px solid var(--accent-color1);
   padding-bottom: 0.5rem;
   margin-top: 1.5rem;
   margin-bottom: 1.25rem;
@@ -98,17 +99,29 @@ li p {
 /* Block Equations */
 [data-math="block"] {
   display: block;
-  background-color: var(--accent-light);
-  border-left: 4px solid var(--accent-color);
-  padding: 1rem;
-  margin: 1.25rem 0;
-  border-radius: 0 var(--radius) var(--radius) 0;
+  margin: 0.5rem 0;
   overflow-x: auto;
 }
 
 /* Inline Math Spacing Fixes */
 [data-math="inline"] {
   padding: 0 2px;
+}
+
+.theorem,
+.definition {
+    background-color: var(--accent-light);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    padding: 1rem;
+    margin: 1.5rem 0;
+}
+
+.theorem {
+    border-left: 4px solid var(--accent-color1);
+}
+
+.definition {
+    border-left: 4px solid var(--accent-color2);
 }
 
 /* Responsive view for mobile screens */

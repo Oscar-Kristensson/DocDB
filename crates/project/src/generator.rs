@@ -4,13 +4,13 @@ use std::io::{self, Error, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use serde_json::{self, json, Value};
+use serde_json::{self, Value, json};
 use sha2::{Digest, Sha256};
 
 // ── Tunables ──────────────────────────────────────────────────────────────────
 
 /// How many top-level blocks go into each chunk file.
-const CHUNK_SIZE: usize = 20 * 4; // 80 chunks makes sure that most chunks stay below 64 kB (in testing)
+const CHUNK_SIZE: usize = 50;
 
 /// Manifest schema version — bump when the on-disk format changes.
 const MANIFEST_VERSION: &str = "0.1.0";
@@ -20,7 +20,7 @@ const MANIFEST_VERSION: &str = "0.1.0";
 #[derive(Serialize)]
 struct Manifest<'a> {
     version: &'static str,
-    generated_at: String,   // RFC 3339 timestamp
+    generated_at: String, // RFC 3339 timestamp
     books: Vec<BookEntry<'a>>,
 }
 
@@ -443,6 +443,14 @@ impl<'a> BacklinkCollector<'a> {
                 self.walk_blocks(&d.body);
                 self.current_node = prev;
             }
+            // Same reasoning as Theorem: Definition's body is a Vec<Block>,
+            // not an empty leaf like Math/Image, so it needs the recursive
+            // walk_blocks call, not just scope bookkeeping.
+            parser::ast::Block::Note(note) => {
+                let prev = self.current_node.clone();
+                self.walk_blocks(&note.body);
+                self.current_node = prev;
+            }
 
             parser::ast::Block::CodeBlock(_) => {} // no refs inside code
         }
@@ -476,9 +484,11 @@ impl<'a> BacklinkCollector<'a> {
                     }
                 }
             }
+
             // Leaf nodes — nothing to recurse
             parser::ast::Inline::Text(_)
             | parser::ast::Inline::Code(_)
+            | parser::ast::Inline::Concept(_)
             | parser::ast::Inline::InlineMath(_) => {}
         }
     }
@@ -507,7 +517,11 @@ fn write_pretty_json<T: Serialize>(path: &Path, value: &T) -> Result<(), io::Err
 
 /// How many chunks does a body of `total` blocks produce at `size` per chunk?
 fn chunk_count(total: usize, size: usize) -> usize {
-    if total == 0 { 0 } else { (total + size - 1) / size }
+    if total == 0 {
+        0
+    } else {
+        (total + size - 1) / size
+    }
 }
 
 /// Returns the current UTC time in RFC 3339 format without pulling in `chrono`.
@@ -530,7 +544,10 @@ fn now_rfc3339() -> String {
     // Days → year/month/day (proleptic Gregorian, no leap-seconds)
     let (year, month, day) = days_to_ymd(days);
 
-    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", year, month, day, h, m, s)
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+        year, month, day, h, m, s
+    )
 }
 
 /// Converts a count of days since the Unix epoch to (year, month, day).
@@ -554,7 +571,9 @@ fn days_to_ymd(mut days: u64) -> (u64, u64, u64) {
     let month_lengths = [31, 28 + leap, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     let mut month = 1u64;
     for &len in &month_lengths {
-        if days < len { break; }
+        if days < len {
+            break;
+        }
         days -= len;
         month += 1;
     }

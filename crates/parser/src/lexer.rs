@@ -623,10 +623,11 @@ impl Token {
         }
     }
 
-    pub fn get_newlines_count() -> usize {
+    pub fn get_newlines_count(&self) -> usize {
         match self {
             Token::Newline => 1,
             Token::Math(m) => count_newlines(&m.content),
+            _ => 0
         }
         
     }

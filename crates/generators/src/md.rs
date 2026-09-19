@@ -23,19 +23,21 @@ impl MarkdownGen {
             parser::ast::Block::Image(img)            => self.emit_image(img),
             parser::ast::Block::Theorem(t)          => self.emit_theorem(t),    // ← new
             parser::ast::Block::Definition(d)    => self.emit_definition(d), // ← new
+            parser::ast::Block::Note(note)    => self.emit_note(note), // ← new
         }
     }
 
     // Inlines
     fn emit_inline(&mut self, inline: &parser::ast::Inline) -> String {
         match inline {
-            parser::ast::Inline::Text(s)             => self.emit_text(s),
-            parser::ast::Inline::Bold(ins)      => self.emit_bold(ins),
-            parser::ast::Inline::Italic(ins)    => self.emit_italic(ins),
-            parser::ast::Inline::Code(s)             => self.emit_inline_code(s),
-            parser::ast::Inline::Ref(r)                 => self.emit_ref(r),
+            parser::ast::Inline::Text(s)           => self.emit_text(s),
+            parser::ast::Inline::Bold(ins)         => self.emit_bold(ins),
+            parser::ast::Inline::Italic(ins)       => self.emit_italic(ins),
+            parser::ast::Inline::Code(s)           => self.emit_inline_code(s),
+            parser::ast::Inline::Ref(r)            => self.emit_ref(r),
             parser::ast::Inline::FuncCall(fc)      => self.emit_func_call_inline(fc),
-            parser::ast::Inline::InlineMath(im)      => self.emit_inline_math(im),
+            parser::ast::Inline::InlineMath(im)    => self.emit_inline_math(im),
+            _ => String::from("Implement others!"),
         }
     }
 
@@ -118,7 +120,7 @@ impl MarkdownGen {
         };
 
         let anchor = match &t.label {
-            Some(label) => format!(" {{#{}}}", label),
+            Some(label) => format!(" {{#{}}}", label.0),
             None => String::new(),
         };
 
@@ -145,7 +147,7 @@ impl MarkdownGen {
         };
 
         let anchor = match &d.label {
-            Some(label) => format!(" {{#{}}}", label),
+            Some(label) => format!(" {{#{}}}", label.0),
             None => String::new(),
         };
 
@@ -158,6 +160,28 @@ impl MarkdownGen {
             .join("\n");
 
         format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, blockquoted_body)
+    }
+
+
+    fn emit_note(&mut self, note: &parser::ast::Note) -> String {
+        let heading_text = match &note.title {
+            Some(str) => format!("Note ({})", str),
+            None => "Note".to_string(),
+        };
+    
+        let body: String = note.body.iter().map(|b| self.emit_block(b)).collect();
+    
+        let blockquoted_body = body
+            .lines()
+            .map(|line| if line.is_empty() { ">".to_string() } else { format!("> {}", line) })
+            .collect::<Vec<_>>()
+            .join("\n");
+    
+        if blockquoted_body.is_empty() {
+            format!("> **{}.**\n\n", heading_text)
+        } else {
+            format!("> **{}.**\n{}\n\n", heading_text, blockquoted_body)
+        }
     }
 
 
@@ -223,7 +247,6 @@ mod tests {
     fn render(source: &str) -> String {
         let doc = parser::parser::parse(source).expect("source should parse");
         let doc = parser::lower::lower_document(doc).expect("document should be lowered");
-        println!("DOC {:?}", doc);
         let resolved: parser::registry::ResolvedDocument = parser::semantic::resolve(doc);
         let mut generator = MarkdownGen;
         generator.generate(&resolved)
@@ -238,7 +261,6 @@ mod tests {
     #[test]
     fn explicit_label_used_in_anchor() {
         let out = render(r#"#h1(label: "good-chapter")[Really good title]"#);
-        println!("OUTPUT: {}", out);
         assert!(out.contains("{#good-chapter}"));
         assert!(!out.contains("{#really-good-title}"));
     }

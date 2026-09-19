@@ -87,7 +87,6 @@ impl Parser {
 
             // Push to the document. If an error occured add context
             let block = self.parse_block();
-            println!("POS: {}", self.debug_current_position());
 
             body.push(block.map_err(|mut e| {
                 // If the parsing errored, add context about the error
@@ -99,14 +98,8 @@ impl Parser {
 
                 // Count lines
                 let mut line_number = 1;
-                for i in 0..self.pos {
-                    match self.tokens[i] {
-                        lexer::Token::Newline => line_number += 1,
-                        lexer::Token::CodeBlock(cb) => cb.content
-                        _ => {}
-                        
-                    } 
-                    if self.tokens[i] == lexer::Token::Newline { line_number += 1; }
+                for token in &self.tokens[0..self.pos] {
+                    line_number += token.get_newlines_count();
                 }
 
                 let context_string = format!("Token number: {}\n\
@@ -133,7 +126,7 @@ impl Parser {
 
                 // Adding context
                 e.message += &format!("\nAdditional context: \n{}", context_string);
-                e.set_line_number(line_number);
+                e.set_line_number(line_number.try_into().expect("usize exceeded u64 bounds"));
                 e
             })?);
 
@@ -200,15 +193,31 @@ impl Parser {
                     Some(lexer::Token::Ident(n)) => n.clone(),
                     _ => return Err(ast::ParseError::new("expected identifier after #")),
                 };
-
-                // Determin wether it is a header or a function
+            
                 match name.as_str() {
                     "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "heading" => {
                         self.parse_heading()
                     }
                     _ => {
+                        // Remember where the call started in case we need to backtrack.
+                        let start = self.pos;
                         let fc = self.parse_func_call()?;
-                        Ok(ast::Block::FuncCall(fc))
+            
+                        match self.peek() {
+                            // Nothing (or a newline) follows the closing `]` → this
+                            // call really is alone on its line, keep it as a block.
+                            None | Some(lexer::Token::Newline) => {
+                                Ok(ast::Block::FuncCall(fc))
+                            }
+                            // Something else trails on the same line → this was never
+                            // a standalone block, it's inline content inside a
+                            // paragraph. Rewind and reparse the whole line as a
+                            // paragraph, which will hand the `#` off to parse_inline.
+                            _ => {
+                                self.pos = start;
+                                self.parse_paragraph()
+                            }
+                        }
                     }
                 }
             }
@@ -413,8 +422,7 @@ impl Parser {
                     break;
                 }
                 
-                Some(lexer::Token::Hash) 
-                | Some(lexer::Token::CodeBlock(_)) 
+                Some(lexer::Token::CodeBlock(_)) 
                 | Some(lexer::Token::RBracket) => break, // Stop paragraph on ]
 
                 _ => {
@@ -620,14 +628,7 @@ impl Parser {
         
         // optional body: [block content]
         let bodies = self.parse_multiple_bodies()?;
-        if let Some(bodies) = &bodies {
-            println!("Block count: {}", bodies.len());
-        }
-        if let Some(block_groups) = &bodies {
-            for block in block_groups.iter().flatten() {
-                println!("Block: {:?}", block);
-            }
-        }
+
         /*
         let body = if self.peek() == Some(&lexer::Token::LBracket) {
             self.advance(); // consume [
@@ -754,9 +755,6 @@ pub fn parse(input: &str) -> Result<ast::Document, ast::ParseError> {
         Ok(result) => result,
         Err(e) => return Err(e),
     };
-
-    lexer::print_tokens(&tokens);
-
     let mut parser = Parser::new(tokens);
     parser.parse_document()
 }
@@ -1041,10 +1039,8 @@ mod tests {
     #[test]
     fn test_multiline_blocks_in_func_calls() {
         let doc = parse("#note[\nheads up\n]").unwrap();
-        println!("Doc: {:?}", doc);
         match &doc.body[0] {
-            ast::Block::FuncCall(fc) => {
-                println!("Body: {:?}", &fc.body);
+            ast::Block::FuncCall(_fc) => {
                 /*match &fc.body {
                     ast::Arg::Named { key, value: ast::Value::Ident(v) } => {
                         assert_eq!(key, "type");

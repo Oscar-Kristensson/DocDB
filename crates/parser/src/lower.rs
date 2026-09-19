@@ -58,12 +58,29 @@ fn lower_blocks(blocks: Vec<ast::Block>) -> Result<Vec<ast::Block>, ast::ParseEr
     blocks.into_iter().map(lower_block).collect()
 }
 
+
+
+
 fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
     match block {
         ast::Block::FuncCall(fc) if fc.name.0 == "table" => lower_table(fc),
         ast::Block::FuncCall(fc) if fc.name.0 == "figure_img" => lower_figure_img(fc),
         ast::Block::FuncCall(fc) if fc.name.0 == "theorem" => lower_theorem(fc),
         ast::Block::FuncCall(fc) if fc.name.0 == "definition" => lower_definition(fc),
+        ast::Block::FuncCall(fc) if fc.name.0 == "note" => lower_note(fc),
+
+
+        
+        // "concept" is an inline node (ast::Inline::Concept), not a block —
+        // a bare `#concept[...]` sitting on its own line still needs to
+        // lower to *something* Block-shaped, so wrap the lowered inline in
+        // a single-element Paragraph rather than special-casing "concept
+        // used at block level" as an error. NOTE: This likely results in a block
+        // level concept node, which is a bug
+        ast::Block::FuncCall(fc) if fc.name.0 == "concept" => {
+            let inline = lower_concept(fc)?;
+            Ok(ast::Block::Paragraph(vec![inline]))
+        }
 
         // Recurse into any other func call's body — a #table can appear
         // nested inside e.g. a #note[...] body, not just at top level.
@@ -84,6 +101,22 @@ fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
                 .collect::<Result<_, _>>()?;
             Ok(ast::Block::List(ast::List { ordered, items }))
         }
+
+        // NEW: walk into paragraph/heading inline content so inline func
+        // calls (currently just #concept) actually get lowered. Without
+        // these arms, `#concept[...]` used mid-sentence — the normal case —
+        // would silently fall through the `other` catch-all as a plain,
+        // un-lowered Inline::FuncCall.
+        ast::Block::Paragraph(inlines) => {
+            Ok(ast::Block::Paragraph(lower_inlines(inlines)?))
+        }
+        ast::Block::Heading(h) => {
+            Ok(ast::Block::Heading(ast::Heading {
+                body: lower_inlines(h.body)?,
+                ..h
+            }))
+        }
+        
 
         other => Ok(other),
     }
@@ -237,7 +270,7 @@ fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         None => None,
     };
 
-    let label = find_str_arg(&fc.args, "label");
+    let label = find_ident_arg(&fc.args, "label");
 
     Ok(ast::Block::Theorem(ast::Theorem {
         kind,
@@ -272,15 +305,93 @@ fn lower_definition(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         None => None,
     };
 
-    let label = find_str_arg(&fc.args, "label");
+    let label = find_ident_arg(&fc.args, "label");
 
     Ok(ast::Block::Definition(ast::Definition {
         term,
         body,
         id: None,
-        label,
+        label: label,
     }))
 }
+
+fn lower_note(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    let body = match fc.bodies.as_deref() {
+        None | Some([]) => return Err(ast::ParseError::new("#note requires a body")),
+        Some([single]) => single.clone(),
+        Some(bodies) => return Err(ast::ParseError::new(format!(
+            "#note requires a single body, not {}",
+            bodies.len()
+        ))),
+    };
+
+    let title = find_str_arg(&fc.args, "title");
+
+    Ok(ast::Block::Note(ast::Note {
+        body,
+        title
+    }))
+}
+
+
+fn lower_concept(fc: ast::FuncCall) -> Result<ast::Inline, ast::ParseError> {
+
+    let name = match find_str_arg(&fc.args, "name") {
+        Some(s) => s,
+        None => return Err(ast::ParseError::new("#concept requires a name argument"))
+    };
+    
+    Ok(ast::Inline::Concept(ast::Concept {
+        name,
+        id: None, // NOTE: Implement this!
+    }))
+}
+
+
+
+
+
+
+
+
+// ── Inline lowering ─────────────────────────────────────────────────────
+// Mirrors lower_block/lower_blocks, but for the horizontal Inline tree.
+// Needed because inline func calls (today just #concept) can appear
+// anywhere ordinary text can — nested inside *bold*, _italic_, or another
+// inline func call's body — not just at the top level of a paragraph.
+
+fn lower_inlines(inlines: Vec<ast::Inline>) -> Result<Vec<ast::Inline>, ast::ParseError> {
+    inlines.into_iter().map(lower_inline).collect()
+}
+
+fn lower_inline(inline: ast::Inline) -> Result<ast::Inline, ast::ParseError> {
+    match inline {
+        ast::Inline::FuncCall(fc) if fc.name.0 == "concept" => lower_concept(fc),
+
+        // Any other inline func call: not a recognized special form, but
+        // still needs its body blocks recursed into (e.g. a #table hiding
+        // inside an inline #note[...]).
+        ast::Inline::FuncCall(ast::FuncCall { name, args, bodies, id }) => {
+            let bodies: Option<Vec<Vec<ast::Block>>> = match bodies {
+                Some(b) => Some(lower_bodies(b)?),
+                None => None,
+            };
+            Ok(ast::Inline::FuncCall(ast::FuncCall { name, args, bodies, id }))
+        }
+
+        ast::Inline::Bold(inner) => Ok(ast::Inline::Bold(lower_inlines(inner)?)),
+        ast::Inline::Italic(inner) => Ok(ast::Inline::Italic(lower_inlines(inner)?)),
+
+        // Text, Code, InlineMath, Ref, Concept (already lowered) — leaf
+        // nodes with nothing further to walk into.
+        other => Ok(other),
+    }
+}
+
+
+
+
+
 
 
 
@@ -372,16 +483,15 @@ mod tests {
     #[test]
     fn header_rows_exceeding_row_count_is_an_error() {
         let doc = parser::parse("#table(columns: 2, header-rows: 5)[a][b][c][d]").unwrap();
-        println!("Doc: {}", doc.to_string());
         let err = lower_document(doc).unwrap_err();
         assert!(err.message.contains("header-rows"));
     }
 
     #[test]
     fn non_table_func_calls_pass_through_unchanged() {
-        let doc = lowered_from(r#"#note(type: warning)[heads up]"#);
+        let doc = lowered_from(r#"#test_func(type: warning)[heads up]"#);
         match &doc.body[0] {
-            ast::Block::FuncCall(fc) => assert_eq!(fc.name.0, "note"),
+            ast::Block::FuncCall(fc) => assert_eq!(fc.name.0, "test_func"),
             other => panic!("expected FuncCall, got {:?}", other),
         }
     }
@@ -488,7 +598,7 @@ mod tests {
 
         #[test]
         fn theorem_title_and_label_captured() {
-            let doc = parser::parse(r#"#theorem(kind: "corollary", title: "Pythagoras", label: "pyth")[a^2+b^2=c^2]"#).unwrap();
+            let doc = parser::parse(r#"#theorem(kind: "corollary", title: "Pythagoras", label: pyth)[a^2+b^2=c^2]"#).unwrap();
             let doc = lower_document(doc).expect("Document should lower");
 
             
@@ -513,7 +623,7 @@ mod tests {
 
         #[test]
         fn definition_term_and_label_captured() {
-            let doc = parser::parse(r#"#definition(term: "Group", label: "grp-def")[A set with an operation...]"#).unwrap();
+            let doc = parser::parse(r#"#definition(term: "Group", label: grp-def)[A set with an operation...]"#).unwrap();
             let doc = lower_document(doc).expect("Document should lower");
 
             match &doc.body[0] {

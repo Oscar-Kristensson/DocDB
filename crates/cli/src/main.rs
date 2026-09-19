@@ -88,15 +88,8 @@ mod tests {
     fn test_document_parsing() {
         let source = "#h2[Hello World]\nThis is an interesting document with a @referenceID and some #bold[bold text]";
 
-        println!("Tokenizing");
-        let tokens = parser::lexer::tokenize(source).unwrap();
-        parser::lexer::print_tokens(&tokens);
-        
-        println!("Whole parse");
-        let document = parser::parser::parse(source).unwrap();
-
-        println!("Document: {}", document.to_string());
-        
+        let _ = parser::lexer::tokenize(source).unwrap();
+        let _ = parser::parser::parse(source).unwrap();        
 
     }
 }
