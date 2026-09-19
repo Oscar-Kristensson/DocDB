@@ -40,9 +40,10 @@ impl Source {
 
 
 fn parse_book(path: &Path) -> Result<project::Book, CliError> {
-    let book = project::loader::load_book(path).unwrap(); // NOTE: Improve this, temporary
-
-    Ok(book)
+    match project::loader::load_book(path) {
+        Ok(b) => Ok(b),
+        Err(e) => Err(CliError::new(format!("Error occured during parsing: \n{}", e)))
+    }
 
 
 }

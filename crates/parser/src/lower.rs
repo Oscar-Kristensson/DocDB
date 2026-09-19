@@ -130,7 +130,7 @@ fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         ast::ParseError::new("#table requires a numeric 'columns' argument")
     })?;
 
-    if columns == 0 {
+    if columns <= 0 {
         return Err(ast::ParseError::new("#table 'columns' must be greater than 0"));
     }
 

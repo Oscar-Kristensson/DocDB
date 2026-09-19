@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 // ── Tunables ──────────────────────────────────────────────────────────────────
 
 /// How many top-level blocks go into each chunk file.
-const CHUNK_SIZE: usize = 50;
+const CHUNK_SIZE: usize = 80; // 80 chunks makes sure that chunks (at least in testing) stay below 64 kB
 
 /// Manifest schema version — bump when the on-disk format changes.
 const MANIFEST_VERSION: &str = "0.1.0";
