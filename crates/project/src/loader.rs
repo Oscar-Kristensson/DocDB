@@ -226,7 +226,7 @@ impl Default for BookIndex {
 /// Loads a single book from a folder: every `.kd` file listed in the 
 /// index.json file is parsed individually then merged in order and
 /// resolved once as a single document.
-fn load_book(book_dir: &Path) -> Result<generator::Book, LoaderError> {
+pub fn load_book(book_dir: &Path) -> Result<generator::Book, LoaderError> {
     let book_name = book_dir
         .file_name()
         .and_then(|n| n.to_str())

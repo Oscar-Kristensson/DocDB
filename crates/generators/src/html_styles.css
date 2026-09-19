@@ -80,7 +80,7 @@ p {
 }
 
 /* Lists */
-ul {
+ul, ol {
   margin-bottom: 1.5rem;
   padding-left: 1.25rem;
 }

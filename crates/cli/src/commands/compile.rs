@@ -23,6 +23,68 @@ pub fn command() -> Command {
 
 
 
+enum Source {
+    File(parser::registry::ResolvedDocument),
+    Book(project::Book),
+}
+
+impl Source {
+    fn document(&self) -> &parser::registry::ResolvedDocument {
+        match self {
+            Source::File(doc) => doc,
+            Source::Book(book) => book.document(),
+        }
+    }
+}
+
+
+
+fn parse_book(path: &Path) -> Result<project::Book, CliError> {
+    let book = project::loader::load_book(path).unwrap(); // NOTE: Improve this, temporary
+
+    Ok(book)
+
+
+}
+
+fn parse_file(path: &Path) -> Result<parser::registry::ResolvedDocument, CliError> {
+
+
+    let source = match fs::read_to_string(path) {
+        Ok(res) => res,
+        Err(e) => panic!("File loading failed: {}", e)
+    };
+
+
+    pretty_print::heading2("Parsing file");
+
+
+
+    let document = match parser::parser::parse(&source) {
+        Ok(doc) => doc,
+        Err(e) => {
+            return Err(CliError { message: format!("An error occured during parsing: {}", e.message) })
+        }
+    };
+
+
+
+
+    let document = match parser::lower::lower_document(document) {
+        Ok(doc) => doc,
+        Err(e) => {
+            return Err(CliError { message: format!("An error occured during function lowering: {}", e.message) })
+        }
+    };
+
+    
+    Ok(parser::semantic::resolve(document))
+ 
+}
+
+
+
+
 fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
     let path_str = cmd.positional(0).ok_or_else(|| CliError {
         message: "compile requires a file path, e.g. `docdb compile documents/file.db`".into(),
@@ -46,35 +108,17 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
     pretty_print::heading2("Loading file");
 
 
-
-    let source = match fs::read_to_string(path) {
-        Ok(res) => res,
-        Err(e) => panic!("File loading failed: {}", e)
-    };
-
-    
-    pretty_print::heading2("Parsing file");
-
-    let document = match parser::parser::parse(&source) {
-        Ok(doc) => doc,
-        Err(e) => {
-            return Err(CliError { message: format!("An error occured during parsing: {}", e.message) })
-        }
-    };
-
-
-    let document = match parser::lower::lower_document(document) {
-        Ok(doc) => doc,
-        Err(e) => {
-            return Err(CliError { message: format!("An error occured during function lowering: {}", e.message) })
-        }
-    };
-
-    
-    let resolved_document = parser::semantic::resolve(document);
-
-
     pretty_print::heading2("Generating output");
+
+
+    let source = if path.is_file() {
+        Source::File(parse_file(path)?)
+    } else {
+        println!("Parsing book {}", path.to_str().unwrap());
+        Source::Book(parse_book(path)?)
+    };
+
+    let resolved_document: &parser::registry::ResolvedDocument = source.document();
 
 
     let mut html_generator: Option<generators::html::HtmlGen> = None;
