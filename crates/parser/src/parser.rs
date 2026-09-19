@@ -1040,7 +1040,7 @@ mod tests {
     fn test_multiline_blocks_in_func_calls() {
         let doc = parse("#note[\nheads up\n]").unwrap();
         match &doc.body[0] {
-            ast::Block::FuncCall(fc) => {
+            ast::Block::FuncCall(_fc) => {
                 /*match &fc.body {
                     ast::Arg::Named { key, value: ast::Value::Ident(v) } => {
                         assert_eq!(key, "type");
