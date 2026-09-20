@@ -172,7 +172,7 @@ impl Lexer {
         let mut s = String::new();
         while let Some(mut ch) = self.peek() {
             // Stop at any special character
-            if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}'| '(' | ')' | ':' | ',' | '@' | '\n' | '$' | '-' | '+' | '`' ) {
+            if matches!(ch, '#' | '*' | '_' | '[' | ']' | '{' | '}'| '(' | ')' | ':' | ',' | '@' | '\n' | '$' | '`' ) {
                 break;
             }
 
