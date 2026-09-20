@@ -124,6 +124,10 @@ li p {
     border-left: 4px solid var(--accent-color2);
 }
 
+.concept {
+  font-style: italic;
+}
+
 /* Responsive view for mobile screens */
 @media (max-width: 840px) {
   body {
