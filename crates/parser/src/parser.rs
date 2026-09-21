@@ -1054,6 +1054,14 @@ mod tests {
     }
 
     #[test]
+    fn test_test() {
+        let doc = parse(r#"This is-a test"#).unwrap();
+        assert_eq!(doc.body, vec![ast::Block::Paragraph(
+            vec![ast::Inline::Text("This is-a test".to_string())]
+        )]);
+    }
+
+    #[test]
     fn test_parenthetical_prose_is_unaffected() {
         // A '(' not preceded by #Hash Ident should never enter function-call
         // arg tokenization, so quotes inside ordinary parens stay inert text.
