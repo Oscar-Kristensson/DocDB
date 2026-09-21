@@ -29,7 +29,7 @@ pub struct CliError {
 }
 
 impl CliError {
-    fn new(msg: impl Into<String>) -> Self {
+    pub fn new(msg: impl Into<String>) -> Self {
         CliError { message: msg.into() }
     }
 }
