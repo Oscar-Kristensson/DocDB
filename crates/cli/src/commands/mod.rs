@@ -8,3 +8,4 @@ pub mod compile;
 pub mod build;
 pub mod init;
 pub mod debug;
+pub mod info;
