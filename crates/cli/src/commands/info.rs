@@ -116,9 +116,8 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
 
     let book_stats = get_book_info(&path)
         .map_err(|e| CliError::new(format!("Error occured when getting book info: {}", e)))?;
-    println!("Book stats: \n {}", book_stats.get_printable_string());    
 
-    println!("Building finished");
+    println!("Book stats: \n {}", book_stats.get_printable_string());    
 
     Ok(())
 }
