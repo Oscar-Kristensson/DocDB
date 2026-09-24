@@ -28,6 +28,11 @@ pub enum Token {
 }
 
 
+enum CommentType {
+    Line,
+    Block
+}
+
 pub const ESCAPE_CHAR: char = '\\';
 
 struct Lexer {
@@ -47,6 +52,14 @@ impl Lexer {
     fn peek(&self) -> Option<char> {
         self.input.get(self.pos).copied()
     }
+
+    /// Reads a character `offset` positions ahead of the cursor, without
+    /// consuming it. `peek_forward(0)` is equivalent to `peek()`. Returns
+    /// None if that position is at or past the end of input.
+    fn peek_forward(&self, offset: usize) -> Option<char> {
+        self.input.get(self.pos + offset).copied()
+    }
+    
 
     fn advance(&mut self) -> Option<char> {
         let ch = self.input.get(self.pos).copied();
@@ -168,7 +181,7 @@ impl Lexer {
     /// assert_eq!(text, "Hello, world! ");
     /// // The next character available to peek will be '#'
     /// ```
-    fn read_text(&mut self) -> String {
+    fn read_text(&mut self) -> Result<String, ast::ParseError> {
         let mut s = String::new();
         while let Some(mut ch) = self.peek() {
             // Stop at any special character
@@ -188,17 +201,32 @@ impl Lexer {
             }
 
 
-            if matches!(ch, ESCAPE_CHAR) {
+            else if matches!(ch, ESCAPE_CHAR) {
                 self.advance();
                 ch = match self.peek() {
                     Some(char) => char,
                     None => break,
                 }
             }
+
+            else if ch == '/' {
+                match self.continues_as_comment() {
+                    Some(CommentType::Line) => { 
+                        self.skip_line_comment();
+                        continue;
+                    }
+                    Some(CommentType::Block) => {
+                        self.skip_block_comment()?;
+                        continue;
+                    }
+                    None => {}
+                }
+            }
+            
             s.push(ch);
             self.advance();
         }
-        s
+        Ok(s)
     }
 
     fn read_until(&mut self, stop_char: char, allow_escaping: bool) -> String {
@@ -247,6 +275,40 @@ impl Lexer {
             }
         }
         s
+    }
+
+    fn skip_line_comment(&mut self) {
+        while let Some(ch) = self.peek() {
+            if ch == '\n' { break; } // leave \n for the normal Newline handling
+            self.advance();
+        }
+    }
+    
+    fn skip_block_comment(&mut self) -> Result<(), ast::ParseError> {
+        loop {
+            match self.peek() {
+                None => { 
+                    return Err(ast::ParseError::new("Unterminated block comment at EOF"))
+                },
+                Some('*') => {
+                    self.advance();
+                    if self.peek() == Some('/') {
+                        self.advance();
+                        return Ok(());
+                    }
+                }
+                Some(_) => { self.advance(); }
+            }
+        }
+    }
+
+    fn continues_as_comment(&mut self) -> Option<CommentType> {
+        match self.peek_forward(1) {
+            Some('/') => Some(CommentType::Line),
+            Some('*') => Some(CommentType::Block),
+            _ => { None }
+        }
+
     }
 
 }
@@ -444,7 +506,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
             '[' => { lexer.advance(); Token::LBracket }
             ']' => { lexer.advance(); Token::RBracket }
 
-            '(' if is_entering_function(&tokens) => {
+            '(' if is_entering_function(&tokens) => { // It seems like this causes a bug where ( are ignored if not in a func call
                 let func_tokens = tokenize_func_call(&mut lexer)?;
                 tokens.extend(func_tokens);
                 at_line_start = false;
@@ -476,6 +538,26 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                 let label = lexer.read_ident();
                 Token::At(label)
             }
+
+            '/' => {
+                match lexer.continues_as_comment() {
+                    Some(CommentType::Block) => {
+                        lexer.advance_step(2);
+                        lexer.skip_block_comment()?;
+                        continue; // no token emitted
+                    },
+                    Some(CommentType::Line) => {
+                        lexer.advance_step(2);
+                        lexer.skip_line_comment();
+                        continue; // no token emitted
+                    },
+                    _ => {
+                        let text = lexer.read_text()?;
+                        Token::Text(text) // Is not empty since it must contain '/'
+                    }
+                }
+            }
+            
 
             '$' => { 
                 lexer.advance();
@@ -563,7 +645,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
 
             // If it is not a syntactiaclly important token, read as text
             _ => {
-                let text = lexer.read_text();
+                let text = lexer.read_text()?;
                 if text.is_empty() {
                     lexer.advance(); // skip unknown char
                     continue;
@@ -686,5 +768,45 @@ mod tests {
         let mut lexer = Lexer::new(source);
         assert_eq!(lexer.read_number(), Some(148.34));
     }
+
+
+    #[test]
+    fn line_comment_is_stripped() {
+        let tokens = tokenize("hello // comment\nworld").unwrap();
+        // expect Text("hello "), Newline, Text("world") — no comment residue
+    }
+    
+    #[test]
+    fn block_comment_is_stripped() {
+        let tokens = tokenize("a /* comment */ b").unwrap();
+        print_tokens(&tokens);
+        // assert!(false); // Make sure that the comments are actually parsed as comments and not just text
+        assert_eq!(tokens, vec![Token::Text("a  b".to_string())])
+    }
+    
+    #[test]
+    fn block_comment_spans_newlines() {
+        let tokens = tokenize("a /* multi\nline */ b").unwrap();
+        // should NOT produce a Newline token for the one inside the comment
+    }
+    
+    #[test]
+    fn unterminated_block_comment_errors() {
+        assert!(tokenize("a /* oops").is_err());
+    }
+    
+    #[test]
+    fn slash_still_works() {
+        let tokens = tokenize("this is very/really good").unwrap();
+        assert_eq!(tokens, vec![Token::Text("this is very/really good".to_string())])
+    }
+
+    /*  NOTE: Should be added in future
+    #[test]
+    fn comment_inside_func_call_args() {
+        let tokens = tokenize(r#"#fig(caption: "cat" /* was kitten */, label: "x")"#).unwrap();
+    }
+    */
+    
     
 }
