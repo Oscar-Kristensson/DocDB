@@ -512,6 +512,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ast::ParseError> {
                 at_line_start = false;
                 continue;
             }
+            '(' => { lexer.advance(); Token::LParen }
             ')' => { lexer.advance(); Token::RParen }
             '{' => { lexer.advance(); Token::LBrace }
             '}' => { lexer.advance(); Token::RBrace }
@@ -774,13 +775,12 @@ mod tests {
     fn line_comment_is_stripped() {
         let tokens = tokenize("hello // comment\nworld").unwrap();
         // expect Text("hello "), Newline, Text("world") — no comment residue
+        assert_eq!(tokens, vec![Token::Text("hello ".to_string()), Token::Newline, Token::Text("world".to_string())])
     }
     
     #[test]
     fn block_comment_is_stripped() {
         let tokens = tokenize("a /* comment */ b").unwrap();
-        print_tokens(&tokens);
-        // assert!(false); // Make sure that the comments are actually parsed as comments and not just text
         assert_eq!(tokens, vec![Token::Text("a  b".to_string())])
     }
     
@@ -788,6 +788,7 @@ mod tests {
     fn block_comment_spans_newlines() {
         let tokens = tokenize("a /* multi\nline */ b").unwrap();
         // should NOT produce a Newline token for the one inside the comment
+        assert_eq!(tokens, vec![Token::Text("a  b".to_string())]);
     }
     
     #[test]
@@ -799,6 +800,17 @@ mod tests {
     fn slash_still_works() {
         let tokens = tokenize("this is very/really good").unwrap();
         assert_eq!(tokens, vec![Token::Text("this is very/really good".to_string())])
+    }
+    
+    #[test]
+    fn parentheses_works() {
+        let tokens = tokenize("This is a (good) test").unwrap();
+        assert_eq!(tokens, [Token::Text("This is a ".to_string()), 
+            Token::LParen, 
+            Token::Text("good".to_string()), 
+            Token::RParen, 
+            Token::Text(" test".to_string())]
+        )
     }
 
     /*  NOTE: Should be added in future
