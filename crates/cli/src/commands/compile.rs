@@ -145,10 +145,13 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
     match output_path {
         Some(path) => {
             match fs::write(format!("{}.{}", path, format), output) {
-                Ok(_) => {},
+                Ok(_) => {
+                    println!("Wrote output to {}.{}", path, format);
+                },
                 Err(e) => return Err(CliError { message: e.to_string()})
             };
         }
+        // If no path ius specified, print to stdout
         None => {
             println!("Output: \n{}", output);
         }
