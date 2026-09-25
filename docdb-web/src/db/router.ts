@@ -1,5 +1,6 @@
-import { BASE_DB, isDBBookIndex, isDBChunk, type DBBookIndex, type DBChunk, type DBManifest } from "./struct";
+import { BASE_DB, isDBBookIndex, type DBBookIndex, type DBChunk, type DBManifest } from "./struct";
 import { isDBManifest } from "./struct";
+import { isDBChunk, validateChunk } from "./ast";
 
 export type Manifest = Record<string, string>; // label -> hash
 
@@ -32,10 +33,8 @@ export async function loadChunk(book: string, hash: string): Promise<DBChunk> {
     if (!res.ok) throw new Error(`chunk ${hash} not found`);
 
     const json = await res.json();
-
-
-    if (!isDBChunk(json)) throw new Error(`The chunk ${hash} for the book ${book} is not valid`);
-
+    
+    if (!validateChunk(json)) throw new Error(`The chunk ${hash} for the book ${book} is not valid`);
 
     return json;
 }
