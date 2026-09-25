@@ -1,5 +1,6 @@
 import { h, mount } from '../framework/component';
 import * as data from '../data'
+import { renderChunk } from './Block';
 
 
 function TestBlock(heading: string, text: string): HTMLElement {
@@ -38,7 +39,7 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore) : H
                 if (!unmountFunc) {
                     store.getChunk(book, chunkId).then(data => {
                         console.log("Got Data", data);
-                        unmountFunc = mount(() => TestBlock(`Chunk ${chunkId}`, String(data.blocks[0])), target);
+                        unmountFunc = mount(() => renderChunk(data), target);
                         requestAnimationFrame(() => requestAnimationFrame(() => {
                             target.style.minHeight = '';
                         }));

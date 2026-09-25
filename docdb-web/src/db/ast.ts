@@ -38,8 +38,8 @@ export const InlineNode: z.ZodType<any> = z.lazy(() =>
 export type TextInlineT = z.infer<typeof TextInline>;
 export type InlineMathInlineT = z.infer<typeof InlineMathInline>;
 export type RefInlineT = z.infer<typeof RefInline>;
-export type BoldInlineT = { type: "bold"; body: InlineNodeT[] };
-export type InlineNodeT =
+export type BoldInlineT = { type: "bold"; body: InlineNode[] };
+export type InlineNode =
   | TextInlineT
   | InlineMathInlineT
   | RefInlineT
@@ -181,7 +181,7 @@ export type ParagraphBlockT = z.infer<typeof ParagraphBlock>;
 export type BlockMathBlockT = z.infer<typeof BlockMathBlock>;
 export type CodeBlockT = z.infer<typeof CodeBlock>;
 export type FuncArgT = z.infer<typeof FuncArg>;
-export type TableCellT = { blocks: BlockNodeT[] };
+export type TableCellT = { blocks: BlockNode[] };
 export type TableRowT = { cells: TableCellT[] };
 export type TableBlockT = {
   type: "table";
@@ -191,7 +191,7 @@ export type TableBlockT = {
   label?: string | null;
   rows: TableRowT[];
 };
-export type ListItemT = { blocks: BlockNodeT[] };
+export type ListItemT = { blocks: BlockNode[] };
 export type ListBlockT = { type: "list"; ordered: boolean; items: ListItemT[] };
 export type ImageBlockT = z.infer<typeof ImageBlock>;
 export type TheoremBlockT = {
@@ -200,7 +200,7 @@ export type TheoremBlockT = {
   label?: string | null;
   kind: string;
   title: Record<string, unknown>[];
-  body: BlockNodeT[];
+  body: BlockNode[];
 };
 export type DefinitionBlockT = z.infer<typeof DefinitionBlock>;
 export type FuncCallBlockT = {
@@ -208,10 +208,10 @@ export type FuncCallBlockT = {
   id?: string | null;
   name: string;
   args: FuncArgT[];
-  body: BlockNodeT[];
+  body: BlockNode[];
 };
 
-export type BlockNodeT =
+export type BlockNode =
   | HeadingBlockT
   | ParagraphBlockT
   | BlockMathBlockT
@@ -223,13 +223,13 @@ export type BlockNodeT =
   | TheoremBlockT
   | DefinitionBlockT;
 
-export type DBChunkT = z.infer<typeof DBChunk>;
+export type DBChunk = z.infer<typeof DBChunk>;
 
 // --- Validation entry point ---
 
 export interface ChunkValidationResult {
   ok: boolean;
-  data?: DBChunkT;
+  data?: DBChunk;
   errors?: { path: string; message: string }[];
 }
 
@@ -260,6 +260,6 @@ export function validateChunk(json: unknown): ChunkValidationResult {
  * yes/no answer (e.g. quick guards). Prefer validateChunk() when you
  * want to know *why* something failed.
  */
-export function isDBChunk(data: unknown): data is DBChunkT {
+export function isDBChunk(data: unknown): data is DBChunk {
   return DBChunk.safeParse(data).success;
 }
