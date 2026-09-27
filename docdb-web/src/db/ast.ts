@@ -22,6 +22,12 @@ const RefInline = z.object({
   resolved: z.string(),
 });
 
+const ConceptInline = z.object({
+  type: z.literal("concept"),
+  body: z.string(),
+  id: nullableStr,
+});
+
 // BoldInline contains InlineNode -> recursive, needs z.lazy
 const BoldInline: z.ZodType<any> = z.lazy(() =>
   z.object({
@@ -32,17 +38,19 @@ const BoldInline: z.ZodType<any> = z.lazy(() =>
 
 // Recursive union -> use z.union (discriminatedUnion doesn't play well with z.lazy at the union level)
 export const InlineNode: z.ZodType<any> = z.lazy(() =>
-  z.union([TextInline, InlineMathInline, RefInline, BoldInline])
+  z.union([TextInline, InlineMathInline, RefInline, BoldInline, ConceptInline])
 );
 
 export type TextInlineT = z.infer<typeof TextInline>;
 export type InlineMathInlineT = z.infer<typeof InlineMathInline>;
 export type RefInlineT = z.infer<typeof RefInline>;
+export type ConceptInline = z.infer<typeof ConceptInline>;
 export type BoldInlineT = { type: "bold"; body: InlineNode[] };
 export type InlineNode =
   | TextInlineT
   | InlineMathInlineT
   | RefInlineT
+  | ConceptInline
   | BoldInlineT;
 
 // --- Block Elements ---

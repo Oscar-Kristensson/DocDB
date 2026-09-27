@@ -1,6 +1,6 @@
 import { BASE_DB, isDBBookIndex, type DBBookIndex, type DBChunk, type DBManifest } from "./struct";
 import { isDBManifest } from "./struct";
-import { isDBChunk, validateChunk } from "./ast";
+import { validateChunk } from "./ast";
 
 export type Manifest = Record<string, string>; // label -> hash
 

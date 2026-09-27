@@ -48,7 +48,10 @@ function renderInline(node: InlineNode): HTMLElement | string {
       return h('span', { class: 'math-inline' }, [node.content]);
     case 'ref': 
       return h('a', { href: `#${node.resolved ?? node.label}` }, [node.label]);
+    case 'concept':
+      return h('span', { class: 'concept'}, ["Test"])
     default: {
+      console.warn(`Node of type ${JSON.stringify(node)} is not supported`)
       const _exhaustive: never = node;
       return _exhaustive;
     }

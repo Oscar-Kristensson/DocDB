@@ -3,13 +3,6 @@ import * as data from '../data'
 import { renderChunk } from './Block';
 
 
-function TestBlock(heading: string, text: string): HTMLElement {
-    return h('p', { class: 'section-placeholder' }, [
-        h("h3", {}, [heading]), 
-        text
-    ]);
-}
-
 
 
 
