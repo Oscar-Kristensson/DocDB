@@ -40,11 +40,11 @@ export function App(): HTMLElement {
     const chunkStore: data.ChunkStore = data.createChunkStore(db.loadChunk);
     
     // Create the container element directly
-    const appElement = h('div', { class: "app" }, [
+    const appElement = h('div', { class: "document" }, [
         TestSection()
     ]) as HTMLElement;
 
-    const bookID: string = "Elkrets";
+    const bookID: string = "Envariabelsanalys";
     db.loadBookIndex(bookID)
         .then(index => {
             index.chunks.forEach(chunk => {
@@ -57,5 +57,5 @@ export function App(): HTMLElement {
             console.error("Error occurred!", e);
         });
 
-    return appElement;
+    return h('div', { class: "app" }, [appElement]);
 }

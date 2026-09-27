@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@types/katex": "^0.16.8",
     "jsdom": "^28.1.0",
     "typescript": "~6.0.2",
     "vite": "^8.2.0",
@@ -16,6 +17,7 @@
     "vitest": "^4.1.11"
   },
   "dependencies": {
+    "katex": "^0.18.9",
     "zod": "^4.6.5"
   }
 }

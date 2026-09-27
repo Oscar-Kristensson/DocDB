@@ -1,5 +1,5 @@
 import { type InlineNode, BlockNode, DBChunk } from "../db/ast";
-import { BlockMathView } from "./Math";
+import { InlineMath, BlockMath } from "./Math";
 
 // Adjust these imports/helpers as needed based on your project
 declare function renderMath(content: string, isBlock: boolean): Node | string;
@@ -45,7 +45,7 @@ function renderInline(node: InlineNode): HTMLElement | string {
     case 'bold': 
       return h('strong', {}, node.body.map(renderInline));
     case 'inline_math': 
-      return h('span', { class: 'math-inline' }, [node.content]);
+      return InlineMath(node);
     case 'ref': 
       return h('a', { href: `#${node.resolved ?? node.label}` }, [node.label]);
     case 'concept':
@@ -65,7 +65,7 @@ function renderBlock(block: BlockNode): HTMLElement {
     case 'paragraph':
       return h('p', {}, block.body.map(renderInline));
     case 'block_math':
-      return BlockMathView(block);
+      return BlockMath(block);
     case 'code_block':
       return h('pre', {}, [h('code', { class: `lang-${block.language}` }, [block.content])]);
     case 'image':
