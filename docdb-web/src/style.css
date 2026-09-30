@@ -1,5 +1,9 @@
 :root {
     --background-color: #fff;
+    --accent-color1: hsl(221, 83%, 53%);
+    --accent-color2: hsl(28, 83%, 53%);
+    --accent-light: hsl(221, 0%, 95%);
+    --radius: 8px;
 
 }
 
@@ -45,13 +49,18 @@ html, body {
 
 }
 
+h5 {
+    font-size: 16px;
+}
+
 .document p,
 .document .block-math,
 .document h1,
 .document h2,
 .document h3,
 .document h4,
-.document li,
+.document h5,
+.document ol,
 .document ul{
     max-width: 700px;
     width: 100%;
@@ -63,4 +72,19 @@ html, body {
     width: max-content;
     align-items: center;
     width: 100%;
+}
+
+
+.document .theorem {
+    background-color: var(--accent-light);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    --padding: 1rem;
+    padding: var(--padding);
+    margin: 1.5rem 0px;
+    max-width: calc(700px - var(--padding) * 2);
+    width: 100%;
+}
+
+.document .theorem {
+    border-left: 4px solid var(--accent-color1);
 }

@@ -1,8 +1,7 @@
 import { type InlineNode, BlockNode, DBChunk } from "../db/ast";
 import { InlineMath, BlockMath } from "./Math";
-
+import { Theorem } from "./Theorem"
 // Adjust these imports/helpers as needed based on your project
-declare function renderMath(content: string, isBlock: boolean): Node | string;
 declare function renderFuncCall(block: any): HTMLElement;
 
 export type Child = Node | string | null | undefined | Child[];
@@ -58,50 +57,48 @@ function renderInline(node: InlineNode): HTMLElement | string {
   }
 }
 
-function renderBlock(block: BlockNode): HTMLElement {
-  switch (block.type) {
-    case 'heading':
-      return h(`h${block.level}`, { id: block.id }, block.body.map(renderInline));
-    case 'paragraph':
-      return h('p', {}, block.body.map(renderInline));
-    case 'block_math':
-      return BlockMath(block);
-    case 'code_block':
-      return h('pre', {}, [h('code', { class: `lang-${block.language}` }, [block.content])]);
-    case 'image':
-      return h('figure', {}, [
-        h('img', { src: block.src }),
-        block.caption ? h('figcaption', {}, [block.caption]) : null,
-      ]);
-    case 'func_call':
-      return renderFuncCall(block);
-    case 'table':
-      return h('table', {}, block.rows.map(row =>
-        h('tr', {}, row.cells.map(cell => h('td', {}, cell.blocks.map(renderBlock))))
-      ));
-    case 'list':
-      return h(block.ordered ? 'ol' : 'ul', {}, block.items.map(item =>
-        h('li', {}, item.blocks.map(renderBlock))
-      ));
+export function renderBlock(block: BlockNode): HTMLElement {
+    switch (block.type) {
+        case 'heading':
+            return h(`h${block.level + 1}`, { id: block.id }, block.body.map(renderInline));
+        case 'paragraph':
+            return h('p', {}, block.body.map(renderInline));
+        case 'block_math':
+            return BlockMath(block);
+        case 'code_block':
+            return h('pre', {}, [h('code', { class: `lang-${block.language}` }, [block.content])]);
+        case 'image':
+            return h('figure', {}, [
+                h('img', { src: block.src }),
+                block.caption ? h('figcaption', {}, [block.caption]) : null,
+            ]);
+        case 'func_call':
+            return renderFuncCall(block);
+        case 'table':
+            return h('table', {}, block.rows.map(row =>
+                h('tr', {}, row.cells.map(cell => h('td', {}, cell.blocks.map(renderBlock))))
+            ));
+        case 'list':
+            return h(block.ordered ? 'ol' : 'ul', {}, block.items.map(item =>
+                h('li', {}, item.blocks.map(renderBlock))
+            ));
 
-    case 'theorem':
-        return h('div', { class: `admonition admonition-${block.type}`, id: block.id ?? undefined }, [
-            block.title ? h('strong', { class: 'admonition-term' }, ["Test"]) : null,
-        ])
+        case 'theorem':
+            return Theorem(block);
 
-    case 'definition':
-        return h('div', { class: `admonition admonition-${block.type}`, id: block.id ?? undefined }, [
-            block.term ? h('strong', { class: 'admonition-term' }, [block.term]) : null,
-            block.content ? h('p', {}, [block.content]) : null,
-        ]);
+        case 'definition':
+            return h('div', { class: `admonition admonition-${block.type}`, id: block.id ?? undefined }, [
+                block.term ? h('strong', { class: 'admonition-term' }, [block.term]) : null,
+                block.content ? h('p', {}, [block.content]) : null,
+            ]);
 
-    default: {
-      const _exhaustive: never = block;
-      return _exhaustive;
+        default: {
+            const _exhaustive: never = block;
+            return _exhaustive;
+        }
     }
-  }
 }
 
 export function renderChunk(chunk: DBChunk): HTMLElement {
-  return h('div', { class: 'chunk-content' }, chunk.blocks.map(renderBlock));
+    return h('div', { class: 'chunk-content' }, chunk.blocks.map(renderBlock));
 }
