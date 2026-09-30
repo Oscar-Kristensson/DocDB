@@ -226,7 +226,7 @@ pub struct Ref {
 pub struct FuncCall {
     pub name:   NodeId,
     pub args:   Vec<Arg>,           // positional or named arguments
-    pub bodies:   Option<Vec<Vec<Block>>>, // the [...] content blocks, if present
+    pub bodies: Option<Vec<Vec<Block>>>, // the [...] content blocks, if present
     pub id:     Option<NodeId>
 }
 

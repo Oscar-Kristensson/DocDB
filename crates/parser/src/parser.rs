@@ -703,7 +703,14 @@ impl Parser {
                 // value (string literal, number or bareword identifier)
                 let value = match self.advance() {
                     Some(lexer::Token::Str(v))   => ast::Value::Str(v.clone()),
-                    Some(lexer::Token::Ident(v)) => ast::Value::Ident(v.clone()),
+                    Some(lexer::Token::Ident(v)) => {
+                       match v.0.as_str() {
+                           "true"     => ast::Value::Bool(true),
+                           "false"    => ast::Value::Bool(false),
+                           _ => ast::Value::Ident(v.clone()),
+                       } 
+                        
+                    },
                     Some(lexer::Token::Number(f)) => {
                         if f.fract() == 0.0 {
                             // It has no decimal part -> convert to AST Int
