@@ -48,6 +48,25 @@ export default defineConfig({
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'manifest-cache' },
           },
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && url.pathname.endsWith('/index.json'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'manifest-cache',
+              plugins: [
+                {
+                  // Ensure non-200 responses are not cached
+                  cacheWillUpdate: async ({ response }) => {
+                    if (response && (response.status === 0 || response.status === 200)) {
+                      return response;
+                    }
+                    return null;
+                  },
+                },
+              ],
+            },
+          }
         ],
       },
     }),

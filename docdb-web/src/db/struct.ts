@@ -1,5 +1,3 @@
-import { isBlockNode } from "./ast";
-
 export const BASE = import.meta.env.BASE_URL;
 export const BASE_DB = `${BASE}db/`
 
@@ -68,11 +66,16 @@ export function isDBBookIndex(data: unknown): data is DBBookIndex {
 
     const candidate = data as Record<string, unknown>;
 
+    const descriptionIsValid = typeof candidate.description === "string" || candidate.description == null
+    if (!descriptionIsValid) {
+        return false;
+    }
+
+
     return (
         Array.isArray(candidate.chunks) &&
         candidate.chunks.every((item) => typeof item === "string") &&
         typeof candidate.course === "string" &&
-        typeof candidate.description === "string" &&
         typeof candidate.language === "string" &&
         typeof candidate.name === "string" &&
         typeof candidate.symbol_table === "object" &&
@@ -86,16 +89,23 @@ export function isDBBookIndex(data: unknown): data is DBBookIndex {
     );
 }
 
-
+/*
 export function isDBChunk(data: unknown): data is DBChunk {
     if (typeof data !== "object" || data === null) return false;
 
     const candidate = data as Record<string, unknown>;
 
+    if (!Array.isArray(candidate.blocks)) {
+        console.error("The chunk did not contain a blocks array");
+        return false;
+    }
+
+    if (!candidate.blocks.every(node => isBlockNode(node))) {
+        return false; // NOTE TEMPORARY TESTING
+    }
+
     return (
-        Array.isArray(candidate.blocks) &&
-        candidate.blocks.every(node => isBlockNode(node)) &&
         typeof candidate.index === "number" &&
         Number.isInteger(candidate.index)
     );
-}
+}*/

@@ -106,7 +106,7 @@ impl JsonGen {
                 json!({
                     "type":  "theorem",
                     "kind":  t.kind.display_name().to_lowercase(),
-                    "title": t.title,
+                    "title": t.title.as_ref().map(|ins| self.inlines_to_json(ins)),
                     "body":  body,
                     "id":    t.id.as_ref().map(|n| &n.0),
                     "label": t.label,

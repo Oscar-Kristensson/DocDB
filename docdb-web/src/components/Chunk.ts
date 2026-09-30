@@ -1,26 +1,16 @@
 import { h, mount } from '../framework/component';
-
-const words = ["Apis", "Bananer", "Många", "Roliga", "Äter"];
-function generateTestText() {
-    let text = "";
-    for (let i = 0; i < Math.floor(Math.random() * 1000); i++) {
-        text += words[Math.floor(Math.random() * 5)] + " ";
-    } 
-    return text;
-}
-function TestBlock(heading: string, text: string): HTMLElement {
-    return h('p', { class: 'section-placeholder' }, [
-        h("h3", {}, [heading]), 
-        text
-    ]);
-}
+import * as data from '../data'
+import { renderChunk } from './Block';
 
 
 
-export function Chunk() : HTMLElement {
+
+
+export function Chunk(book: string, chunkId: string, store: data.ChunkStore) : HTMLElement {
     const chunkContainer = h("div", { class: "chunk"}, []);
 
     let savedHeight: number = 0;
+    chunkContainer.style.minHeight = "100px";
 
     
     
@@ -32,8 +22,6 @@ export function Chunk() : HTMLElement {
 
     let unmountFunc: Function | null = null;
 
-    let text = generateTestText();
-
 
     const callback = (entries: IntersectionObserverEntry[], _observer: IntersectionObserver) => {
         entries.forEach(entry => {
@@ -42,7 +30,13 @@ export function Chunk() : HTMLElement {
             if (entry.isIntersecting) {
                 // Mount full component
                 if (!unmountFunc) {
-                    unmountFunc = mount(() => TestBlock("Block", text), target);
+                    store.getChunk(book, chunkId).then(data => {
+                        console.log("Got Data", data);
+                        unmountFunc = mount(() => renderChunk(data), target);
+                        requestAnimationFrame(() => requestAnimationFrame(() => {
+                            target.style.minHeight = '';
+                        }));
+                    });
                 }
                 
                 // Clear inline height lock once rendered so it can grow naturally if needed

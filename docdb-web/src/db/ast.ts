@@ -1,269 +1,273 @@
+import { z } from "zod";
+
+// --- Shared helpers ---
+
+const nullableStr = z.string().nullable().optional();
+
 // --- Inline Elements ---
 
-export interface TextInline {
-  type: "text";
-  value: string;
-}
+const TextInline = z.object({
+  type: z.literal("text"),
+  value: z.string(),
+});
 
-export interface InlineMathInline {
-  type: "inline_math";
-  content: string;
-}
+const InlineMathInline = z.object({
+  type: z.literal("inline_math"),
+  content: z.string(),
+});
 
-export interface RefInline {
-  type: "ref";
-  label: string;
-  resolved: string;
-}
+const RefInline = z.object({
+  type: z.literal("ref"),
+  label: z.string(),
+  resolved: z.string(),
+});
 
-export interface BoldInline {
-  type: "bold";
-  body: InlineNode[];
-}
+const ConceptInline = z.object({
+  type: z.literal("concept"),
+  body: z.string(),
+  id: nullableStr,
+});
 
+// BoldInline contains InlineNode -> recursive, needs z.lazy
+const BoldInline: z.ZodType<any> = z.lazy(() =>
+  z.object({
+    type: z.literal("bold"),
+    body: z.array(InlineNode),
+  })
+);
+
+// Recursive union -> use z.union (discriminatedUnion doesn't play well with z.lazy at the union level)
+export const InlineNode: z.ZodType<any> = z.lazy(() =>
+  z.union([TextInline, InlineMathInline, RefInline, BoldInline, ConceptInline])
+);
+
+export type TextInlineT = z.infer<typeof TextInline>;
+export type InlineMathInlineT = z.infer<typeof InlineMathInline>;
+export type RefInlineT = z.infer<typeof RefInline>;
+export type ConceptInline = z.infer<typeof ConceptInline>;
+export type BoldInlineT = { type: "bold"; body: InlineNode[] };
 export type InlineNode =
-  | TextInline
-  | InlineMathInline
-  | RefInline
-  | BoldInline;
+  | TextInlineT
+  | InlineMathInlineT
+  | RefInlineT
+  | ConceptInline
+  | BoldInlineT;
 
 // --- Block Elements ---
 
-export interface HeadingBlock {
-  type: "heading";
-  id?: string;
-  label?: string;
-  level: number;
-  body: InlineNode[];
-}
+const HeadingBlock = z.object({
+  type: z.literal("heading"),
+  id: nullableStr,
+  label: nullableStr,
+  level: z.number(),
+  body: z.array(InlineNode),
+});
 
-export interface ParagraphBlock {
-  type: "paragraph";
-  body: InlineNode[];
-}
+const ParagraphBlock = z.object({
+  type: z.literal("paragraph"),
+  body: z.array(InlineNode),
+});
 
-export interface BlockMathBlock {
-  type: "block_math";
-  id?: string;
-  label?: string;
-  content: string;
-}
+const BlockMathBlock = z.object({
+  type: z.literal("block_math"),
+  id: nullableStr,
+  label: nullableStr,
+  content: z.string(),
+});
 
-export interface FuncArg {
-  key: string;
-  kind: string;
-  value: { Str: string } | Record<string, unknown>;
-}
+const CodeBlock = z.object({
+  type: z.literal("code_block"),
+  language: z.string(),
+  content: z.string(),
+});
 
-export interface FuncCallBlock {
-  type: "func_call";
-  id?: string;
-  name: string;
-  args: FuncArg[];
-  body: BlockNode[];
-}
+const FuncArg = z.object({
+  key: z.string(),
+  kind: z.string(),
+  value: z.record(z.string(), z.unknown()),
+});
 
-export interface CodeBlock {
-  type: "code_block";
-  language: string;
-  content: string;
-}
+// FuncCallBlock contains BlockNode[] -> recursive
+const FuncCallBlock: z.ZodType<any> = z.lazy(() =>
+  z.object({
+    type: z.literal("func_call"),
+    id: nullableStr,
+    name: z.string(),
+    args: z.array(FuncArg),
+    body: z.array(BlockNode),
+  })
+);
 
-export interface TableCell {
-  blocks: BlockNode[];
-}
+const TableCell: z.ZodType<any> = z.lazy(() =>
+  z.object({ blocks: z.array(BlockNode) })
+);
 
-export interface TableRow {
-  cells: TableCell[];
-}
+const TableRow = z.object({ cells: z.array(TableCell) });
 
-export interface TableBlock {
+const TableBlock: z.ZodType<any> = z.lazy(() =>
+  z.object({
+    type: z.literal("table"),
+    columns: z.number(),
+    header_rows: z.number(),
+    id: nullableStr,
+    label: nullableStr,
+    rows: z.array(TableRow),
+  })
+);
+
+const ListItem: z.ZodType<any> = z.lazy(() =>
+  z.object({ blocks: z.array(BlockNode) })
+);
+
+const ListBlock: z.ZodType<any> = z.lazy(() =>
+  z.object({
+    type: z.literal("list"),
+    ordered: z.boolean(),
+    items: z.array(ListItem),
+  })
+);
+
+const ImageBlock = z.object({
+  type: z.literal("image"),
+  id: nullableStr,
+  src: z.string(),
+  caption: nullableStr,
+});
+
+// Theorem title parts are externally-tagged enums, e.g. { Text: "..." }.
+// Anything object-shaped is accepted, mirroring the old isTheoremTitlePart guard.
+const TheoremTitlePart = z.record(z.string(), z.unknown());
+
+const TheoremBlock: z.ZodType<any> = z.lazy(() =>
+  z.object({
+    type: z.literal("theorem"),
+    id: nullableStr,
+    label: nullableStr,
+    kind: z.string(),
+    title: z.array(TheoremTitlePart),
+    body: z.array(BlockNode),
+  })
+);
+
+// Definition block: the type that was missing and broke validation on the
+// "Elkrets" chunk. Shape currently mirrors what's actually seen in data
+// (a block_math-shaped node tagged as "definition") - tighten this once the
+// upstream generator is fixed to emit a real term/definition shape.
+const DefinitionBlock = z.object({
+  type: z.literal("definition"),
+  id: nullableStr,
+  label: nullableStr,
+  term: nullableStr,
+  content: z.string().optional(),
+});
+
+// Recursive union -> use z.union, not discriminatedUnion (see note below)
+export const BlockNode: z.ZodType<any> = z.lazy(() =>
+  z.union([
+    HeadingBlock,
+    ParagraphBlock,
+    BlockMathBlock,
+    FuncCallBlock,
+    CodeBlock,
+    TableBlock,
+    ListBlock,
+    ImageBlock,
+    TheoremBlock,
+    DefinitionBlock,
+  ])
+);
+
+export const DBChunk = z.object({
+  blocks: z.array(BlockNode),
+  index: z.number(),
+});
+
+// --- Derived TS types (no more hand-written interfaces to keep in sync) ---
+
+export type HeadingBlockT = z.infer<typeof HeadingBlock>;
+export type ParagraphBlockT = z.infer<typeof ParagraphBlock>;
+export type BlockMathBlockT = z.infer<typeof BlockMathBlock>;
+export type CodeBlockT = z.infer<typeof CodeBlock>;
+export type FuncArgT = z.infer<typeof FuncArg>;
+export type TableCellT = { blocks: BlockNode[] };
+export type TableRowT = { cells: TableCellT[] };
+export type TableBlockT = {
   type: "table";
   columns: number;
   header_rows: number;
   id?: string | null;
   label?: string | null;
-  rows: TableRow[];
-}
-
-export interface ListItem {
-  blocks: BlockNode[];
-}
-
-export interface ListBlock {
-  type: "list";
-  ordered: boolean;
-  items: ListItem[];
-}
+  rows: TableRowT[];
+};
+export type ListItemT = { blocks: BlockNode[] };
+export type ListBlockT = { type: "list"; ordered: boolean; items: ListItemT[] };
+export type ImageBlockT = z.infer<typeof ImageBlock>;
+export type TheoremBlockT = {
+  type: "theorem";
+  id?: string | null;
+  label?: string | null;
+  kind: string;
+  title: Record<string, unknown>[];
+  body: BlockNode[];
+};
+export type DefinitionBlockT = z.infer<typeof DefinitionBlock>;
+export type FuncCallBlockT = {
+  type: "func_call";
+  id?: string | null;
+  name: string;
+  args: FuncArgT[];
+  body: BlockNode[];
+};
 
 export type BlockNode =
-  | HeadingBlock
-  | ParagraphBlock
-  | BlockMathBlock
-  | FuncCallBlock
-  | CodeBlock
-  | TableBlock
-  | ListBlock;
+  | HeadingBlockT
+  | ParagraphBlockT
+  | BlockMathBlockT
+  | FuncCallBlockT
+  | CodeBlockT
+  | TableBlockT
+  | ListBlockT
+  | ImageBlockT
+  | TheoremBlockT
+  | DefinitionBlockT;
 
+export type DBChunk = z.infer<typeof DBChunk>;
 
+// --- Validation entry point ---
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-function isObject(data: unknown): data is Record<string, unknown> {
-    return typeof data === "object" && data !== null;
+export interface ChunkValidationResult {
+  ok: boolean;
+  data?: DBChunk;
+  errors?: { path: string; message: string }[];
 }
 
-// --- Inline Node Validators ---
+/**
+ * Validates a raw parsed-JSON value against the DBChunk schema.
+ * Replaces the old boolean isDBChunk() guard - use this instead, since it
+ * reports exactly which block/path failed and why, rather than a flat
+ * "is not valid" with no further information.
+ */
+export function validateChunk(json: unknown): ChunkValidationResult {
+  const result = DBChunk.safeParse(json);
 
-export function isTextInline(data: unknown): data is TextInline {
-    return isObject(data) && data.type === "text" && typeof data.value === "string";
+  if (result.success) {
+    return { ok: true, data: result.data };
+  }
+
+  return {
+    ok: false,
+    errors: result.error.issues.map((issue) => ({
+      path: issue.path.join("."),
+      message: issue.message,
+    })),
+  };
 }
 
-export function isInlineMathInline(data: unknown): data is InlineMathInline {
-    return isObject(data) && data.type === "inline_math" && typeof data.content === "string";
-}
-
-export function isRefInline(data: unknown): data is RefInline {
-    return (
-        isObject(data) &&
-        data.type === "ref" &&
-        typeof data.label === "string" &&
-        typeof data.resolved === "string"
-    );
-}
-
-export function isBoldInline(data: unknown): data is BoldInline {
-    return (
-        isObject(data) &&
-        data.type === "bold" &&
-        Array.isArray(data.body) &&
-        data.body.every(isInlineNode)
-    );
-}
-
-export function isInlineNode(data: unknown): data is InlineNode {
-    return isTextInline(data) || isInlineMathInline(data) || isRefInline(data) || isBoldInline(data);
-}
-
-// --- Block Node Validators ---
-
-export function isHeadingBlock(data: unknown): data is HeadingBlock {
-    if (!isObject(data) || data.type !== "heading") return false;
-    if (typeof data.level !== "number") return false;
-    if (!Array.isArray(data.body) || !data.body.every(isInlineNode)) return false;
-    if (data.id !== undefined && typeof data.id !== "string") return false;
-    if (data.label !== undefined && typeof data.label !== "string") return false;
-    return true;
-}
-
-export function isParagraphBlock(data: unknown): data is ParagraphBlock {
-    return (
-        isObject(data) &&
-        data.type === "paragraph" &&
-        Array.isArray(data.body) &&
-        data.body.every(isInlineNode)
-    );
-}
-
-export function isBlockMathBlock(data: unknown): data is BlockMathBlock {
-    if (!isObject(data) || data.type !== "block_math") return false;
-    if (typeof data.content !== "string") return false;
-    if (data.id !== undefined && typeof data.id !== "string") return false;
-    if (data.label !== undefined && typeof data.label !== "string") return false;
-    return true;
-}
-
-export function isCodeBlock(data: unknown): data is CodeBlock {
-    return (
-        isObject(data) &&
-        data.type === "code_block" &&
-        typeof data.language === "string" &&
-        typeof data.content === "string"
-    );
-}
-
-export function isFuncArg(data: unknown): data is FuncArg {
-    return (
-        isObject(data) &&
-        typeof data.key === "string" &&
-        typeof data.kind === "string" &&
-        isObject(data.value)
-    );
-}
-
-export function isFuncCallBlock(data: unknown): data is FuncCallBlock {
-    if (!isObject(data) || data.type !== "func_call") return false;
-    if (typeof data.name !== "string") return false;
-    if (data.id !== undefined && typeof data.id !== "string") return false;
-    if (!Array.isArray(data.args) || !data.args.every(isFuncArg)) return false;
-    return Array.isArray(data.body) && data.body.every(isBlockNode);
-}
-
-export function isTableCell(data: unknown): data is TableCell {
-    return isObject(data) && Array.isArray(data.blocks) && data.blocks.every(isBlockNode);
-}
-
-export function isTableRow(data: unknown): data is TableRow {
-    return isObject(data) && Array.isArray(data.cells) && data.cells.every(isTableCell);
-}
-
-export function isTableBlock(data: unknown): data is TableBlock {
-    if (!isObject(data) || data.type !== "table") return false;
-    if (typeof data.columns !== "number" || typeof data.header_rows !== "number") return false;
-    if (data.id !== undefined && data.id !== null && typeof data.id !== "string") return false;
-    if (data.label !== undefined && data.label !== null && typeof data.label !== "string") return false;
-    return Array.isArray(data.rows) && data.rows.every(isTableRow);
-}
-
-export function isListItem(data: unknown): data is ListItem {
-    return isObject(data) && Array.isArray(data.blocks) && data.blocks.every(isBlockNode);
-}
-
-export function isListBlock(data: unknown): data is ListBlock {
-    return (
-        isObject(data) &&
-        data.type === "list" &&
-        typeof data.ordered === "boolean" &&
-        Array.isArray(data.items) &&
-        data.items.every(isListItem)
-    );
-}
-
-export function isBlockNode(data: unknown): data is BlockNode {
-    if (!isObject(data) || typeof data.type !== "string") return false;
-    switch (data.type) {
-        case "heading": return isHeadingBlock(data);
-        case "paragraph": return isParagraphBlock(data);
-        case "block_math": return isBlockMathBlock(data);
-        case "func_call": return isFuncCallBlock(data);
-        case "code_block": return isCodeBlock(data);
-        case "table": return isTableBlock(data);
-        case "list": return isListBlock(data);
-        default: return false;
-    }
+/**
+ * Boolean convenience wrapper, kept for call sites that only need a
+ * yes/no answer (e.g. quick guards). Prefer validateChunk() when you
+ * want to know *why* something failed.
+ */
+export function isDBChunk(data: unknown): data is DBChunk {
+  return DBChunk.safeParse(data).success;
 }
