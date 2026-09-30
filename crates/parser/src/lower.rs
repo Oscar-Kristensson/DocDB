@@ -68,6 +68,7 @@ fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
         ast::Block::FuncCall(fc) if fc.name.0 == "theorem" => lower_theorem(fc),
         ast::Block::FuncCall(fc) if fc.name.0 == "definition" => lower_definition(fc),
         ast::Block::FuncCall(fc) if fc.name.0 == "note" => lower_note(fc),
+        ast::Block::FuncCall(fc) if fc.name.0 == "list" => lower_list_func(fc),
 
 
         
@@ -232,6 +233,35 @@ fn parse_theorem_kind(s: &str) -> Result<ast::TheoremKind, ast::ParseError> {
 }
 
 
+
+/// Lowers a `#list(ordered: true)[item one][item two][item three]` FuncCall
+/// into `Block::List`.
+///
+/// This exists alongside the native `- `/`+ ` list syntax (still handled by
+/// `lower_list` below) as an alternative, explicit way to write a list —
+/// useful when a list item needs to itself contain a `#table`/`#theorem`/
+/// multi-block body that's awkward to express with the line-based `- `
+/// syntax, or when the list is being generated/templated rather than
+/// hand-written.
+///
+/// Each `[...]` body group the parser collected in `fc.bodies` becomes one
+/// item verbatim — no reshaping into fixed-width rows the way `#table`
+/// does, since a list has no "columns" concept. `ordered` defaults to
+/// `false` (unordered), matching `- ` being the more common native form.
+fn lower_list_func(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    let ordered = find_bool_arg(&fc.args, "ordered").unwrap_or(false);
+
+    let items: Vec<Vec<ast::Block>> = match fc.bodies {
+        Some(b) => lower_bodies(b)?,
+        None => return Err(ast::ParseError::new("#list must take in content blocks")),
+    };
+
+    if items.is_empty() {
+        return Err(ast::ParseError::new("#list has no items"));
+    }
+
+    Ok(ast::Block::List(ast::List { ordered, items }))
+}
 
 
 
@@ -407,6 +437,13 @@ fn lower_inline(inline: ast::Inline) -> Result<ast::Inline, ast::ParseError> {
 fn find_int_arg(args: &[ast::Arg], key: &str) -> Option<usize> {
     args.iter().find_map(|a| match a {
         ast::Arg::Named { key: k, value: ast::Value::Int(n) } if k == key => Some(*n as usize),
+        _ => None,
+    })
+}
+
+fn find_bool_arg(args: &[ast::Arg], key: &str) -> Option<bool> {
+    args.iter().find_map(|a| match a {
+        ast::Arg::Named { key: k, value: ast::Value::Bool(b) } if k == key => Some(*b),
         _ => None,
     })
 }
@@ -655,6 +692,128 @@ mod tests {
 
             assert!(result.is_err());
             assert!(result.unwrap_err().message.contains("requires a body"));
+        }
+
+        #[test]
+        fn test_find_bool_arg_1() {
+            let arguments = vec![ast::Arg::Named { key: "ordered".to_string(), value: ast::Value::Bool(true)} ];
+            match find_bool_arg(&arguments, "ordered") {
+                Some(b) => assert!(b),
+                None => panic!("Expected to find ordered argument. The argument is present in the test"),
+            }
+            
+        }
+
+
+        #[cfg(test)]
+        mod list_func_tests {
+            use super::*;
+        
+            #[test]
+            fn list_func_lowers_items_from_bracket_groups() {
+                let doc = parser::parse("#list[first][second][third]").unwrap();
+                let doc = lower_document(doc).expect("Document should lower");
+        
+                assert_eq!(doc.body.len(), 1);
+                match &doc.body[0] {
+                    ast::Block::List(l) => {
+                        assert_eq!(l.items.len(), 3);
+                        assert!(!l.ordered, "should default to unordered");
+                    }
+                    other => panic!("expected List, got {:?}", other),
+                }
+            }
+        
+            #[test]
+            fn list_func_defaults_to_unordered() {
+                let doc = parser::parse("#list[a][b]").unwrap();
+                let doc = lower_document(doc).expect("Document should lower");
+        
+                match &doc.body[0] {
+                    ast::Block::List(l) => assert!(!l.ordered),
+                    other => panic!("expected List, got {:?}", other),
+                }
+            }
+        
+            #[test]
+            fn list_func_ordered_true_is_read() {
+                let doc = parser::parse("#list(ordered: true)[a][b]").unwrap();
+                let doc = lower_document(doc).expect("Document should lower");
+        
+                match &doc.body[0] {
+                    ast::Block::List(l) => assert!(l.ordered),
+                    other => panic!("expected List, got {:?}", other),
+                }
+            }
+        
+            #[test]
+            fn list_func_ordered_false_is_explicit() {
+                let doc = parser::parse("#list(ordered: false)[a][b]").unwrap();
+                let doc = lower_document(doc).expect("Document should lower");
+        
+                match &doc.body[0] {
+                    ast::Block::List(l) => assert!(!l.ordered),
+                    other => panic!("expected List, got {:?}", other),
+                }
+            }
+        
+            #[test]
+            fn list_func_item_content_is_preserved() {
+                let doc = parser::parse("#list[first item][second item]").unwrap();
+                let doc = lower_document(doc).expect("Document should lower");
+        
+                match &doc.body[0] {
+                    ast::Block::List(l) => {
+                        match &l.items[0][0] {
+                            ast::Block::Paragraph(inlines) => {
+                                assert!(matches!(&inlines[0], ast::Inline::Text(t) if t == "first item"));
+                            }
+                            other => panic!("expected paragraph in item, got {:?}", other),
+                        }
+                    }
+                    other => panic!("expected List, got {:?}", other),
+                }
+            }
+        
+            #[test]
+            fn list_func_item_can_contain_nested_construct() {
+                // A #table nested inside a #list item should still be lowered,
+                // proving lower_list_func routes each item through lower_bodies
+                // rather than taking the raw blocks verbatim.
+                let doc = parser::parse("#list[#table(columns: 2)[a][b][c][d]]").unwrap();
+                let doc = lower_document(doc).expect("Document should lower");
+        
+                match &doc.body[0] {
+                    ast::Block::List(l) => match &l.items[0][0] {
+                        ast::Block::Table(t) => {
+                            assert_eq!(t.columns, 2);
+                            assert_eq!(t.rows.len(), 2);
+                        }
+                        other => panic!("expected Table nested in list item, got {:?}", other),
+                    },
+                    other => panic!("expected List, got {:?}", other),
+                }
+            }
+        
+            #[test]
+            fn list_func_no_bodies_is_an_error() {
+                let doc = parser::parse("#list").unwrap();
+                let err = lower_document(doc).unwrap_err();
+                assert!(err.message.contains("must take in content blocks"));
+            }
+        
+            #[test]
+            fn native_list_syntax_still_works_unchanged() {
+                // Sanity check that adding #list didn't disturb the native `- `
+                // dispatch in lower_block, which still routes through lower_list.
+                let doc = parser::parse("- a\n- b").unwrap();
+                let doc = lower_document(doc).expect("Document should lower");
+        
+                match &doc.body[0] {
+                    ast::Block::List(l) => assert_eq!(l.items.len(), 2),
+                    other => panic!("expected List, got {:?}", other),
+                }
+            }
         }
     }
 
