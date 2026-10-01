@@ -2,6 +2,7 @@ use crate::ast::NodeId;
 use crate::ast::{self, DocDBError};
 use crate::registry;
 use std::collections::HashMap;
+use uuid::Uuid;
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Resolver
@@ -68,8 +69,22 @@ impl Resolver {
                     h.label = Some(label);
                 }
 
-                ast::Block::Definition(def) => self.collect_symbols(&mut def.body),
-                ast::Block::Theorem(th) => self.collect_symbols(&mut th.body),
+                ast::Block::Definition(def) => {
+                    let id = self.fresh_id();
+                    let label = def.label.take().unwrap_or_else(|| NodeId::new(&Uuid::new_v4().to_string()));
+                    self.insert_symbol(label.clone(), id.clone());
+                    def.id = Some(id);
+                    def.label = Some(label);
+                    self.collect_symbols(&mut def.body)
+                },
+                ast::Block::Theorem(th) => { 
+                    let id = self.fresh_id();
+                    let label = th.label.take().unwrap_or_else(|| NodeId::new(&Uuid::new_v4().to_string()));
+                    self.insert_symbol(label.clone(), id.clone());
+                    th.id = Some(id);
+                    th.label = Some(label);
+                    self.collect_symbols(&mut th.body)
+                },
                 ast::Block::Note(note) => self.collect_symbols(&mut note.body),
 
                 ast::Block::FuncCall(fc) => {

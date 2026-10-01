@@ -63,38 +63,8 @@ fn lower_blocks(blocks: Vec<ast::Block>) -> Result<Vec<ast::Block>, ast::ParseEr
 
 fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
     match block {
-        ast::Block::FuncCall(fc) if fc.name.0 == "table" => lower_table(fc),
-        ast::Block::FuncCall(fc) if fc.name.0 == "figure_img" => lower_figure_img(fc),
-        ast::Block::FuncCall(fc) if fc.name.0 == "theorem" => lower_theorem(fc),
-        ast::Block::FuncCall(fc) if fc.name.0 == "definition" => lower_definition(fc),
-        ast::Block::FuncCall(fc) if fc.name.0 == "note" => lower_note(fc),
-        ast::Block::FuncCall(fc) if fc.name.0 == "list" => lower_list_func(fc),
+        ast::Block::FuncCall(fc) => lower_func_call(fc),
 
-
-        
-        // "concept" is an inline node (ast::Inline::Concept), not a block —
-        // a bare `#concept[...]` sitting on its own line still needs to
-        // lower to *something* Block-shaped, so wrap the lowered inline in
-        // a single-element Paragraph rather than special-casing "concept
-        // used at block level" as an error. NOTE: This likely results in a block
-        // level concept node, which is a bug
-        ast::Block::FuncCall(fc) if fc.name.0 == "concept" => {
-            let inline = lower_concept(fc)?;
-            Ok(ast::Block::Paragraph(vec![inline]))
-        }
-
-        // Recurse into any other func call's body — a #table can appear
-        // nested inside e.g. a #note[...] body, not just at top level.
-        ast::Block::FuncCall(ast::FuncCall { name, args, bodies, id }) => {
-            let bodies: Option<Vec<Vec<ast::Block>>> = match bodies {
-                Some(b) => Some(lower_bodies(b)?),
-                None => None,
-            };
-
-            Ok(ast::Block::FuncCall(ast::FuncCall { name, args, bodies, id }))
-        }
-
-        // Recurse into list items for the same reason.
         ast::Block::List(ast::List { ordered, items }) => {
             let items = items
                 .into_iter()
@@ -103,25 +73,44 @@ fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
             Ok(ast::Block::List(ast::List { ordered, items }))
         }
 
-        // NEW: walk into paragraph/heading inline content so inline func
-        // calls (currently just #concept) actually get lowered. Without
-        // these arms, `#concept[...]` used mid-sentence — the normal case —
-        // would silently fall through the `other` catch-all as a plain,
-        // un-lowered Inline::FuncCall.
-        ast::Block::Paragraph(inlines) => {
-            Ok(ast::Block::Paragraph(lower_inlines(inlines)?))
-        }
-        ast::Block::Heading(h) => {
-            Ok(ast::Block::Heading(ast::Heading {
-                body: lower_inlines(h.body)?,
-                ..h
-            }))
-        }
-        
+        ast::Block::Paragraph(inlines) => Ok(ast::Block::Paragraph(lower_inlines(inlines)?)),
+
+        ast::Block::Heading(h) => Ok(ast::Block::Heading(ast::Heading {
+            body: lower_inlines(h.body)?,
+            ..h
+        })),
 
         other => Ok(other),
     }
 }
+
+fn lower_func_call(mut fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    // Lower children first, so every lower_xxx below sees an already-lowered body.
+    // If future functions do need to have the raw content, add an exception list 
+    // above this
+
+    fc.bodies = match fc.bodies.take() {
+        Some(b) => Some(lower_bodies(b)?),
+        None => None,
+    };
+
+    match fc.name.0.as_str() {
+        "table"      => lower_table(fc),
+        "figure_img" => lower_figure_img(fc),
+        "theorem"    => lower_theorem(fc),
+        "definition" => lower_definition(fc),
+        "note"       => lower_note(fc),
+        "list"       => lower_list_func(fc),
+        "concept" => {
+            let inline = lower_concept(fc)?;
+            Ok(ast::Block::Paragraph(vec![inline]))
+        }
+        _ => Ok(ast::Block::FuncCall(fc)),
+    }
+}
+
+
+
 
 /// Reshapes a `#table` FuncCall's flat `body: Vec<Block>` (one entry per
 /// `[...]` group the parser read) into `columns`-wide rows, validating the
@@ -145,7 +134,7 @@ fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     // lowered.
 
     let cells: Vec<Vec<ast::Block>> = match fc.bodies {
-        Some(b) => lower_bodies(b)?,
+        Some(b) => b,
         None => return Err(ast::ParseError::new("#table must take in content blocks")),
     };
 
@@ -301,12 +290,13 @@ fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     };
 
     let label = find_ident_arg(&fc.args, "label");
+    
 
     Ok(ast::Block::Theorem(ast::Theorem {
         kind,
         title,
         body,
-        id: None,
+        id: None, // filled in by semantic pass
         label,
     }))
 }
@@ -340,7 +330,7 @@ fn lower_definition(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     Ok(ast::Block::Definition(ast::Definition {
         term,
         body,
-        id: None,
+        id: None, // filled in by semantic pass
         label: label,
     }))
 }
@@ -396,24 +386,21 @@ fn lower_inlines(inlines: Vec<ast::Inline>) -> Result<Vec<ast::Inline>, ast::Par
 
 fn lower_inline(inline: ast::Inline) -> Result<ast::Inline, ast::ParseError> {
     match inline {
-        ast::Inline::FuncCall(fc) if fc.name.0 == "concept" => lower_concept(fc),
-
-        // Any other inline func call: not a recognized special form, but
-        // still needs its body blocks recursed into (e.g. a #table hiding
-        // inside an inline #note[...]).
-        ast::Inline::FuncCall(ast::FuncCall { name, args, bodies, id }) => {
-            let bodies: Option<Vec<Vec<ast::Block>>> = match bodies {
+        ast::Inline::FuncCall(mut fc) => {
+            fc.bodies = match fc.bodies.take() {
                 Some(b) => Some(lower_bodies(b)?),
                 None => None,
             };
-            Ok(ast::Inline::FuncCall(ast::FuncCall { name, args, bodies, id }))
+
+            match fc.name.0.as_str() {
+                "concept" => lower_concept(fc),
+                _ => Ok(ast::Inline::FuncCall(fc)),
+            }
         }
 
         ast::Inline::Bold(inner) => Ok(ast::Inline::Bold(lower_inlines(inner)?)),
         ast::Inline::Italic(inner) => Ok(ast::Inline::Italic(lower_inlines(inner)?)),
 
-        // Text, Code, InlineMath, Ref, Concept (already lowered) — leaf
-        // nodes with nothing further to walk into.
         other => Ok(other),
     }
 }

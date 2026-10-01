@@ -204,15 +204,11 @@ impl Parser {
                         let fc = self.parse_func_call()?;
             
                         match self.peek() {
-                            // Nothing (or a newline) follows the closing `]` → this
-                            // call really is alone on its line, keep it as a block.
-                            None | Some(lexer::Token::Newline) => {
+                            // Alone on its line, at EOF, or directly followed by the `]` that
+                            // closes the enclosing content block → keep it as a block.
+                            None | Some(lexer::Token::Newline) | Some(lexer::Token::RBracket) => {
                                 Ok(ast::Block::FuncCall(fc))
                             }
-                            // Something else trails on the same line → this was never
-                            // a standalone block, it's inline content inside a
-                            // paragraph. Rewind and reparse the whole line as a
-                            // paragraph, which will hand the `#` off to parse_inline.
                             _ => {
                                 self.pos = start;
                                 self.parse_paragraph()

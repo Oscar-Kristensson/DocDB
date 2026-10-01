@@ -158,6 +158,7 @@ impl TheoremKind {
     }
 }
 
+
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Theorem {
     pub kind:  TheoremKind,
