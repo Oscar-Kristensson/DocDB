@@ -6,6 +6,7 @@
   --text-secondary: hsl(215, 0%, 0%);
   --accent-color1: hsl(221, 83%, 53%);
   --accent-color2: hsl(28, 83%, 53%);
+  --accent-color3: hsl(250, 100%, 40%);
   --accent-light: hsl(221, 0%, 95%);
   --border-color: #e2e8f0;
   --radius: 8px;
@@ -109,7 +110,8 @@ li p {
 }
 
 .theorem,
-.definition {
+.definition,
+.deep-dive {
     background-color: var(--accent-light);
     border-radius: 0 var(--radius) var(--radius) 0;
     padding: 1rem;
@@ -122,6 +124,10 @@ li p {
 
 .definition {
     border-left: 4px solid var(--accent-color2);
+}
+
+.deep-dive {
+    border-left: 4px solid var(--accent-color3);
 }
 
 .concept {

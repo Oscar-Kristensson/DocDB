@@ -412,11 +412,11 @@ impl HtmlGen {
         // role `title` does for theorems.
 
         let heading_text = match &dd.title {
-            Some(term) => format!("Definition ({})", escape_text(&self.inlines_to_html(term))),
-            None => "Definition".to_string(),
+            Some(term) => format!("Deep Dive ({})", escape_text(&self.inlines_to_html(term))),
+            None => "Deep Dive".to_string(),
         };
 
-        let open_tag = format!("<div class=\"definition\"{id}>", id = id_attr);
+        let open_tag = format!("<div class=\"deep-dive\"{id}>", id = id_attr);
 
         format!(
             "{open}\n{heading}\n{body}\n{close}",
