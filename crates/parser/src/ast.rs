@@ -177,7 +177,7 @@ impl EnvType {
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct EnvCommon {
-    pub body:  Vec<Block>,
+    pub body:  Vec<Block>,         // the parser expects this to be the only body 
     pub id:    Option<NodeId>,     // assigned by semantic pass
     pub label: Option<NodeId>,     // explicit or auto-slug
     #[serde(flatten)]
