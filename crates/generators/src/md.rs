@@ -1,4 +1,5 @@
 
+
 pub struct MarkdownGen;
 
 impl MarkdownGen {
@@ -21,8 +22,7 @@ impl MarkdownGen {
             parser::ast::Block::FuncCall(fc)       => self.emit_func_call_block(fc),
             parser::ast::Block::BlockMath(bm)          => self.emit_block_math(bm),
             parser::ast::Block::Image(img)            => self.emit_image(img),
-            parser::ast::Block::Theorem(t)          => self.emit_theorem(t),    // ← new
-            parser::ast::Block::Definition(d)    => self.emit_definition(d), // ← new
+            parser::ast::Block::EnvCommon(e)      => self.emit_env(e),    // ← new
             parser::ast::Block::Note(note)    => self.emit_note(note), // ← new
         }
     }
@@ -106,6 +106,28 @@ impl MarkdownGen {
         lines.join("\n")
     }
 
+    fn emit_env(&mut self, e: &parser::ast::EnvCommon) -> String {
+        let body: String = e.body.iter().map(|b| self.emit_block(b)).collect();
+
+        let anchor = match &e.label {
+            Some(label) => format!(" {{#{}}}", label.0),
+            None => String::new(),
+        };
+
+        let blockquoted_body = body
+            .lines()
+            .map(|line| if line.is_empty() { ">".to_string() } else { format!("> {}", line) })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        match &e.t {
+            parser::ast::EnvType::Theorem(th)           => self.emit_theorem(th, &anchor, &blockquoted_body),
+            parser::ast::EnvType::Definition(d)      => self.emit_definition(d, &anchor, &blockquoted_body),
+        }
+
+
+    }
+
     /// Renders as a bold heading line ("**Theorem.**" / "**Theorem
     /// (Pythagoras).**") followed by the body blocks, blockquoted the way
     /// LaTeX's amsthm environments visually set themselves apart from
@@ -113,53 +135,24 @@ impl MarkdownGen {
     /// `emit_heading` so `@refs` to a theorem land somewhere, for renderers
     /// that support kramdown-style IALs (plain CommonMark/GitHub will just
     /// ignore the trailing `{#...}` text, same caveat as headings/images).
-    fn emit_theorem(&mut self, t: &parser::ast::Theorem) -> String {
+    fn emit_theorem(&mut self, t: &parser::ast::Theorem, anchor: &String, body: &String) -> String {
         let heading_text = match &t.title {
             Some(title) => format!("{} ({})", t.kind.display_name(), self.emit_inlines(title)),
             None => t.kind.display_name().to_string(),
         };
 
-        let anchor = match &t.label {
-            Some(label) => format!(" {{#{}}}", label.0),
-            None => String::new(),
-        };
-
-        let body: String = t.body.iter().map(|b| self.emit_block(b)).collect();
-
-        // Blockquote every line (including body lines) so the whole
-        // environment reads as one visually distinct unit rather than the
-        // heading standing alone above ordinary paragraphs.
-        let blockquoted_body = body
-            .lines()
-            .map(|line| if line.is_empty() { ">".to_string() } else { format!("> {}", line) })
-            .collect::<Vec<_>>()
-            .join("\n");
-
-        format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, blockquoted_body)
+        format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)
     }
 
     /// Same shape as `emit_theorem` minus the `kind` dispatch — `term` plays
     /// the role `title` does for theorems.
-    fn emit_definition(&mut self, d: &parser::ast::Definition) -> String {
+    fn emit_definition(&mut self, d: &parser::ast::Definition, anchor: &String, body: &String) -> String {
         let heading_text = match &d.term {
             Some(term) => format!("Definition ({})", self.emit_inlines(term)),
             None => "Definition".to_string(),
         };
 
-        let anchor = match &d.label {
-            Some(label) => format!(" {{#{}}}", label.0),
-            None => String::new(),
-        };
-
-        let body: String = d.body.iter().map(|b| self.emit_block(b)).collect();
-
-        let blockquoted_body = body
-            .lines()
-            .map(|line| if line.is_empty() { ">".to_string() } else { format!("> {}", line) })
-            .collect::<Vec<_>>()
-            .join("\n");
-
-        format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, blockquoted_body)
+        format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)
     }
 
 

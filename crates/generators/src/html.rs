@@ -154,15 +154,14 @@ impl HtmlGen {
             parser::ast::Block::Paragraph(inlines) => {
                 pad(depth, &format!("<p>{}</p>", self.inlines_to_html(inlines)))
             }
-            parser::ast::Block::Theorem(th)         => self.theorem_to_html(th, depth),
-            parser::ast::Block::Definition(th)      => self.definition_to_html(th, depth),
+            parser::ast::Block::EnvCommon(e)        => self.env_to_html(e, depth),
             parser::ast::Block::CodeBlock(cb)       => self.code_block_to_html(cb, depth),
-            parser::ast::Block::List(l)             => self.list_to_html(l, depth),
-            parser::ast::Block::Table(t)            => self.table_to_html(t, depth),
-            parser::ast::Block::FuncCall(fc)        => self.func_call_to_html(fc, depth),
-            parser::ast::Block::BlockMath(bm)       => self.block_math_to_html(bm, depth),
-            parser::ast::Block::Image(img)          => self.image_to_html(img, depth),
-            parser::ast::Block::Note(note)          => self.note_to_html(note, depth),
+            parser::ast::Block::List(l)                  => self.list_to_html(l, depth),
+            parser::ast::Block::Table(t)                => self.table_to_html(t, depth),
+            parser::ast::Block::FuncCall(fc)         => self.func_call_to_html(fc, depth),
+            parser::ast::Block::BlockMath(bm)            => self.block_math_to_html(bm, depth),
+            parser::ast::Block::Image(img)              => self.image_to_html(img, depth),
+            parser::ast::Block::Note(note)               => self.note_to_html(note, depth),
         }
     }
 
@@ -328,17 +327,34 @@ impl HtmlGen {
         }
     }
 
-    fn theorem_to_html(&mut self, t: &parser::ast::Theorem, depth: usize) -> String {
+    fn env_to_html(&mut self, e: &parser::ast::EnvCommon, depth: usize) -> String {
+        let body_html = e
+            .body
+            .iter()
+            .map(|b| self.block_to_html(b, depth + 1))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        let id_attr = match &e.id {
+            Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
+            None => String::new(),
+        };
+
+        match &e.t {
+            parser::ast::EnvType::Theorem(th) => self.theorem_to_html(th, depth, body_html, &id_attr),
+            parser::ast::EnvType::Definition(d) => self.definition_to_html(d, depth, body_html, &id_attr),
+
+        } 
+
+    }
+
+    fn theorem_to_html(&mut self, t: &parser::ast::Theorem, depth: usize, body_html: String, id_attr: &str) -> String {
         // Mirrors func_call_to_html's shape: an id-bearing wrapper div, a
         // css-hookable class for the kind (theorem/lemma/corollary/...), and
         // the body indented one level deeper inside it. Unlike func_call_to_html
         // there's no generic data-* attribute bag — kind and title are known,
         // fixed fields, so they get their own dedicated attribute/element
         // rather than being flattened through the same named-arg loop.
-        let id_attr = match &t.id {
-            Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
-            None => String::new(),
-        };
 
         let kind_class = t.kind.display_name().to_lowercase();
 
@@ -357,17 +373,6 @@ impl HtmlGen {
             id = id_attr
         );
 
-        // The heading line ("Theorem." / "Theorem (Pythagoras).") is always
-        // present even with an empty body, so — unlike func_call_to_html,
-        // which collapses to one line when there's nothing to show — this
-        // never collapses: there's always at least the heading to render.
-        let body_html: String = t
-            .body
-            .iter()
-            .map(|b| self.block_to_html(b, depth + 1))
-            .collect::<Vec<_>>()
-            .join("\n");
-
         format!(
             "{open}\n{heading}\n{body}\n{close}",
             open = pad(depth, &open_tag),
@@ -377,15 +382,11 @@ impl HtmlGen {
         )
     }
 
-   fn definition_to_html(&mut self, d: &parser::ast::Definition, depth: usize) -> String {
+   fn definition_to_html(&mut self, d: &parser::ast::Definition, depth: usize, body_html: String, id_attr: &str) -> String {
         // Same shape as theorem_to_html minus the kind dispatch — there's
         // only one flavor of definition, so no theorem_to_html-style
         // class-per-kind, just a fixed "definition" class. `term` plays the
         // role `title` does for theorems.
-        let id_attr = match &d.id {
-            Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
-            None => String::new(),
-        };
 
         let heading_text = match &d.term {
             Some(term) => format!("Definition ({})", escape_text(&self.inlines_to_html(term))),
@@ -393,13 +394,6 @@ impl HtmlGen {
         };
 
         let open_tag = format!("<div class=\"definition\"{id}>", id = id_attr);
-
-        let body_html: String = d
-            .body
-            .iter()
-            .map(|b| self.block_to_html(b, depth + 1))
-            .collect::<Vec<_>>()
-            .join("\n");
 
         format!(
             "{open}\n{heading}\n{body}\n{close}",

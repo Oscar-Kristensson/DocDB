@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
 
-use parser::ast::{Block, Document, NodeId};
+use parser::ast::{self, Block, Document, NodeId};
 
 
 // parser/src/lib.rs
@@ -27,11 +27,15 @@ fn has_label(r: &parser::registry::ResolvedDocument, l: &str) -> bool {
 fn figure_inside_theorem_is_lowered_to_image() {
     let doc = lowered("#theorem[\n#figure_img(src: \"a.png\", caption: \"x\")\n]");
     match &doc.body[0] {
-        Block::Theorem(t) => assert!(
-            t.body.iter().any(|b| matches!(b, Block::Image(_))),
-            "got {:?}", t.body
-        ),
-        other => panic!("expected Theorem, got {:?}", other),
+        Block::EnvCommon(e) => match &e.t {
+            ast::EnvType::Theorem(_) => assert!(
+                e.body.iter().any(|b| matches!(b, Block::Image(_))),
+                "got {:?}",
+                e.body
+            ),
+            _ => panic!("expected Theorem, got {:?}", e),
+        },
+        other => panic!("expected EnvCommon, got {:?}", other),
     }
 }
 
@@ -39,8 +43,13 @@ fn figure_inside_theorem_is_lowered_to_image() {
 fn table_inside_definition_is_lowered() {
     let doc = lowered("#definition(term: \"Pair\")[\n#table(columns: 2)[a][b]\n]");
     match &doc.body[0] {
-        Block::Definition(d) => assert!(d.body.iter().any(|b| matches!(b, Block::Table(_)))),
-        other => panic!("expected Definition, got {:?}", other),
+        Block::EnvCommon(e) => match &e.t {
+            ast::EnvType::Definition(_) => assert!(
+                e.body.iter().any(|b| matches!(b, Block::Table(_)))
+            ),
+            _ => panic!("expected Definition, got {:?}", e),
+        },
+        other => panic!("expected EnvCommon, got {:?}", other),
     }
 }
 
@@ -48,8 +57,19 @@ fn table_inside_definition_is_lowered() {
 fn theorem_nested_in_theorem_is_lowered() {
     let doc = lowered("#theorem(label: outer)[\n#theorem(kind: \"lemma\", label: inner)[helper]\n]");
     match &doc.body[0] {
-        Block::Theorem(outer) => assert!(outer.body.iter().any(|b| matches!(b, Block::Theorem(_)))),
-        other => panic!("expected Theorem, got {:?}", other),
+        Block::EnvCommon(e) => match &e.t {
+            ast::EnvType::Theorem(_) => assert!(
+                e.body.iter().any(|b| matches!(
+                    b,
+                    Block::EnvCommon(ast::EnvCommon {
+                        t: ast::EnvType::Theorem(_),
+                        ..
+                    })
+                ))
+            ),
+            _ => panic!("expected Theorem, got {:?}", e),
+        },
+        other => panic!("expected EnvCommon, got {:?}", other),
     }
 }
 
@@ -68,7 +88,13 @@ fn theorem_inside_generic_func_call_is_lowered() {
     match &doc.body[0] {
         Block::FuncCall(fc) => {
             let inner = &fc.bodies.as_ref().unwrap()[0];
-            assert!(matches!(inner[0], Block::Theorem(_)));
+            assert!(matches!(
+                &inner[0],
+                Block::EnvCommon(ast::EnvCommon {
+                    t: ast::EnvType::Theorem(_),
+                    ..
+                })
+            ));
         }
         other => panic!("expected FuncCall, got {:?}", other),
     }

@@ -69,22 +69,16 @@ impl Resolver {
                     h.label = Some(label);
                 }
 
-                ast::Block::Definition(def) => {
+                ast::Block::EnvCommon(e) => {
                     let id = self.fresh_id();
-                    let label = def.label.take().unwrap_or_else(|| NodeId::new(&Uuid::new_v4().to_string()));
+                    let label = e.label.take().unwrap_or_else(|| NodeId::new(&Uuid::new_v4().to_string()));
                     self.insert_symbol(label.clone(), id.clone());
-                    def.id = Some(id);
-                    def.label = Some(label);
-                    self.collect_symbols(&mut def.body)
-                },
-                ast::Block::Theorem(th) => { 
-                    let id = self.fresh_id();
-                    let label = th.label.take().unwrap_or_else(|| NodeId::new(&Uuid::new_v4().to_string()));
-                    self.insert_symbol(label.clone(), id.clone());
-                    th.id = Some(id);
-                    th.label = Some(label);
-                    self.collect_symbols(&mut th.body)
-                },
+                    
+                    e.label = Some(label);
+                    e.id = Some(id);
+                    self.collect_symbols(&mut e.body)
+                }
+
                 ast::Block::Note(note) => self.collect_symbols(&mut note.body),
 
                 ast::Block::FuncCall(fc) => {
@@ -247,12 +241,8 @@ impl Resolver {
                     }
                 }
 
-                ast::Block::Theorem(th) => {
-                    self.resolve_refs(&mut th.body);
-                }
-
-                ast::Block::Definition(def) => {
-                    self.resolve_refs(&mut def.body);
+                ast::Block::EnvCommon(e) => {
+                    self.resolve_refs(&mut e.body);
                 }
 
                 ast::Block::Note(note) => {

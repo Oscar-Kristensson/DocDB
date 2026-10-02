@@ -96,32 +96,36 @@ impl JsonGen {
                     "id":      img.id.as_ref().map(|n| &n.0),
                 })
             }
-            parser::ast::Block::Theorem(t) => {
-                // `kind` is emitted as its lowercase display name (e.g.
-                // "lemma") rather than the Rust enum variant name, so the
-                // viewer can match it against a plain string the same way
-                // it already switches on block "type" — no separate enum
-                // decoding step needed on the JS side.
-                let body: Vec<Value> = t.body.iter().map(|b| self.block_to_json(b)).collect();
-                json!({
-                    "type":  "theorem",
-                    "kind":  t.kind.display_name().to_lowercase(),
-                    "title": t.title.as_ref().map(|ins| self.inlines_to_json(ins)),
-                    "body":  body,
-                    "id":    t.id.as_ref().map(|n| &n.0),
-                    "label": t.label,
-                })
+
+            parser::ast::Block::EnvCommon(parser::ast::EnvCommon { body, t, id, label }) => {
+                let body: Vec<Value> = body.iter().map(|b| self.block_to_json(b)).collect();
+
+                // Add the data for each type
+                let mut extra = match t {
+                    parser::ast::EnvType::Theorem(parser::ast::Theorem { kind, title }) => 
+                        json!({
+                            // `kind` is emitted as its lowercase display name (e.g.
+                            // "lemma") rather than the Rust enum variant name, so the
+                            // viewer can match it against a plain string the same way
+                            // it already switches on block "type" — no separate enum
+                            // decoding step needed on the JS side.
+                            "kind":  kind.display_name().to_lowercase(),
+                            "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
+                        }),
+                    parser::ast::EnvType::Definition(parser::ast::Definition { term }) =>
+                        json!({ "term": term }),
+
+                };
+
+                // Add the common data
+                let obj = extra.as_object_mut().unwrap();
+                obj.insert("type".into(), json!(t.type_name()));
+                obj.insert("body".into(), json!(body));
+                obj.insert("id".into(), json!(id.as_ref().map(|n| &n.0)));
+                obj.insert("label".into(), json!(label));
+                extra
             }
-            parser::ast::Block::Definition(d) => {
-                let body: Vec<Value> = d.body.iter().map(|b| self.block_to_json(b)).collect();
-                json!({
-                    "type":  "definition",
-                    "term":  d.term,
-                    "body":  body,
-                    "id":    d.id.as_ref().map(|n| &n.0),
-                    "label": d.label,
-                })
-            }
+
             parser::ast::Block::Note(note) => {
                 let body: Vec<Value> = note.body.iter().map(|b| self.block_to_json(b)).collect();
                 json!({

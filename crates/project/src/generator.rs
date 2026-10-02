@@ -418,31 +418,23 @@ impl<'a> BacklinkCollector<'a> {
                 self.current_node = prev;
             }
 
-            // New: unlike Image/Math, a Theorem has a real `Vec<Block>` body —
-            // same shape as FuncCall's — so a @ref inside a theorem (e.g.
-            // "as shown in @earlier-lemma") needs to actually recurse into it
-            // rather than just updating scope and stopping, or that reference
-            // would be silently dropped from the backlink graph.
-            parser::ast::Block::Theorem(t) => {
+
+            // Environments (theorem, definition, ...) share EnvCommon, so one arm
+            // covers all of them. Unlike Math/Image, their body is a real Vec<Block>,
+            // so we must recurse into it. Otherwise a @ref inside an environment
+            // (e.g. "as shown in @earlier-lemma") would be silently dropped from the
+            // backlink graph. The environment's own id becomes the current scope, so
+            // the backlink's source is the environment rather than whatever
+            // enclosed it.
+            parser::ast::Block::EnvCommon(env) => {
                 let prev = self.current_node.clone();
-                if let Some(id) = &t.id {
+                if let Some(id) = &env.id {
                     self.current_node = Some(id.0.clone());
                 }
-                self.walk_blocks(&t.body);
+                self.walk_blocks(&env.body);
                 self.current_node = prev;
             }
 
-            // Same reasoning as Theorem: Definition's body is a Vec<Block>,
-            // not an empty leaf like Math/Image, so it needs the recursive
-            // walk_blocks call, not just scope bookkeeping.
-            parser::ast::Block::Definition(d) => {
-                let prev = self.current_node.clone();
-                if let Some(id) = &d.id {
-                    self.current_node = Some(id.0.clone());
-                }
-                self.walk_blocks(&d.body);
-                self.current_node = prev;
-            }
             // Same reasoning as Theorem: Definition's body is a Vec<Block>,
             // not an empty leaf like Math/Image, so it needs the recursive
             // walk_blocks call, not just scope bookkeeping.

@@ -65,8 +65,7 @@ pub enum Block {
     BlockMath(Math),
     Table(Table),
     Image(Image),
-    Theorem(Theorem),      
-    Definition(Definition),
+    EnvCommon(EnvCommon),       // includes definitions, theorems etc
     Note(Note),
 }
 
@@ -158,28 +157,43 @@ impl TheoremKind {
     }
 }
 
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub enum EnvType {
+    Theorem(Theorem),
+    Definition(Definition),
+} 
+
+impl EnvType {
+    /// Human-readable label used as a fallback heading, e.g. "Theorem",
+    /// "Lemma" — generators prefix this before an optional custom title.
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            EnvType::Definition(_)      => "definition",
+            EnvType::Theorem(_)         => "theorem",
+
+        }
+    }
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct EnvCommon {
+    pub body:  Vec<Block>,
+    pub id:    Option<NodeId>,     // assigned by semantic pass
+    pub label: Option<NodeId>,     // explicit or auto-slug
+    #[serde(flatten)]
+    pub t: EnvType,
+}
+
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Theorem {
     pub kind:  TheoremKind,
-    /// Optional parenthetical name, e.g. `#theorem(title: "Pythagoras")[...]`
-    /// renders as "Theorem (Pythagoras)." Distinct from `label`, which is
-    /// the @ref slug rather than display text.
     pub title: Option<Vec<Inline>>,
-    pub body:  Vec<Block>,
-    pub id:    Option<NodeId>,     // assigned by semantic pass, like Heading
-    pub label: Option<NodeId>,     // explicit or auto-slug, like Heading
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Definition {
-    /// The term being defined, e.g. `#definition(term: "Group")[...]`
-    /// renders as "Definition (Group)." Optional since not every definition
-    /// names a single term up front.
-    pub term:  Option<Vec<Inline>>,
-    pub body:  Vec<Block>,
-    pub id:    Option<NodeId>,
-    pub label: Option<NodeId>,
+    pub term: Option<Vec<Inline>>,
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
@@ -399,6 +413,7 @@ impl DocDBError for ParseError {
 
 
 
+
 /*
 // ═════════════════════════════════════════════════════════════════════════════
 // Concrete example: what the AST looks like for this source:
@@ -496,19 +511,29 @@ impl Block {
             Block::Image(Image { src, caption, id, label, height }) => {
                 format!("Image (src: {:?}, caption: {:?}, id: {:?}, label: {:?}, height: {:?})", src, caption, id, label, height)
             },
+
+
+            Block::EnvCommon(e) => {
+                let env_string = format!("ENV {:?}", e);
+                match &e.t {
+                    EnvType::Theorem(Theorem { kind, title }) => {
+                        format!(
+                            "Theorem {:?} {:?} {}",
+                            kind, title, env_string
+                        )
+                    }
+
+                    EnvType::Definition(Definition { term }) => {
+                        format!(
+                            "Definition {:?} {:?}",
+                            term, env_string
+                        )
+                    }
+                }
+
+            }
+
             
-            Block::Theorem(Theorem { kind, title, body, id, label }) => {
-                format!(
-                    "{:?} (id: {:?}, label: {:?}, title: {:?}): {:?}",
-                    kind, id, label, title, body
-                )
-            }
-            Block::Definition(Definition { term, body, id, label }) => {
-                format!(
-                    "Definition (id: {:?}, label: {:?}, term: {:?}): {:?}",
-                    id, label, term, body
-                )
-            }
             Block::Note(Note { body, title }) => {
                 format!(
                     "Note {:?}: {:?}",
@@ -525,7 +550,6 @@ impl Block {
         string
     }
 }
-
 
 
 
@@ -575,6 +599,8 @@ pub fn blocks_to_inlines(blocks: &[Block]) -> Vec<Inline> {
 }
 
 fn append_block_inlines(block: &Block, out: &mut Vec<Inline>) {
+
+
     match block {
         Block::Heading(h) => out.extend(h.body.iter().cloned()),
         Block::Paragraph(inlines) => out.extend(inlines.iter().cloned()),
@@ -600,15 +626,11 @@ fn append_block_inlines(block: &Block, out: &mut Vec<Inline>) {
                 }
             }
         }
-        
-        Block::Theorem(th) => {
-            out.extend(blocks_to_inlines(&th.body));
+
+        Block::EnvCommon(e) => {
+            out.extend(blocks_to_inlines(&e.body));
         }
-        
-        Block::Definition(def) => {
-            out.extend(blocks_to_inlines(&def.body));
-        }
-        
+
         Block::Note(note) => {
             out.extend(blocks_to_inlines(&note.body));
         }

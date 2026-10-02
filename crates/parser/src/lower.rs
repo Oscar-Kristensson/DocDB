@@ -292,13 +292,13 @@ fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     let label = find_ident_arg(&fc.args, "label");
     
 
-    Ok(ast::Block::Theorem(ast::Theorem {
-        kind,
-        title,
-        body,
-        id: None, // filled in by semantic pass
-        label,
+    Ok(ast::Block::EnvCommon(ast::EnvCommon {
+        body, 
+        id: None, // Filled in by semantic pass
+        label, 
+        t: ast::EnvType::Theorem(ast::Theorem { kind, title})
     }))
+
 }
 
 /// Lowers a `#definition(term: "...", label: "...")[...]` FuncCall into
@@ -327,12 +327,13 @@ fn lower_definition(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
 
     let label = find_ident_arg(&fc.args, "label");
 
-    Ok(ast::Block::Definition(ast::Definition {
-        term,
-        body,
+    Ok(ast::Block::EnvCommon(ast::EnvCommon {
+        body, 
+        label, 
         id: None, // filled in by semantic pass
-        label: label,
+        t: ast::EnvType::Definition(ast::Definition {term})
     }))
+
 }
 
 fn lower_note(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
@@ -594,10 +595,14 @@ mod tests {
             let doc = lower_document(doc).expect("Document should lower");
 
             match &doc.body[0] {
-                ast::Block::Theorem(t) => {
-                    assert_eq!(t.kind, ast::TheoremKind::Theorem);
-                    assert!(t.title.is_none());
+                ast::Block::EnvCommon(e) => match &e.t {
+                    ast::EnvType::Theorem(t) => { 
+                        assert_eq!(t.kind, ast::TheoremKind::Theorem);
+                        assert!(t.title.is_none());
+                    },
+                    _ => panic!("expected theorem")
                 }
+
                 _ => panic!("expected theorem"),
             }
         }
@@ -607,8 +612,11 @@ mod tests {
             let doc = parser::parse(r#"#theorem(kind: "lemma")[A helper fact.]"#).unwrap();
             let doc = lower_document(doc).expect("Document should lower");
             match &doc.body[0] {
-                ast::Block::Theorem(t) => assert_eq!(t.kind, ast::TheoremKind::Lemma),
-                _ => panic!("expected theorem"),
+                ast::Block::EnvCommon(e) => match &e.t {
+                    ast::EnvType::Theorem(t) => assert_eq!(t.kind, ast::TheoremKind::Lemma),
+                    _ => panic!("expected theorem")
+                }
+                _ => panic!("expected env of type theorem"),
             }
         }
 
@@ -627,10 +635,13 @@ mod tests {
 
             
             match &doc.body[0] {
-                ast::Block::Theorem(t) => {
-                    assert_eq!(t.kind, ast::TheoremKind::Corollary);
-                    assert_eq!(t.title, Some(vec![ast::Inline::Text(String::from("Pythagoras"))]));
-                    assert_eq!(t.label.as_deref(), Some("pyth"));
+                ast::Block::EnvCommon(e) => match &e.t {
+                    ast::EnvType::Theorem(t) => { 
+                        assert_eq!(t.kind, ast::TheoremKind::Corollary);
+                        assert_eq!(t.title, Some(vec![ast::Inline::Text(String::from("Pythagoras"))]));
+                        assert_eq!(e.label, Some(NodeId::new("pyth")));
+                    },
+                    _ => panic!("expected theorem")
                 }
                 _ => panic!("expected theorem"),
             }
@@ -651,10 +662,13 @@ mod tests {
             let doc = lower_document(doc).expect("Document should lower");
 
             match &doc.body[0] {
-                ast::Block::Definition(d) => {
-                    assert_eq!(d.term, Some(vec![ast::Inline::Text(String::from("Group"))]));
-                    assert_eq!(d.label.as_deref(), Some("grp-def"));
-                }
+                ast::Block::EnvCommon(e) => match &e.t {
+                    ast::EnvType::Definition(d) => {
+                        assert_eq!(d.term, Some(vec![ast::Inline::Text(String::from("Group"))]));
+                        assert_eq!(e.label, Some(NodeId::new("grp-def")));
+                    }
+                    _ => panic!("expected definition"),
+                },
                 _ => panic!("expected definition"),
             }
         }
@@ -667,7 +681,10 @@ mod tests {
             
             
             match &doc.body[0] {
-                ast::Block::Definition(d) => assert!(d.term.is_none()),
+                ast::Block::EnvCommon(e) => match &e.t {
+                    ast::EnvType::Definition(d) => assert!(d.term.is_none()),
+                    _ => panic!("expected definition"),
+                },
                 _ => panic!("expected definition"),
             }
         }
