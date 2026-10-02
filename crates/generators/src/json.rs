@@ -114,6 +114,10 @@ impl JsonGen {
                         }),
                     parser::ast::EnvType::Definition(parser::ast::Definition { term }) =>
                         json!({ "term": term }),
+                    parser::ast::EnvType::DeepDive(parser::ast::DeepDive { title }) =>
+                        json!({
+                            "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
+                        }),
 
                 };
 

@@ -161,6 +161,7 @@ impl TheoremKind {
 pub enum EnvType {
     Theorem(Theorem),
     Definition(Definition),
+    DeepDive(DeepDive),
 } 
 
 impl EnvType {
@@ -170,6 +171,7 @@ impl EnvType {
         match self {
             EnvType::Definition(_)      => "definition",
             EnvType::Theorem(_)         => "theorem",
+            EnvType::DeepDive(_)         => "deep_dive",
 
         }
     }
@@ -194,6 +196,11 @@ pub struct Theorem {
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Definition {
     pub term: Option<Vec<Inline>>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct DeepDive {
+    pub title: Option<Vec<Inline>>,
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
@@ -520,6 +527,13 @@ impl Block {
                         format!(
                             "Theorem {:?} {:?} {}",
                             kind, title, env_string
+                        )
+                    }
+
+                    EnvType::DeepDive(DeepDive { title }) => {
+                        format!(
+                            "DeepDive {:?} {}",
+                            title, env_string
                         )
                     }
 

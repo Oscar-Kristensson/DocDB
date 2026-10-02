@@ -101,6 +101,7 @@ fn lower_func_call(mut fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError>
         "definition" => lower_definition(fc),
         "note"       => lower_note(fc),
         "list"       => lower_list_func(fc),
+        "deep_dive"  => lower_deep_dive(fc),
         "concept" => {
             let inline = lower_concept(fc)?;
             Ok(ast::Block::Paragraph(vec![inline]))
@@ -297,6 +298,35 @@ fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         id: None, // Filled in by semantic pass
         label, 
         t: ast::EnvType::Theorem(ast::Theorem { kind, title})
+    }))
+
+}
+
+
+
+fn lower_deep_dive(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    let body = match fc.bodies.as_deref() {
+        None | Some([]) => return Err(ast::ParseError::new("#deep_dive requires a body")),
+        Some([single]) => single.clone(),
+        Some(bodies) => return Err(ast::ParseError::new(format!(
+            "#deep_dive requires a single body, not {}",
+            bodies.len()
+        ))),
+    };
+
+    let title = match find_str_arg(&fc.args, "title") {
+        Some(str) => Some(vec![ast::Inline::Text(str)]),
+        None => None,
+    };
+
+    let label = find_ident_arg(&fc.args, "label");
+    
+
+    Ok(ast::Block::EnvCommon(ast::EnvCommon {
+        body, 
+        id: None, // Filled in by semantic pass
+        label, 
+        t: ast::EnvType::DeepDive(ast::DeepDive { title })
     }))
 
 }
@@ -820,6 +850,8 @@ mod tests {
             }
         }
     }
+
+
 
 
 

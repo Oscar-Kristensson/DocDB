@@ -482,6 +482,7 @@ pub fn resolve(doc: ast::Document) -> registry::ResolvedDocument {
 mod tests {
     use super::*;
     use crate::parser;
+    use crate::ast;
 
     #[test]
     fn test_auto_slug_label() {
@@ -573,4 +574,121 @@ mod tests {
         // two unresolved refs + one unknown function = 3 errors, all reported
         assert_eq!(resolved.errors.len(), 3);
     }
+    // ── #deep_dive ────────────────────────────────────────────────────────
+
+    #[test]
+    fn deep_dive_with_title_and_body_is_valid() {
+        let doc = parser::parse(r#"#deep_dive(title: "Why does this work?")[Because of the lemma.]"#).unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+    }
+
+    #[test]
+    fn deep_dive_args_are_all_optional() {
+        // Both `title` and `label` are required: false, only the body is mandatory.
+        let doc = parser::parse("#deep_dive[Just a body]").unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+    }
+
+    #[test]
+    fn deep_dive_requires_body() {
+        let doc = parser::parse(r#"#deep_dive(title: "Empty")"#).unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.errors.iter().any(|e| e.message.contains("requires a body")));
+    }
+
+    #[test]
+    fn deep_dive_unknown_argument_is_reported() {
+        let doc = parser::parse(r#"#deep_dive(severity: high)[oops]"#).unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.errors.iter().any(|e| e.message.contains("unknown argument")));
+    }
+
+    #[test]
+    fn deep_dive_title_must_be_a_string() {
+        // `42` parses as a number, which doesn't satisfy a STR param.
+        let doc = parser::parse("#deep_dive(title: 42)[x]").unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.errors.iter().any(|e| e.message.contains("argument 'title'")));
+    }
+
+    #[test]
+    fn deep_dive_explicit_label_is_registered_and_gets_id() {
+        let doc = parser::parse(r#"#deep_dive(label: "proof-sketch")[details]"#).unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+        assert!(resolved.symbol_table.contains_key(&NodeId::new("proof-sketch")));
+
+        match &resolved.body[0] {
+            ast::Block::FuncCall(fc) => assert!(fc.id.is_some(), "referenceable func call must get an id"),
+            other => panic!("expected FuncCall, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn deep_dive_without_label_still_registers_one_symbol() {
+        // `referenceable: true` means a fallback label is generated even with no `label` arg.
+        let doc = parser::parse("#deep_dive[Some body text]").unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+        assert_eq!(resolved.symbol_table.len(), 1);
+    }
+
+    #[test]
+    fn deep_dive_can_be_referenced_before_and_after_definition() {
+        let doc = parser::parse(
+            "See @dd\n\n#deep_dive(label: \"dd\")[body]\n\nAnd again @dd"
+        ).unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+    }
+
+    #[test]
+    fn deep_dive_duplicate_label_is_an_error() {
+        let doc = parser::parse(
+            r#"#deep_dive(label: "same")[one]
+
+#deep_dive(label: "same")[two]"#
+        ).unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.errors.iter().any(|e| e.message.contains("duplicate label")));
+    }
+
+    #[test]
+    fn deep_dive_label_collides_with_heading_label() {
+        let doc = parser::parse(
+            r#"#h1[Intro]
+
+#deep_dive(label: "intro")[body]"#
+        ).unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.errors.iter().any(|e| e.message.contains("duplicate label")));
+    }
+
+    #[test]
+    fn refs_inside_deep_dive_body_are_resolved() {
+        let doc = parser::parse(
+            "#h1[Target]\n\n#deep_dive(label: \"dd\")[See @target]"
+        ).unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+    }
+
+    #[test]
+    fn unresolved_ref_inside_deep_dive_body_is_reported() {
+        let doc = parser::parse("#deep_dive[See @nowhere]").unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.errors.iter().any(|e| e.message.contains("@nowhere")));
+    }
+
+    #[test]
+    fn headings_inside_deep_dive_are_registered() {
+        // collect_symbols recurses into func call bodies.
+        let doc = parser::parse("#deep_dive(label: \"dd\")[\n#h2[Inner heading]\n]").unwrap();
+        let resolved = resolve(doc);
+        assert!(resolved.symbol_table.contains_key(&NodeId::new("inner-heading")));
+        assert!(resolved.symbol_table.contains_key(&NodeId::new("dd")));
+    }
+
 }
