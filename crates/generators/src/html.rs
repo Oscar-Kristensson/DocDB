@@ -344,6 +344,7 @@ impl HtmlGen {
             parser::ast::EnvType::Theorem(th) => self.theorem_to_html(th, depth, body_html, &id_attr),
             parser::ast::EnvType::Definition(d) => self.definition_to_html(d, depth, body_html, &id_attr),
             parser::ast::EnvType::DeepDive(dd) => self.deep_dive_to_html(dd, depth, body_html, &id_attr),
+            parser::ast::EnvType::Example(ex) => self.example_to_html(ex, depth, body_html, &id_attr),
 
         } 
 
@@ -406,11 +407,6 @@ impl HtmlGen {
     }
 
    fn deep_dive_to_html(&mut self, dd: &parser::ast::DeepDive, depth: usize, body_html: String, id_attr: &str) -> String {
-        // Same shape as theorem_to_html minus the kind dispatch — there's
-        // only one flavor of definition, so no theorem_to_html-style
-        // class-per-kind, just a fixed "definition" class. `term` plays the
-        // role `title` does for theorems.
-
         let heading_text = match &dd.title {
             Some(term) => format!("Deep Dive ({})", escape_text(&self.inlines_to_html(term))),
             None => "Deep Dive".to_string(),
@@ -422,6 +418,23 @@ impl HtmlGen {
             "{open}\n{heading}\n{body}\n{close}",
             open = pad(depth, &open_tag),
             heading = pad(depth + 1, &format!("<p class=\"deep-dive-heading\"><strong>{}.</strong></p>", heading_text)),
+            body = body_html,
+            close = pad(depth, "</div>")
+        )
+    }
+
+   fn example_to_html(&mut self, ex: &parser::ast::Example, depth: usize, body_html: String, id_attr: &str) -> String {
+        let heading_text = match &ex.title {
+            Some(term) => format!("Example ({})", escape_text(&self.inlines_to_html(term))),
+            None => "Example".to_string(),
+        };
+
+        let open_tag = format!("<div class=\"example\"{id}>", id = id_attr);
+
+        format!(
+            "{open}\n{heading}\n{body}\n{close}",
+            open = pad(depth, &open_tag),
+            heading = pad(depth + 1, &format!("<p class=\"example-heading\"><strong>{}.</strong></p>", heading_text)),
             body = body_html,
             close = pad(depth, "</div>")
         )

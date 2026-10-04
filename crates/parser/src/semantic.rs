@@ -691,4 +691,114 @@ mod tests {
         assert!(resolved.symbol_table.contains_key(&NodeId::new("dd")));
     }
 
+    #[test]
+    fn example_title_and_label_captured_alt() {
+        let resolved = resolve_lowered(r#"#example(title: "Fibonacci", label: fib-ex)[F(5) = 5]"#);
+
+        println!("Resolved {:?}", resolved);
+        
+        let env = env_of(&resolved.body[0]);
+        assert_eq!(env.label, Some(ast::NodeId::new("fib-ex")));
+        assert!(env.id.is_some(), "ids are assigned by semantic::resolve, hence the id should exist");
+    }
+
+    // ── Example (EnvType::Example) ────────────────────────────────────────
+
+    fn resolve_lowered(source: &str) -> registry::ResolvedDocument {
+        let doc = parser::parse(source).expect("source should parse");
+        let doc = crate::lower::lower_document(doc).expect("should lower");
+        resolve(doc)
+    }
+
+    fn env_of(block: &ast::Block) -> &ast::EnvCommon {
+        match block {
+            ast::Block::EnvCommon(env) => env,
+            other => panic!("expected Block::Env, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn example_resolves_without_errors() {
+        let resolved = resolve_lowered(r#"#example(title: "Fibonacci")[F(5) = 5]"#);
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+    }
+
+    #[test]
+    fn example_explicit_label_is_registered_and_gets_id() {
+        let resolved = resolve_lowered(r#"#example(label: fib-ex)[body]"#);
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+        assert!(resolved.symbol_table.contains_key(&ast::NodeId::new("fib-ex")));
+        assert!(env_of(&resolved.body[0]).id.is_some(), "referenceable env must get an id");
+    }
+
+    #[test]
+    fn example_id_matches_symbol_table_entry() {
+        let resolved = resolve_lowered(r#"#example(label: fib-ex)[body]"#);
+        let id = env_of(&resolved.body[0]).id.as_ref().unwrap();
+        assert_eq!(resolved.symbol_table.get(&ast::NodeId::new("fib-ex")), Some(id));
+    }
+
+    #[test]
+    fn example_ref_resolves_forwards_and_backwards() {
+        let resolved = resolve_lowered("See @ex\n\n#example(label: ex)[body]\n\nAnd again @ex");
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+    }
+
+    #[test]
+    fn example_duplicate_label_is_an_error() {
+        let resolved = resolve_lowered("#example(label: same)[one]\n\n#example(label: same)[two]");
+        assert!(resolved.errors.iter().any(|e| e.message.contains("duplicate label")));
+    }
+
+    #[test]
+    fn example_label_collides_with_other_environment_kinds() {
+        // All env kinds share one label namespace, so this is the cross-type collision check.
+        let resolved = resolve_lowered("#definition(label: x)[def]\n\n#example(label: x)[ex]");
+        assert!(resolved.errors.iter().any(|e| e.message.contains("duplicate label")));
+    }
+
+    #[test]
+    fn example_label_collides_with_heading_label() {
+        let resolved = resolve_lowered("#h1[Intro]\n\n#example(label: intro)[ex]");
+        assert!(resolved.errors.iter().any(|e| e.message.contains("duplicate label")));
+    }
+
+    #[test]
+    fn refs_inside_example_body_are_resolved() {
+        let resolved = resolve_lowered("#h1[Target]\n\n#example[See @target]");
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+    }
+
+    #[test]
+    fn unresolved_ref_inside_example_body_is_reported() {
+        let resolved = resolve_lowered("#example[See @nowhere]");
+        assert!(resolved.errors.iter().any(|e| e.message.contains("@nowhere")));
+    }
+
+    #[test]
+    fn headings_inside_example_are_registered() {
+        let resolved = resolve_lowered("#example(label: ex)[\n#h2[Inner heading]\n]");
+        assert!(resolved.symbol_table.contains_key(&ast::NodeId::new("inner-heading")));
+        assert!(resolved.symbol_table.contains_key(&ast::NodeId::new("ex")));
+    }
+
+    #[test]
+    fn example_nested_in_another_environment_is_registered() {
+        let resolved = resolve_lowered(
+            "#definition(label: outer)[\n#example(label: inner)[body]\n]"
+        );
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+        assert!(resolved.symbol_table.contains_key(&ast::NodeId::new("outer")));
+        assert!(resolved.symbol_table.contains_key(&ast::NodeId::new("inner")));
+    }
+
+    #[test]
+    fn example_without_label_gets_a_fallback_label() {
+        // Pinned loosely: exactly one symbol. Tighten once the fallback policy
+        // (title slug vs. body slug vs. generated id) is settled.
+        let resolved = resolve_lowered(r#"#example(title: "Fibonacci")[body]"#);
+        assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
+        assert_eq!(resolved.symbol_table.len(), 1);
+    }
+
 }

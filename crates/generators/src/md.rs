@@ -124,6 +124,7 @@ impl MarkdownGen {
             parser::ast::EnvType::Theorem(th)           => self.emit_theorem(th, &anchor, &blockquoted_body),
             parser::ast::EnvType::Definition(d)      => self.emit_definition(d, &anchor, &blockquoted_body),
             parser::ast::EnvType::DeepDive(dd)          => self.emit_deep_dive(dd, &anchor, &blockquoted_body),
+            parser::ast::EnvType::Example(ex)          => self.emit_example(ex, &anchor, &blockquoted_body),
         }
 
 
@@ -144,10 +145,22 @@ impl MarkdownGen {
 
         format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)
     }
+
+
     fn emit_deep_dive(&mut self, dd: &parser::ast::DeepDive, anchor: &String, body: &String) -> String {
         let heading_text = match &dd.title {
             Some(title) => format!("Definition ({})", self.emit_inlines(title)),
             None => "Definition".to_string(),
+        };
+
+        format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)
+    }
+
+
+    fn emit_example(&mut self, ex: &parser::ast::Example, anchor: &String, body: &String) -> String {
+        let heading_text = match &ex.title {
+            Some(title) => format!("Example ({})", self.emit_inlines(title)),
+            None => "Example".to_string(),
         };
 
         format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)

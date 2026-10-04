@@ -162,6 +162,7 @@ pub enum EnvType {
     Theorem(Theorem),
     Definition(Definition),
     DeepDive(DeepDive),
+    Example(Example),
 } 
 
 impl EnvType {
@@ -172,6 +173,7 @@ impl EnvType {
             EnvType::Definition(_)      => "definition",
             EnvType::Theorem(_)         => "theorem",
             EnvType::DeepDive(_)         => "deep_dive",
+            EnvType::Example(_)         => "example",
 
         }
     }
@@ -200,6 +202,11 @@ pub struct Definition {
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct DeepDive {
+    pub title: Option<Vec<Inline>>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Example {
     pub title: Option<Vec<Inline>>,
 }
 
@@ -541,6 +548,13 @@ impl Block {
                         format!(
                             "Definition {:?} {:?}",
                             term, env_string
+                        )
+                    }
+
+                    EnvType::Example(Example { title }) => {
+                        format!(
+                            "Example {:?} {:?}",
+                            title, env_string
                         )
                     }
                 }

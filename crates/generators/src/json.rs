@@ -118,6 +118,10 @@ impl JsonGen {
                         json!({
                             "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
                         }),
+                    parser::ast::EnvType::Example(parser::ast::Example { title }) =>
+                        json!({
+                            "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
+                        }),
 
                 };
 

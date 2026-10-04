@@ -247,6 +247,27 @@ pub fn func_registry() -> HashMap<&'static str, FuncSignature> {
         },
     );
 
+
+    m.insert(
+        "example",
+        FuncSignature {
+            params: &[
+                ParamSpec {
+                    name: "title",
+                    ty: STR,
+                    required: false,
+                },
+                ParamSpec {
+                    name: "label",
+                    ty: STR,
+                    required: false,
+                },
+            ],
+            requires_body: BodyRequirement::Required,
+            referenceable: true,
+        },
+    );
+
     m.insert(
         "definition",
         FuncSignature {

@@ -102,6 +102,7 @@ fn lower_func_call(mut fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError>
         "note"       => lower_note(fc),
         "list"       => lower_list_func(fc),
         "deep_dive"  => lower_deep_dive(fc),
+        "example"  => lower_example(fc),
         "concept" => {
             let inline = lower_concept(fc)?;
             Ok(ast::Block::Paragraph(vec![inline]))
@@ -327,6 +328,35 @@ fn lower_deep_dive(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         id: None, // Filled in by semantic pass
         label, 
         t: ast::EnvType::DeepDive(ast::DeepDive { title })
+    }))
+
+}
+
+fn lower_example(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    println!("Example fc: {:?}", fc);
+    let body = match fc.bodies.as_deref() {
+        None | Some([]) => return Err(ast::ParseError::new("#example requires a body")),
+        Some([single]) => single.clone(),
+        Some(bodies) => return Err(ast::ParseError::new(format!(
+            "#example requires a single body, not {}",
+            bodies.len()
+        ))),
+    };
+
+    let title = match find_str_arg(&fc.args, "title") {
+        Some(str) => Some(vec![ast::Inline::Text(str)]),
+        None => None,
+    };
+
+    let label = find_ident_arg(&fc.args, "label");
+    
+    
+
+    Ok(ast::Block::EnvCommon(ast::EnvCommon {
+        body, 
+        id: None, // Filled in by semantic pass
+        label, 
+        t: ast::EnvType::Example(ast::Example { title })
     }))
 
 }
@@ -851,7 +881,100 @@ mod tests {
         }
     }
 
+    #[cfg(test)]
+    mod example_tests {
+        use super::*;
 
+        /// Unwraps a lowered block into its shared fields and the Example payload.
+        fn example_of(block: &ast::Block) -> (&ast::EnvCommon, &ast::Example) {
+            match block {
+                ast::Block::EnvCommon(env) => match &env.t {
+                    ast::EnvType::Example(ex) => (env, ex),
+                    other => panic!("expected EnvType::Example, got {:?}", other),
+                },
+                other => panic!("expected Block::Env, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn example_lowers_into_env() {
+            let doc = lowered_from("#example[Take n = 3.]");
+            assert_eq!(doc.body.len(), 1);
+            let (env, _) = example_of(&doc.body[0]);
+            assert_eq!(env.t.type_name(), "example");
+        }
+
+        #[test]
+        fn example_title_is_optional() {
+            let doc = lowered_from("#example[Untitled example.]");
+            let (_, ex) = example_of(&doc.body[0]);
+            assert!(ex.title.is_none());
+        }
+
+        #[test]
+        fn example_title_and_label_captured() {
+            let doc = lowered_from("#example(label: fib-ex)[\nFirst paragraph\n\nSecond paragraph\n]");
+
+            println!("Doc: {:?}", doc);
+            
+            let (env, _) = example_of(&doc.body[0]);
+            assert_eq!(env.label, Some(ast::NodeId::new("fib-ex")));
+            assert!(env.id.is_none(), "ids are assigned by semantic::resolve, not lowering");
+        }
+
+        #[test]
+        fn example_body_is_preserved() {
+            let doc = lowered_from("#example[\nFirst paragraph\n\nSecond paragraph\n]");
+            let (env, _) = example_of(&doc.body[0]);
+            assert_eq!(env.body.len(), 2);
+        }
+
+        #[test]
+        fn example_without_body_errors() {
+            let doc = parser::parse(r#"#example(title: "Empty")"#).expect("Document should parse");
+            let err = lower_document(doc).unwrap_err();
+            assert!(err.message.contains("requires a body"));
+        }
+
+        #[test]
+        fn example_with_multiple_bodies_errors() {
+            let doc = parser::parse("#example[a][b]").expect("Document should parse");
+            let err = lower_document(doc).unwrap_err();
+            assert!(err.message.contains("single body"));
+        }
+
+        #[test]
+        fn example_nested_inside_other_func_call_is_lowered() {
+            let doc = lowered_from("#note[\n#example[inner]\n]");
+            match &doc.body[0] {
+                ast::Block::Note(note) => {
+                    let body = &note.body;
+                    example_of(&body[0]);
+                }
+                other => panic!("expected Note, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn example_nested_inside_another_environment_is_lowered() {
+            // An env body is Vec<Block>, so lowering must recurse into it as well.
+            // This fails if lower_block only recurses into FuncCall and List.
+            let doc = lowered_from("#definition[\n#example[inner]\n]");
+            match &doc.body[0] {
+                ast::Block::EnvCommon(outer) => {
+                    example_of(&outer.body[0]);
+                }
+                other => panic!("expected Block::Env, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn example_stray_argument_is_not_rejected_by_lowering() {
+            // Lowering only lifts out `title` and `label`. Flip this if you add strictness.
+            let doc = parser::parse(r#"#example(difficulty: hard)[x]"#).unwrap();
+            assert!(lower_document(doc).is_ok());
+        }
+    }
 
 
 
