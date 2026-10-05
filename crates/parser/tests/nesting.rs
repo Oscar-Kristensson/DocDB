@@ -44,7 +44,7 @@ fn table_inside_definition_is_lowered() {
     let doc = lowered("#definition(term: \"Pair\")[\n#table(columns: 2)[a][b]\n]");
     match &doc.body[0] {
         Block::EnvCommon(e) => match &e.t {
-            ast::EnvType::Definition(_) => assert!(
+            ast::EnvType::Definition => assert!(
                 e.body.iter().any(|b| matches!(b, Block::Table(_)))
             ),
             _ => panic!("expected Definition, got {:?}", e),

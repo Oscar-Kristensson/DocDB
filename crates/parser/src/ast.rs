@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::ops::Deref;
+use std::{ops::Deref};
 
 // ── The top level ────────────────────────────────────────────────────────────
 
@@ -160,21 +160,46 @@ impl TheoremKind {
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub enum EnvType {
     Theorem(Theorem),
-    Definition(Definition),
-    DeepDive(DeepDive),
-    Example(Example),
+    Definition,
+    DeepDive,
+    Example,
+    Summary,
 } 
 
 impl EnvType {
-    /// Human-readable label used as a fallback heading, e.g. "Theorem",
-    /// "Lemma" — generators prefix this before an optional custom title.
     pub fn type_name(&self) -> &'static str {
         match self {
-            EnvType::Definition(_)      => "definition",
+            EnvType::Definition         => "definition",
             EnvType::Theorem(_)         => "theorem",
-            EnvType::DeepDive(_)         => "deep_dive",
-            EnvType::Example(_)         => "example",
+            EnvType::DeepDive           => "deep_dive",
+            EnvType::Example            => "example",
+            EnvType::Summary            => "summary",
+        }
+    }
 
+    // This is temporary since the compiler should be able to handle multiple languages
+    pub fn display_name(&self) -> &'static str { 
+        match self {
+            EnvType::Definition         => "Definition",
+            EnvType::Theorem(_)         => "Theorem",
+            EnvType::DeepDive           => "Deep Dive",
+            EnvType::Example            => "Example",
+            EnvType::Summary            => "Summary",
+        }
+    }
+}
+
+
+impl TryFrom<&str> for EnvType {
+    type Error = &'static str;
+
+    fn try_from(s: &str) -> Result<Self, Self::Error> {
+        match s {
+            "definition" => Ok(EnvType::Definition),
+            "deep_dive"  => Ok(EnvType::DeepDive),
+            "example"    => Ok(EnvType::Example),
+            "summary"    => Ok(EnvType::Summary),
+            _            => Err("Unknown environment type"),
         }
     }
 }
@@ -184,6 +209,7 @@ pub struct EnvCommon {
     pub body:  Vec<Block>,         // the parser expects this to be the only body 
     pub id:    Option<NodeId>,     // assigned by semantic pass
     pub label: Option<NodeId>,     // explicit or auto-slug
+    pub title: Option<Vec<Inline>>, 
     #[serde(flatten)]
     pub t: EnvType,
 }
@@ -192,23 +218,19 @@ pub struct EnvCommon {
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Theorem {
     pub kind:  TheoremKind,
-    pub title: Option<Vec<Inline>>,
 }
 
-#[derive(Debug, Serialize, Clone, PartialEq)]
-pub struct Definition {
-    pub term: Option<Vec<Inline>>,
+
+
+pub trait EnvCommonT {
+    fn title(&self) -> Option<Vec<Inline>>;
 }
 
-#[derive(Debug, Serialize, Clone, PartialEq)]
-pub struct DeepDive {
-    pub title: Option<Vec<Inline>>,
-}
 
-#[derive(Debug, Serialize, Clone, PartialEq)]
-pub struct Example {
-    pub title: Option<Vec<Inline>>,
-}
+
+
+
+
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Note {
@@ -530,31 +552,17 @@ impl Block {
             Block::EnvCommon(e) => {
                 let env_string = format!("ENV {:?}", e);
                 match &e.t {
-                    EnvType::Theorem(Theorem { kind, title }) => {
+                    EnvType::Theorem(Theorem { kind }) => {
                         format!(
                             "Theorem {:?} {:?} {}",
-                            kind, title, env_string
+                            kind, e.title, env_string
                         )
                     }
 
-                    EnvType::DeepDive(DeepDive { title }) => {
+                    _ => {
                         format!(
-                            "DeepDive {:?} {}",
-                            title, env_string
-                        )
-                    }
-
-                    EnvType::Definition(Definition { term }) => {
-                        format!(
-                            "Definition {:?} {:?}",
-                            term, env_string
-                        )
-                    }
-
-                    EnvType::Example(Example { title }) => {
-                        format!(
-                            "Example {:?} {:?}",
-                            title, env_string
+                            "{} {:?} {}",
+                            e.t.type_name(), e.title, env_string
                         )
                     }
                 }

@@ -95,14 +95,13 @@ fn lower_func_call(mut fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError>
     };
 
     match fc.name.0.as_str() {
-        "table"      => lower_table(fc),
-        "figure_img" => lower_figure_img(fc),
-        "theorem"    => lower_theorem(fc),
-        "definition" => lower_definition(fc),
-        "note"       => lower_note(fc),
-        "list"       => lower_list_func(fc),
-        "deep_dive"  => lower_deep_dive(fc),
-        "example"  => lower_example(fc),
+        "table"         => lower_table(fc),
+        "figure_img"    => lower_figure_img(fc),
+        "theorem"       => lower_theorem(fc),
+        "note"          => lower_note(fc),
+        "list"          => lower_list_func(fc),
+        "example" | "deep_dive" | "definition" | "summary" => lower_generic_env(fc),
+
         "concept" => {
             let inline = lower_concept(fc)?;
             Ok(ast::Block::Paragraph(vec![inline]))
@@ -298,50 +297,29 @@ fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         body, 
         id: None, // Filled in by semantic pass
         label, 
-        t: ast::EnvType::Theorem(ast::Theorem { kind, title})
+        t: ast::EnvType::Theorem(ast::Theorem { kind }),
+        title,
     }))
 
 }
 
 
 
-fn lower_deep_dive(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+fn lower_generic_env(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    let env_type_name = fc.name.0.as_str();
+
+    let env_type: ast::EnvType = env_type_name.try_into().map_err(|e| ast::ParseError::new(e))?;
+
+
     let body = match fc.bodies.as_deref() {
-        None | Some([]) => return Err(ast::ParseError::new("#deep_dive requires a body")),
-        Some([single]) => single.clone(),
+        None | Some([]) => return Err(ast::ParseError::new(format!("#{} requires a body", env_type_name))),
+        Some([single]) => single.clone(), // this is a copy of a big chunk of memory, consider rewriting
         Some(bodies) => return Err(ast::ParseError::new(format!(
-            "#deep_dive requires a single body, not {}",
-            bodies.len()
+            "#{} requires a single body, not {}",
+            env_type_name, bodies.len()
         ))),
     };
-
-    let title = match find_str_arg(&fc.args, "title") {
-        Some(str) => Some(vec![ast::Inline::Text(str)]),
-        None => None,
-    };
-
-    let label = find_ident_arg(&fc.args, "label");
     
-
-    Ok(ast::Block::EnvCommon(ast::EnvCommon {
-        body, 
-        id: None, // Filled in by semantic pass
-        label, 
-        t: ast::EnvType::DeepDive(ast::DeepDive { title })
-    }))
-
-}
-
-fn lower_example(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
-    println!("Example fc: {:?}", fc);
-    let body = match fc.bodies.as_deref() {
-        None | Some([]) => return Err(ast::ParseError::new("#example requires a body")),
-        Some([single]) => single.clone(),
-        Some(bodies) => return Err(ast::ParseError::new(format!(
-            "#example requires a single body, not {}",
-            bodies.len()
-        ))),
-    };
 
     let title = match find_str_arg(&fc.args, "title") {
         Some(str) => Some(vec![ast::Inline::Text(str)]),
@@ -356,45 +334,14 @@ fn lower_example(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         body, 
         id: None, // Filled in by semantic pass
         label, 
-        t: ast::EnvType::Example(ast::Example { title })
+        t: env_type,
+        title
     }))
 
 }
 
-/// Lowers a `#definition(term: "...", label: "...")[...]` FuncCall into
-/// `Block::Definition`. Same shape as `lower_theorem` minus the `kind`
-/// dispatch — there's only one flavor of definition — and `term` plays the
-/// role `title` does for theorems: an optional display name pulled straight
-/// out of the args, not parsed as inline content.
-///
-/// Body is required for the same reason as `lower_theorem`: a definition
-/// with nothing defined in it isn't useful, and this is the only remaining
-/// place that can reject `#definition(term: "Group")` with no body.
-fn lower_definition(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
-    let body = match fc.bodies.as_deref() {
-        None | Some([]) => return Err(ast::ParseError::new("#definition requires a body")),
-        Some([single]) => single.clone(),
-        Some(bodies) => return Err(ast::ParseError::new(format!(
-            "#definition requires a single body, not {}",
-            bodies.len()
-        ))),
-    };
 
-    let term = match find_str_arg(&fc.args, "term") {
-        Some(str) => Some(vec![ast::Inline::Text(str)]),
-        None => None,
-    };
 
-    let label = find_ident_arg(&fc.args, "label");
-
-    Ok(ast::Block::EnvCommon(ast::EnvCommon {
-        body, 
-        label, 
-        id: None, // filled in by semantic pass
-        t: ast::EnvType::Definition(ast::Definition {term})
-    }))
-
-}
 
 fn lower_note(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     let body = match fc.bodies.as_deref() {
@@ -658,7 +605,7 @@ mod tests {
                 ast::Block::EnvCommon(e) => match &e.t {
                     ast::EnvType::Theorem(t) => { 
                         assert_eq!(t.kind, ast::TheoremKind::Theorem);
-                        assert!(t.title.is_none());
+                        assert!(e.title.is_none());
                     },
                     _ => panic!("expected theorem")
                 }
@@ -698,7 +645,7 @@ mod tests {
                 ast::Block::EnvCommon(e) => match &e.t {
                     ast::EnvType::Theorem(t) => { 
                         assert_eq!(t.kind, ast::TheoremKind::Corollary);
-                        assert_eq!(t.title, Some(vec![ast::Inline::Text(String::from("Pythagoras"))]));
+                        assert_eq!(e.title, Some(vec![ast::Inline::Text(String::from("Pythagoras"))]));
                         assert_eq!(e.label, Some(NodeId::new("pyth")));
                     },
                     _ => panic!("expected theorem")
@@ -718,13 +665,13 @@ mod tests {
 
         #[test]
         fn definition_term_and_label_captured() {
-            let doc = parser::parse(r#"#definition(term: "Group", label: grp-def)[A set with an operation...]"#).unwrap();
+            let doc = parser::parse(r#"#definition(title: "Group", label: grp-def)[A set with an operation...]"#).unwrap();
             let doc = lower_document(doc).expect("Document should lower");
 
             match &doc.body[0] {
                 ast::Block::EnvCommon(e) => match &e.t {
-                    ast::EnvType::Definition(d) => {
-                        assert_eq!(d.term, Some(vec![ast::Inline::Text(String::from("Group"))]));
+                    ast::EnvType::Definition => {
+                        assert_eq!(e.title, Some(vec![ast::Inline::Text(String::from("Group"))]));
                         assert_eq!(e.label, Some(NodeId::new("grp-def")));
                     }
                     _ => panic!("expected definition"),
@@ -742,7 +689,7 @@ mod tests {
             
             match &doc.body[0] {
                 ast::Block::EnvCommon(e) => match &e.t {
-                    ast::EnvType::Definition(d) => assert!(d.term.is_none()),
+                    ast::EnvType::Definition => assert!(e.title.is_none()),
                     _ => panic!("expected definition"),
                 },
                 _ => panic!("expected definition"),
@@ -885,14 +832,11 @@ mod tests {
     mod example_tests {
         use super::*;
 
-        /// Unwraps a lowered block into its shared fields and the Example payload.
-        fn example_of(block: &ast::Block) -> (&ast::EnvCommon, &ast::Example) {
+
+        fn ensure_env(block: &ast::Block) -> &ast::EnvCommon {
             match block {
-                ast::Block::EnvCommon(env) => match &env.t {
-                    ast::EnvType::Example(ex) => (env, ex),
-                    other => panic!("expected EnvType::Example, got {:?}", other),
-                },
-                other => panic!("expected Block::Env, got {:?}", other),
+                ast::Block::EnvCommon(e) => e,
+                _ => panic!("Expected env_common"),
             }
         }
 
@@ -900,15 +844,15 @@ mod tests {
         fn example_lowers_into_env() {
             let doc = lowered_from("#example[Take n = 3.]");
             assert_eq!(doc.body.len(), 1);
-            let (env, _) = example_of(&doc.body[0]);
+            let env = ensure_env(&doc.body[0]);
             assert_eq!(env.t.type_name(), "example");
         }
 
         #[test]
         fn example_title_is_optional() {
             let doc = lowered_from("#example[Untitled example.]");
-            let (_, ex) = example_of(&doc.body[0]);
-            assert!(ex.title.is_none());
+            let env = ensure_env(&doc.body[0]);
+            assert!(env.title.is_none());
         }
 
         #[test]
@@ -917,7 +861,7 @@ mod tests {
 
             println!("Doc: {:?}", doc);
             
-            let (env, _) = example_of(&doc.body[0]);
+            let env = ensure_env(&doc.body[0]);
             assert_eq!(env.label, Some(ast::NodeId::new("fib-ex")));
             assert!(env.id.is_none(), "ids are assigned by semantic::resolve, not lowering");
         }
@@ -925,7 +869,7 @@ mod tests {
         #[test]
         fn example_body_is_preserved() {
             let doc = lowered_from("#example[\nFirst paragraph\n\nSecond paragraph\n]");
-            let (env, _) = example_of(&doc.body[0]);
+            let env = ensure_env(&doc.body[0]);
             assert_eq!(env.body.len(), 2);
         }
 
@@ -949,7 +893,7 @@ mod tests {
             match &doc.body[0] {
                 ast::Block::Note(note) => {
                     let body = &note.body;
-                    example_of(&body[0]);
+                    ensure_env(&body[0]);
                 }
                 other => panic!("expected Note, got {:?}", other),
             }
@@ -962,7 +906,7 @@ mod tests {
             let doc = lowered_from("#definition[\n#example[inner]\n]");
             match &doc.body[0] {
                 ast::Block::EnvCommon(outer) => {
-                    example_of(&outer.body[0]);
+                    ensure_env(&outer.body[0]);
                 }
                 other => panic!("expected Block::Env, got {:?}", other),
             }

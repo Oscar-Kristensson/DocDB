@@ -121,10 +121,8 @@ impl MarkdownGen {
             .join("\n");
 
         match &e.t {
-            parser::ast::EnvType::Theorem(th)           => self.emit_theorem(th, &anchor, &blockquoted_body),
-            parser::ast::EnvType::Definition(d)      => self.emit_definition(d, &anchor, &blockquoted_body),
-            parser::ast::EnvType::DeepDive(dd)          => self.emit_deep_dive(dd, &anchor, &blockquoted_body),
-            parser::ast::EnvType::Example(ex)          => self.emit_example(ex, &anchor, &blockquoted_body),
+            parser::ast::EnvType::Theorem(th)           => self.emit_theorem(e, th, &anchor, &blockquoted_body),
+            _                                                     => self.emit_generic_env(e, &anchor, &blockquoted_body)
         }
 
 
@@ -137,8 +135,8 @@ impl MarkdownGen {
     /// `emit_heading` so `@refs` to a theorem land somewhere, for renderers
     /// that support kramdown-style IALs (plain CommonMark/GitHub will just
     /// ignore the trailing `{#...}` text, same caveat as headings/images).
-    fn emit_theorem(&mut self, t: &parser::ast::Theorem, anchor: &String, body: &String) -> String {
-        let heading_text = match &t.title {
+    fn emit_theorem(&mut self, e: &parser::ast::EnvCommon, t: &parser::ast::Theorem, anchor: &String, body: &String) -> String {
+        let heading_text = match &e.title {
             Some(title) => format!("{} ({})", t.kind.display_name(), self.emit_inlines(title)),
             None => t.kind.display_name().to_string(),
         };
@@ -147,35 +145,18 @@ impl MarkdownGen {
     }
 
 
-    fn emit_deep_dive(&mut self, dd: &parser::ast::DeepDive, anchor: &String, body: &String) -> String {
-        let heading_text = match &dd.title {
-            Some(title) => format!("Definition ({})", self.emit_inlines(title)),
-            None => "Definition".to_string(),
+
+    fn emit_generic_env(&mut self, e: &parser::ast::EnvCommon, anchor: &String, body: &String) -> String {
+        let display_name = e.t.display_name();
+
+        let heading_text = match &e.title {
+            Some(title) => format!("{display_name} ({})", self.emit_inlines(title)),
+            None => display_name.to_string(),
         };
 
         format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)
     }
 
-
-    fn emit_example(&mut self, ex: &parser::ast::Example, anchor: &String, body: &String) -> String {
-        let heading_text = match &ex.title {
-            Some(title) => format!("Example ({})", self.emit_inlines(title)),
-            None => "Example".to_string(),
-        };
-
-        format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)
-    }
-
-    /// Same shape as `emit_theorem` minus the `kind` dispatch — `term` plays
-    /// the role `title` does for theorems.
-    fn emit_definition(&mut self, d: &parser::ast::Definition, anchor: &String, body: &String) -> String {
-        let heading_text = match &d.term {
-            Some(term) => format!("Definition ({})", self.emit_inlines(term)),
-            None => "Definition".to_string(),
-        };
-
-        format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)
-    }
 
 
     fn emit_note(&mut self, note: &parser::ast::Note) -> String {

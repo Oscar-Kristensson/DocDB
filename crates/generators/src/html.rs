@@ -340,17 +340,14 @@ impl HtmlGen {
             None => String::new(),
         };
 
+
         match &e.t {
-            parser::ast::EnvType::Theorem(th) => self.theorem_to_html(th, depth, body_html, &id_attr),
-            parser::ast::EnvType::Definition(d) => self.definition_to_html(d, depth, body_html, &id_attr),
-            parser::ast::EnvType::DeepDive(dd) => self.deep_dive_to_html(dd, depth, body_html, &id_attr),
-            parser::ast::EnvType::Example(ex) => self.example_to_html(ex, depth, body_html, &id_attr),
-
+            parser::ast::EnvType::Theorem(th) => self.theorem_to_html(e, th, depth, body_html, &id_attr),
+            _ => self.generic_env_common_to_html(&e, depth, body_html, &id_attr)
         } 
-
     }
 
-    fn theorem_to_html(&mut self, t: &parser::ast::Theorem, depth: usize, body_html: String, id_attr: &str) -> String {
+    fn theorem_to_html(&mut self, e: &parser::ast::EnvCommon, t: &parser::ast::Theorem, depth: usize, body_html: String, id_attr: &str) -> String {
         // Mirrors func_call_to_html's shape: an id-bearing wrapper div, a
         // css-hookable class for the kind (theorem/lemma/corollary/...), and
         // the body indented one level deeper inside it. Unlike func_call_to_html
@@ -364,7 +361,7 @@ impl HtmlGen {
 
         // "Theorem" or "Theorem (Pythagoras)" — same optional-parenthetical
         // convention as the doc comment on ast::Theorem::title describes.
-        let heading_text = match &t.title {
+        let heading_text = match &e.title {
             Some(title) => format!("{} ({})", t.kind.display_name(), escape_text(&self.inlines_to_html(title))),
             None => t.kind.display_name().to_string(),
         };
@@ -384,57 +381,21 @@ impl HtmlGen {
         )
     }
 
-   fn definition_to_html(&mut self, d: &parser::ast::Definition, depth: usize, body_html: String, id_attr: &str) -> String {
-        // Same shape as theorem_to_html minus the kind dispatch — there's
-        // only one flavor of definition, so no theorem_to_html-style
-        // class-per-kind, just a fixed "definition" class. `term` plays the
-        // role `title` does for theorems.
-
-        let heading_text = match &d.term {
-            Some(term) => format!("Definition ({})", escape_text(&self.inlines_to_html(term))),
-            None => "Definition".to_string(),
+    fn generic_env_common_to_html(&mut self, element: &ast::EnvCommon, depth: usize, body_html: String, id_attr: &str) -> String {
+        let class_name = &element.t.type_name();
+        let title_name = element.t.display_name();
+        
+        let heading_text = match &element.title {
+            Some(term) => format!("{title_name} ({})", escape_text(&self.inlines_to_html(term))),
+            None => title_name.to_string(),
         };
 
-        let open_tag = format!("<div class=\"definition\"{id}>", id = id_attr);
+        let open_tag = format!("<div class=\"{name}\"{id}>", id = id_attr, name = class_name);
 
         format!(
             "{open}\n{heading}\n{body}\n{close}",
             open = pad(depth, &open_tag),
-            heading = pad(depth + 1, &format!("<p class=\"definition-heading\"><strong>{}.</strong></p>", heading_text)),
-            body = body_html,
-            close = pad(depth, "</div>")
-        )
-    }
-
-   fn deep_dive_to_html(&mut self, dd: &parser::ast::DeepDive, depth: usize, body_html: String, id_attr: &str) -> String {
-        let heading_text = match &dd.title {
-            Some(term) => format!("Deep Dive ({})", escape_text(&self.inlines_to_html(term))),
-            None => "Deep Dive".to_string(),
-        };
-
-        let open_tag = format!("<div class=\"deep-dive\"{id}>", id = id_attr);
-
-        format!(
-            "{open}\n{heading}\n{body}\n{close}",
-            open = pad(depth, &open_tag),
-            heading = pad(depth + 1, &format!("<p class=\"deep-dive-heading\"><strong>{}.</strong></p>", heading_text)),
-            body = body_html,
-            close = pad(depth, "</div>")
-        )
-    }
-
-   fn example_to_html(&mut self, ex: &parser::ast::Example, depth: usize, body_html: String, id_attr: &str) -> String {
-        let heading_text = match &ex.title {
-            Some(term) => format!("Example ({})", escape_text(&self.inlines_to_html(term))),
-            None => "Example".to_string(),
-        };
-
-        let open_tag = format!("<div class=\"example\"{id}>", id = id_attr);
-
-        format!(
-            "{open}\n{heading}\n{body}\n{close}",
-            open = pad(depth, &open_tag),
-            heading = pad(depth + 1, &format!("<p class=\"example-heading\"><strong>{}.</strong></p>", heading_text)),
+            heading = pad(depth + 1, &format!("<p class=\"{name}-heading\"><strong>{}.</strong></p>", heading_text, name = class_name)),
             body = body_html,
             close = pad(depth, "</div>")
         )

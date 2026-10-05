@@ -97,12 +97,12 @@ impl JsonGen {
                 })
             }
 
-            parser::ast::Block::EnvCommon(parser::ast::EnvCommon { body, t, id, label }) => {
+            parser::ast::Block::EnvCommon(parser::ast::EnvCommon { body, t, id, label , title}) => {
                 let body: Vec<Value> = body.iter().map(|b| self.block_to_json(b)).collect();
 
                 // Add the data for each type
                 let mut extra = match t {
-                    parser::ast::EnvType::Theorem(parser::ast::Theorem { kind, title }) => 
+                    parser::ast::EnvType::Theorem(parser::ast::Theorem { kind }) => 
                         json!({
                             // `kind` is emitted as its lowercase display name (e.g.
                             // "lemma") rather than the Rust enum variant name, so the
@@ -112,16 +112,12 @@ impl JsonGen {
                             "kind":  kind.display_name().to_lowercase(),
                             "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
                         }),
-                    parser::ast::EnvType::Definition(parser::ast::Definition { term }) =>
-                        json!({ "term": term }),
-                    parser::ast::EnvType::DeepDive(parser::ast::DeepDive { title }) =>
+
+                    _ => {
                         json!({
                             "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
-                        }),
-                    parser::ast::EnvType::Example(parser::ast::Example { title }) =>
-                        json!({
-                            "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
-                        }),
+                        })
+                    }
 
                 };
 
