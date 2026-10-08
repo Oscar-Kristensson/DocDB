@@ -22,6 +22,9 @@ export async function loadBookIndex(book: string): Promise<DBBookIndex> {
     if (!res.ok) throw new Error(`book index for ${book} fetch failed`);
 
     const json = await res.json();
+    console.log(json);
+    
+    
     
     if (!isDBBookIndex(json)) throw new Error(`The book index for ${book} is not valid`);
 

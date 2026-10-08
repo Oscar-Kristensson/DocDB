@@ -5,7 +5,8 @@ import { renderChunk } from './Block';
 
 
 
-
+// NOTE: There is a bug where the chunks loaded at once and not dynamically
+// Additionally, the chunks are for some reason not cached by the service worker 
 export function Chunk(book: string, chunkId: string, store: data.ChunkStore) : HTMLElement {
     const chunkContainer = h("div", { class: "chunk"}, []);
 

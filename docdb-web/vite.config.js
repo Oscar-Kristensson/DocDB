@@ -32,8 +32,9 @@ export default defineConfig({
             // hash guarantees correctness, and on GitHub Pages (no
             // custom Cache-Control) this rule, not the origin header,
             // is what makes these files effectively cached forever.
-            urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && /\/nodes\/.*\.json$/.test(url.pathname),
+            urlPattern: ({ url, sameOrigin }) => {
+              return sameOrigin && url.pathname.includes("/chunks/chunk-");
+            },
             handler: 'CacheFirst',
             options: {
               cacheName: 'nodes-cache',
@@ -48,6 +49,15 @@ export default defineConfig({
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'manifest-cache' },
           },
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              url.pathname.endsWith('.woff2'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'font-cache',
+              expiration: { maxEntries: 100 },
+              cacheableResponse: { statuses: [0, 200] },
+            },          },
           {
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin && url.pathname.endsWith('/index.json'),
