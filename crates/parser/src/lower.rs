@@ -917,7 +917,7 @@ mod tests {
             // Lowering only lifts out `title` and `label`. Flip this if you add strictness.
             let doc = parser::parse(r#"#example(difficulty: hard)[x]"#).unwrap();
             assert!(lower_document(doc).is_ok());
-            todo!("Add tests for summary elements (not here but below");
+            todo!("Add tests for summary elements (not here but below)");
         }
     }
 
