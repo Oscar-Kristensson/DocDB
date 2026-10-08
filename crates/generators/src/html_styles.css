@@ -159,3 +159,21 @@ li p {
 
 }
 
+table {
+  width: 100%;
+  padding: 16px;
+  border-radius: 8px;
+  background-color: var(--bg-color);
+}
+
+table tr:nth-child(2n) {
+  background-color: hsl(210, 20%, 95%);
+}
+
+
+
+table td,
+table th {
+  padding: 8px;
+  border-radius: 4px;
+}
