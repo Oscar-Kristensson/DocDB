@@ -14,7 +14,7 @@ export function App(): HTMLElement {
     ]) as HTMLElement;
 
     const bookID: string = "Envariabelsanalys";
-    db.loadBookIndex(bookID)
+      db.loadBookIndex(bookID)
         .then(index => {
             index.chunks.forEach(chunk => {
                 console.log("Creating chunk", chunk);

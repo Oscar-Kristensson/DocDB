@@ -11,7 +11,8 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore) : H
     const chunkContainer = h("div", { class: "chunk"}, []);
 
     let savedHeight: number = 0;
-    chunkContainer.style.minHeight = "100px";
+    chunkContainer.style.minHeight = "1000px";
+    chunkContainer.classList.add("unloaded");
 
     
     
@@ -29,13 +30,14 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore) : H
             const target = entry.target as HTMLElement;
 
             if (entry.isIntersecting) {
+                console.log("Is intersecting, calling to create", chunkId);
                 // Mount full component
                 if (!unmountFunc) {
                     store.getChunk(book, chunkId).then(data => {
-                        console.log("Got Data", data);
                         unmountFunc = mount(() => renderChunk(data), target);
                         requestAnimationFrame(() => requestAnimationFrame(() => {
                             target.style.minHeight = '';
+                            target.classList.remove("unloaded");
                         }));
                     });
                 }
@@ -63,6 +65,7 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore) : H
                 if (unmountFunc) {
                     unmountFunc();
                     unmountFunc = null;
+                    target.classList.add("unloaded");
                 }
             }
         });    

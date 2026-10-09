@@ -72,6 +72,8 @@ h5 {
     width: max-content;
     align-items: center;
     width: 100%;
+    opacity: 1;
+    transition: opacity 100ms ease-in-out;
 }
 
 
@@ -87,4 +89,27 @@ h5 {
 
 .document .theorem {
     border-left: 4px solid var(--accent-color1);
+}
+
+.chunk.unloaded .chunk-content {
+    opacity: 0;
+}
+
+
+/* Responsive view for mobile screens */
+@media (max-width: 840px) {
+    body {
+      margin: 0;
+      border-radius: 0;
+      border: none;
+      padding: 1.25rem;
+    }
+
+    .app {
+        display: flex;
+    }
+
+
+  
+    
 }
