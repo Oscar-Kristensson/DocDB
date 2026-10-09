@@ -1,6 +1,5 @@
 #[cfg(test)]
 mod env_type_tests {
-    use super::*;
     use parser::ast::EnvType;
 
     #[test]
