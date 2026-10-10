@@ -53,24 +53,30 @@ h5 {
     font-size: 16px;
 }
 
-.document p,
-.document .block-math,
-.document h1,
-.document h2,
-.document h3,
-.document h4,
-.document h5,
-.document ol,
-.document ul{
-    max-width: 700px;
-    width: 100%;
+
+
+.chunk-content > * {
+    grid-column: content;
 }
 
+.chunk-content > .full,
+.chunk-content > img,
+.chunk-content > table,
+.chunk-content > figure {
+  grid-column: full;
+}
+
+
+
 .chunk-content {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns:
+        [full-start] minmax(1rem, 1fr)
+        [content-start] min(75ch, 100% - 2rem)
+        [content-end] minmax(1rem, 1fr)
+        [full-end];    flex-direction: column;
     width: max-content;
-    align-items: center;
+    align-items: left;
     width: 100%;
     opacity: 1;
     transition: opacity 100ms ease-in-out;
@@ -78,12 +84,13 @@ h5 {
 
 
 .document .theorem {
+    position: relative;
     background-color: var(--accent-light);
     border-radius: 0 var(--radius) var(--radius) 0;
     --padding: 1rem;
     padding: var(--padding);
     margin: 1.5rem 0px;
-    max-width: calc(700px - var(--padding) * 2);
+    max-width: calc(100% - var(--padding) * 2);
     width: 100%;
 }
 
@@ -93,6 +100,12 @@ h5 {
 
 .chunk.unloaded .chunk-content {
     opacity: 0;
+}
+
+.document figure {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
 }
 
 

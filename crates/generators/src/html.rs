@@ -39,31 +39,38 @@ const HTML_KATEX_SCRIPT: &str = r#"
 </head>
 <script>
     document.addEventListener("DOMContentLoaded", function() {
-    // Render elements matching data-math="block"
-    document.querySelectorAll('[data-math="block"]').forEach(function(element) {
-        // Clean up HTML-escaped strings for proper LaTeX parsing
-        let cleanTex = element.textContent
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&amp;/g, '&');
+        // Define macros inside a dedicated macros object
+        const katexOptions = {
+            displayMode: true,
+            throwOnError: false,
+            macros: {
+                "\\arraystretch": "3" // Adjust this multiplier as needed
+            }
+        };
 
-        katex.render(cleanTex, element, {
-        displayMode: true,
-        throwOnError: false
-        });
-    });
-    document.querySelectorAll('[data-math="inline"]').forEach(function(element) {
-        // Clean up HTML-escaped strings for proper LaTeX parsing
-        let cleanTex = element.textContent
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&amp;/g, '&');
+        document.querySelectorAll('[data-math="block"]').forEach(function(element) {
+            let cleanTex = element.textContent
+                .replace(/&lt;/g, '<')
+                .replace(/&gt;/g, '>')
+                .replace(/&amp;/g, '&');
 
-        katex.render(cleanTex, element, {
-        displayMode: false,
-        throwOnError: false
+            katex.render(cleanTex, element, {
+                ...katexOptions,
+                displayMode: true
+            });
         });
-    });
+
+        document.querySelectorAll('[data-math="inline"]').forEach(function(element) {
+            let cleanTex = element.textContent
+                .replace(/&lt;/g, '<')
+                .replace(/&gt;/g, '>')
+                .replace(/&amp;/g, '&');
+
+            katex.render(cleanTex, element, {
+                ...katexOptions,
+                displayMode: false
+            });
+        });
     });
 </script>
 "#;
