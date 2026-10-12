@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 // repo), Vite needs to know the site lives in a subfolder. Set this to
 // your repo name. If you deploy to a user/org page (repo named
 // <user>.github.io) or a custom domain, set it to '/'.
-const BASE_PATH = ''; // <-- change to '/<your-repo-name>/'
+const BASE_PATH = '/'; // <-- change to '/<your-repo-name>/'
 
 export default defineConfig({
   base: BASE_PATH,
@@ -19,11 +19,19 @@ export default defineConfig({
       manifest: {
         name: 'DocDB',
         short_name: 'DocDB',
-        theme_color: '#1b1d1f',
-        background_color: '#edeae1',
+        theme_color: '#ffffff',
+        background_color: '#c1d3eb',
         display: 'standalone',
         start_url: BASE_PATH,
         scope: BASE_PATH,
+        icons: [
+          {
+            src: "assets/icons/icon.svg",
+            sizes: "192x192",
+            type: "image/svg+xml",
+            purpose: "any maskable"
+          }
+        ]
       },
       workbox: {
         runtimeCaching: [
