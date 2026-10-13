@@ -26,11 +26,23 @@ export default defineConfig({
         scope: BASE_PATH,
         icons: [
           {
-            src: "assets/icons/icon.svg",
+            src: "assets/icons/icon_docdb_vector.svg",
             sizes: "192x192",
             type: "image/svg+xml",
             purpose: "any maskable"
-          }
+          },
+          {
+            src: "assets/icons/icon_docdb_180px.png",
+            sizes: "180x180",
+            type: "image/png",
+            purpose: "any maskable"
+          },
+          {
+            src: "assets/icons/icon_docdb_300px.webp",
+            sizes: "300x300",
+            type: "image/webp",
+            purpose: "any maskable"
+          },
         ]
       },
       workbox: {
