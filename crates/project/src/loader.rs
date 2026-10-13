@@ -224,7 +224,7 @@ impl Default for BookIndex {
             description: None,
             course: None,
             tags: None,
-            src: vec!["chunks/00-intro.kd".to_string()],
+            src: vec!["chapters/00-intro.kd".to_string()],
         }
     }
 }
