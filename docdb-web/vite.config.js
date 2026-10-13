@@ -27,15 +27,15 @@ export default defineConfig({
         icons: [
           {
             src: "assets/icons/icon_docdb_vector.svg",
-            sizes: "192x192",
+            sizes: "180x180",
             type: "image/svg+xml",
             purpose: "any maskable"
           },
           {
-            src: "assets/icons/icon_docdb_180px.png",
-            sizes: "180x180",
+            src: "assets/icons/icon_docdb_192px.png",
+            sizes: "192x192",
             type: "image/png",
-            purpose: "any maskable"
+            purpose: "maskable"
           },
           {
             src: "assets/icons/icon_docdb_300px.webp",

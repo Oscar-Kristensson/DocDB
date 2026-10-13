@@ -91,9 +91,10 @@ npx vitest run
 npm run dev
 ```
 
-Remember to install `KaTeX`, which is required for the website to render math with the command below: 
+Remember to install `KaTeX` and `Vite` which is required for the website to render math with the command below: 
 ```bash
 npm install katex
+npm install -D vite
 ```
 
 
