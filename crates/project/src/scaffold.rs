@@ -133,7 +133,7 @@ impl loader::ProjectConfig {
 /// Leaves existing files alone (idempotent re-runs won't clobber content).
 pub fn scaffold_book(books_dir: &Path, name: &str) -> Result<(), ProjectError> {
     let book_dir = books_dir.join(name);
-    let chunks_dir = book_dir.join("chunks");
+    let chunks_dir = book_dir.join("chapters");
     fs::create_dir_all(&chunks_dir)?;
 
     let intro_path = chunks_dir.join("00-intro.kd");
