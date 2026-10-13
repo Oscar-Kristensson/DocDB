@@ -157,6 +157,13 @@
          style="fill:#ffd94f;fill-opacity:1;stroke:#000000;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
          d="m 196.39002,-49.133844 49.09751,-28.346465"
          id="path25" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#layer4"
+         id="use25"
+         transform="matrix(0.59037731,-0.3408645,0,0.68172899,112.71131,56.13415)"
+         style="display:inline;stroke-width:1.46686" />
     </g>
   </g>
   <g
@@ -321,6 +328,29 @@
          id="use55"
          transform="translate(31.58188)"
          style="display:inline" />
+    </g>
+    <g
+       id="layer4">
+      <text
+         xml:space="preserve"
+         style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:5px;line-height:1.3;font-family:'Century Schoolbook';-inkscape-font-specification:'Century Schoolbook Bold';text-align:center;text-decoration-color:#000000;letter-spacing:0px;word-spacing:0px;writing-mode:lr-tb;direction:ltr;text-anchor:middle;display:inline;fill:#ffd94f;fill-opacity:1;stroke:#000000;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+         x="210.93636"
+         y="-30.259193"
+         id="text5"><tspan
+           id="tspan5"
+           x="210.93636"
+           y="-30.259193"
+           style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:5px;font-family:'Century Schoolbook';-inkscape-font-specification:'Century Schoolbook Bold';fill:#ffd94f;fill-opacity:1;stroke:none">ELEKTRICITETSLÄRA</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-style:normal;font-variant:normal;font-weight:800;font-stretch:normal;font-size:5px;line-height:1.3;font-family:'Open Sans';-inkscape-font-specification:'Open Sans Ultra-Bold';text-align:center;text-decoration-color:#000000;letter-spacing:0px;word-spacing:0px;writing-mode:lr-tb;direction:ltr;text-anchor:middle;display:inline;fill:#ffd94f;fill-opacity:1;stroke:#000000;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+         x="210.93636"
+         y="-39.240849"
+         id="text6"><tspan
+           id="tspan6"
+           x="210.93636"
+           y="-39.240849"
+           style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:5px;font-family:'Century Schoolbook';-inkscape-font-specification:'Century Schoolbook Bold';fill:#ffd94f;fill-opacity:1;stroke:none">ERIK HALLÉN</tspan></text>
     </g>
   </g>
 </svg>
