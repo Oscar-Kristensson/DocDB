@@ -100,6 +100,10 @@
         .load-animation svg #book2 { animation-delay: 1000ms; }
         .load-animation svg #book1 { animation-delay: 1500ms; }
 
+        .no-script-prompt img {
+            max-height: 400px;
+        }
+
 
         </style>
 
@@ -116,7 +120,11 @@
                 <div class="small">Laddar in</div>
             </div>
         </div>
-        <noscript>This site requires JavaScript.</noscript>
+        <noscript class="no-script-prompt">
+            <div>This site requires JavaScript. To visit the website, please enable it</div>
+            <img src="assets/icons/icon_docdb_vector.svg" alt="Sammanfattningar Logo">
+
+        </noscript>
 
 
     </body>
