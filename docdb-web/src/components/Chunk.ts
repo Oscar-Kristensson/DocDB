@@ -39,6 +39,8 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore) : H
                             target.style.minHeight = '';
                             target.classList.remove("unloaded");
                         }));
+                        document.body.classList.remove("loading");
+                        document.body.classList.remove("loading-screen");
                     });
                 }
                 

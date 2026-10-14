@@ -7,6 +7,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 // <user>.github.io) or a custom domain, set it to '/'.
 const BASE_PATH = '/'; // <-- change to '/<your-repo-name>/'
 
+import fs from 'node:fs';
+import path from 'node:path';
+
 export default defineConfig({
   base: BASE_PATH,
   test: {
@@ -14,6 +17,14 @@ export default defineConfig({
     globals: true,
   },
   plugins: [
+    {
+      name: 'inject-svg-loader',
+      transformIndexHtml(html) {
+        const svgPath = path.resolve(import.meta.dirname, './src/assets/icon_docdb_vector.svg');
+        const svgContent = fs.readFileSync(svgPath, 'utf-8');
+        return html.replace('<!-- SVG_LOADER -->', svgContent);
+      }
+    },
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {

@@ -1,15 +1,135 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="assets/icons/icon_docdb_vector.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script type="module" src="/src/main.ts"></script>
-    <title>docdb-web</title>
-  </head>
-  <body>
-    
-  </body>
+    <head>
+        <meta charset="UTF-8" />
+        <link rel="icon" type="image/svg+xml" href="assets/icons/icon_docdb_vector.svg" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <script type="module" src="/src/main.ts"></script>
+        <title>Envariabelsanalys</title>
+        <style>
+        /* Styles for loading page */
+        .load-animation {
+            --animation-distance: 40px;
+            transition: opacity 50ms ease-in-out;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+        }
+
+        .load-animation {
+            position: fixed;
+            display: flex;
+            opacity: 1;
+            transition: opacity 200ms ease-out, visibility 0s linear 200ms;
+            flex-wrap: wrap;
+            inset: 0;
+            background-color: white;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            right: 0;
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+
+        }
+        body:not(.loading-screen) .load-animation {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .load-animation svg {
+            width: 100%;
+            max-width: 300px;
+            margin: 32px;
+            shape-rendering: geometricPrecision;
+        }
+
+
+        .load-animation .text .title {
+            font-size: 32px;
+            font-weight: 400;
+        }
+
+        @keyframes slide-in-book {
+            from {
+                transform: translate(
+                    calc(var(--animation-distance) * -0.86602540378),
+                    calc(var(--animation-distance) / 2)
+                );
+                opacity: 0;
+                filter: blur(4px);
+            }
+
+            20% {
+                transform: translateX(0) translateY(0);
+                opacity: 1;
+                filter: none;
+
+            }
+ 
+            60% {
+                transform: translateX(0) translateY(0);
+                opacity: 1;
+                filter: none;
+            }
+
+            80% {
+                transform: translate(
+                    calc(var(--animation-distance) * -0.8602540378),
+                    calc(var(--animation-distance) / 2)
+                );
+                opacity: 0;
+            }
+            to {
+                opacity: 0;
+            }
+            
+
+        }
+
+        .load-animation svg .book {
+            animation: slide-in-book 5s ease-in-out both;
+            animation-iteration-count: infinite;
+            transform-box: fill-box;
+            transform-origin: center;
+            backface-visibility: hidden;
+        }
+
+        .load-animation svg #book4 { animation-delay: 0ms; }
+        .load-animation svg #book3 { animation-delay: 500ms; }
+        .load-animation svg #book2 { animation-delay: 1000ms; }
+        .load-animation svg #book1 { animation-delay: 1500ms; }
+
+
+        </style>
+
+    </head>
+    <body class="loading">
+        <div class="load-animation">
+            <!-- 
+            Code for loading screen, placed in index.html inorder to be served instantly
+            Comment bellow is replace with the actual SVG code using vite plugin
+            -->
+            <!-- SVG_LOADER -->
+            <div class="text">
+                <div class="title">Sammanfattningar</div>
+                <div class="small">Laddar in</div>
+            </div>
+        </div>
+        <noscript>This site requires JavaScript.</noscript>
+
+
+    </body>
+
+    <script>
+        const start = performance.now();
+
+        setTimeout(() => { 
+            if (document.body.classList.contains("loading")) {
+                document.body.classList.add("loading-screen");
+            }
+        }, 400);
+    </script>
 </html>
 
 

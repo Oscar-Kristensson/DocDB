@@ -71,16 +71,9 @@
        id="use40"
        transform="translate(0,-30.236214)"
        style="display:none" />
-    <use
-       x="0"
-       y="0"
-       xlink:href="#g40"
-       id="use41"
-       transform="translate(-1.5155772e-6,-60.472435)"
-       style="display:none" />
     <g
-       id="g13"
-       transform="translate(-49.097507,-28.346453)">
+       id="book1"
+       transform="translate(-49.097498,-28.346459)">
       <path
          style="fill:#ebd39e;fill-opacity:1;stroke:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
          d="m 212.75586,-39.685037 -16.36584,-9.448811 49.09751,-28.346458 16.36583,9.448819 z"
@@ -99,7 +92,7 @@
          id="path12" />
     </g>
     <g
-       id="g17"
+       id="book2"
        transform="translate(-32.731667,-18.897643)"
        style="fill:#247b24;fill-opacity:1">
       <path
@@ -120,7 +113,7 @@
          id="path17" />
     </g>
     <g
-       id="g21"
+       id="book3"
        transform="translate(-16.365827,-9.448833)">
       <path
          style="fill:#ebd39e;fill-opacity:1;stroke:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
@@ -140,7 +133,7 @@
          id="path21" />
     </g>
     <g
-       id="g25">
+       id="book4">
       <path
          style="fill:#ebd39e;fill-opacity:1;stroke:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
          d="m 212.75586,-39.685033 -16.36584,-9.448811 49.09751,-28.346458 16.36583,9.448819 z"
@@ -169,7 +162,7 @@
   <g
      id="layer3"
      style="display:inline"
-     transform="translate(-134.90303,-7.9010733)">
+     transform="translate(-134.90303,-7.9010697)">
     <g
        id="layer2"
        style="display:inline">
@@ -352,5 +345,9 @@
            y="-39.240849"
            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:5px;font-family:'Century Schoolbook';-inkscape-font-specification:'Century Schoolbook Bold';fill:#ffd94f;fill-opacity:1;stroke:none">ERIK HALLÉN</tspan></text>
     </g>
+    <path
+       style="display:none;fill:#2a2a61;fill-opacity:1;stroke:#000000;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+       d="M 164.29243,84.259037 229.75577,122.05431 295.21911,84.259037 229.75577,46.463759 Z"
+       id="path28-8" />
   </g>
 </svg>
