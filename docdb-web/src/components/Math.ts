@@ -30,6 +30,8 @@ function renderKatex(content: string, displayMode: boolean): HTMLElement {
         class: displayMode ? 'block-math' : 'inline-math',
     }, []);
 
+    container.classList.add("loading");
+
 
     loadKatex()
         .then(katex => {
@@ -43,9 +45,19 @@ function renderKatex(content: string, displayMode: boolean): HTMLElement {
                 console.error('KaTeX render error:', err, { content });
                 container.textContent = content; // fallback: raw source, still visible
                 container.classList.add('math-render-error');
+            } finally {
+                container.classList.remove("loading");
+                container.classList.remove("show");
             }
         })
         .catch(e => console.warn(`Failed to load KaTeX: ${e}`));
+
+    // After 400 ms show unloaded math
+    setTimeout(() => {
+        if (container.classList.contains("loading")) {
+            container.classList.add("show");
+        }
+    }, 400);
 
 
     return container;

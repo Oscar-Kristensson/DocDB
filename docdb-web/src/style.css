@@ -3,7 +3,12 @@
     --accent-color1: hsl(221, 83%, 53%);
     --accent-color2: hsl(28, 83%, 53%);
     --accent-light: hsl(221, 0%, 95%);
+    --unloaded-color1: hsl(0, 0%, 85%);
+    --unloaded-color2: hsl(0, 0%, 80%);
+    --unloaded-color3: hsl(0, 0%, 90%);
+    --unloaded-gradient: linear-gradient(90deg, var(--unloaded-color1) 25%, var(--unloaded-color2) 50%, var(--unloaded-color3) 75%);
     --radius: 8px;
+    --font-size: 16px;
 
 }
 
@@ -17,6 +22,34 @@
 
 }
 
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+
+.block-math,
+.inline-math {
+    transition: all 250ms ease-in-out;
+}
+
+.block-math.loading { min-height: 24px; }
+.inline-math.loading { min-height: var(--font-size); min-width: 24px; display: inline-block;
+ }
+
+.block-math.loading.show,
+.inline-math.loading.show {
+    border-radius: 4px;
+    background: #e0e0e0;
+    background: var(--unloaded-gradient);
+    background-size: 200% 100%;
+    border-radius: 4px;
+    animation: shimmer 3s infinite;
+}
 
 
 html, body {
@@ -25,7 +58,7 @@ html, body {
     overflow: hidden; /* prevent body scroll */
     font-family: 'Open Sans', system-ui, -apple-system, sans-serif;
     line-height: 1.6;
-    font-size: 16px;
+    font-size: var(--font-size);
 }
 
 .app {
