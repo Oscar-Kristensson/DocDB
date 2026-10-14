@@ -18,7 +18,7 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore) : H
     
 
     const options = {
-        rootMargin: '400px', // margin around the root to prevent poping in
+        rootMargin: '1000px', // margin around the root to prevent popping in
     };
 
 
