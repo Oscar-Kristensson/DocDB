@@ -1,7 +1,13 @@
 :root {
     --background-color: #fff;
     --accent-color1: hsl(221, 83%, 53%);
-    --accent-color2: hsl(28, 83%, 53%);
+    --theorem-color: var(--accent-color1);
+    --definition-color: hsl(28, 83%, 53%);
+    --accent-color3: hsl(250, 100%, 40%);
+    --accent-color4: hsl(227, 83%, 40%);
+    --accent-color5: hsl(104, 75%, 40%);
+    --summary-color: #6b46c1;
+
     --accent-light: hsl(221, 0%, 95%);
     --unloaded-color1: hsl(0, 0%, 85%);
     --unloaded-color2: hsl(0, 0%, 80%);
@@ -116,20 +122,7 @@ h5 {
 }
 
 
-.document .theorem {
-    position: relative;
-    background-color: var(--accent-light);
-    border-radius: 0 var(--radius) var(--radius) 0;
-    --padding: 1rem;
-    padding: var(--padding);
-    margin: 1.5rem 0px;
-    max-width: calc(100% - var(--padding) * 2);
-    width: 100%;
-}
 
-.document .theorem {
-    border-left: 4px solid var(--accent-color1);
-}
 
 .chunk.unloaded .chunk-content {
     opacity: 0;
@@ -159,3 +152,34 @@ h5 {
   
     
 }
+
+
+
+/* EnvCommons */
+.document .theorem,
+.env {
+    position: relative;
+    background-color: var(--accent-light);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    --padding: 1rem;
+    padding: var(--padding);
+    margin: 1.5rem 0px;
+    max-width: calc(100% - var(--padding) * 2);
+    width: 100%;
+    border-left: 4px solid
+}
+
+.document .env .env-title {
+    font-weight: bold;
+}
+
+.document .env .env-title .env-label {
+    margin-right: 4px;
+}
+
+.document .theorem { border-color: var(--theorem-color); }
+.document .definition { border-color: var(--definition-color); }
+.document .example { border-color: var(--accent-color3); }
+.document .deep-dive { border-color: var(--accent-color4); }
+.document .accent { border-color: var(--accent-color5); }
+.document .summary { border-color: var(--summary-color); }

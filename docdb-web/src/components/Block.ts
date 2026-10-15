@@ -1,6 +1,7 @@
 import { type InlineNode, BlockNode, DBChunk } from "../db/ast";
 import { InlineMath, BlockMath } from "./Math";
 import { Theorem } from "./Theorem"
+import { SimpleEnv } from "./Environment";
 // Adjust these imports/helpers as needed based on your project
 declare function renderFuncCall(block: any): HTMLElement;
 
@@ -37,7 +38,7 @@ export function h(
   return el;
 }
 
-function renderInline(node: InlineNode): HTMLElement | string {
+export function renderInline(node: InlineNode): HTMLElement | string {
   switch (node.type) {
     case 'text': 
       return node.value;
@@ -87,10 +88,11 @@ export function renderBlock(block: BlockNode): HTMLElement {
             return Theorem(block);
 
         case 'definition':
-            return h('div', { class: `admonition admonition-${block.type}`, id: block.id ?? undefined }, [
-                block.term ? h('strong', { class: 'admonition-term' }, [block.term]) : null,
-                block.content ? h('p', {}, [block.content]) : null,
-            ]);
+        case 'deep_dive':
+        case 'example':
+        case 'summary':
+            console.log("SimpleEnv!!!!!", block);
+            return SimpleEnv(block);
 
         default: {
             const _exhaustive: never = block;

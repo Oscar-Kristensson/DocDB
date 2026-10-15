@@ -1,6 +1,7 @@
 import { h } from '../framework/component';
 import * as db from "../db"
 import { renderBlock } from './Block';
+import type { InlineNode } from '../db/ast';
 
 function renderTitlePart(part: Record<string, unknown>): HTMLElement | string {
   if ('Text' in part && typeof part.Text === 'string') {
@@ -12,13 +13,14 @@ function renderTitlePart(part: Record<string, unknown>): HTMLElement | string {
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
-function TheoremTitle(kind: string, title: Record<string, unknown>[]): HTMLElement {
+function TheoremTitle(kind: string, title: InlineNode[] | null | undefined): HTMLElement {
   const kindLabel = kind.charAt(0).toUpperCase() + kind.slice(1);
 
-  if (title === null) {
-    console.warn("Theorem title is null", title, kind);
+  if (!title || title === null) {
+    console.warn(`Theorem title is ${title}`, title, kind);
     return h('span', {}, ["Theorem title is null"]);
   }
+
 
   if (title.length === 0) {
     return h('strong', { class: 'term' }, [kindLabel]);

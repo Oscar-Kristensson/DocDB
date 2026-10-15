@@ -8,15 +8,14 @@ export function h(
 ): HTMLElement {
     const el = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
+        if (value == null || value === false) continue;
         if (key.startsWith('on') && typeof value === 'function') {
-        el.addEventListener(key.slice(2).toLowerCase(), value);
+            el.addEventListener(key.slice(2).toLowerCase(), value);
         } else {
-        el.setAttribute(key, value);
+            el.setAttribute(key, value === true ? '' : String(value));
         }
     }
-    for (const child of children) {
-        el.append(child);
-    }
+    el.append(...children);
     return el;
 }
 

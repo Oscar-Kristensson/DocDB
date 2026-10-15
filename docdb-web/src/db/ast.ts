@@ -134,18 +134,38 @@ const ImageBlock = z.object({
   caption: nullableStr,
 });
 
-// Theorem title parts are externally-tagged enums, e.g. { Text: "..." }.
-// Anything object-shaped is accepted, mirroring the old isTheoremTitlePart guard.
-const TheoremTitlePart = z.record(z.string(), z.unknown());
+// --- Environments (mirrors Rust EnvCommon) ---
 
+export const TheoremKind = z.enum([
+  "theorem", "lemma", "corollary", "proposition", "claim",
+]);
+export type TheoremKind = z.infer<typeof TheoremKind>;
+
+// Fields shared by every environment (EnvCommon minus the flattened `t`).
+// It's a function so BlockNode is only referenced lazily (it's defined below).
+const envCommon = () => ({
+  id: nullableStr,
+  label: nullableStr,
+  title: z.array(InlineNode).nullable().optional(), // Option<Vec<Inline>>
+  body: z.array(BlockNode),
+});
+
+// Environments with no extra data: EnvType unit variants
+export const SIMPLE_ENV_TYPES = ["definition", "deep_dive", "example", "summary"] as const;
+
+const SimpleEnvBlock: z.ZodType<any> = z.lazy(() =>
+  z.object({
+    type: z.enum(SIMPLE_ENV_TYPES),
+    ...envCommon(),
+  })
+);
+
+// EnvType::Theorem(Theorem): adds `kind`
 const TheoremBlock: z.ZodType<any> = z.lazy(() =>
   z.object({
     type: z.literal("theorem"),
-    id: nullableStr,
-    label: nullableStr,
-    kind: z.string(),
-    title: z.array(TheoremTitlePart),
-    body: z.array(BlockNode),
+    kind: TheoremKind,
+    ...envCommon(),
   })
 );
 
@@ -164,16 +184,8 @@ const DefinitionBlock = z.object({
 // Recursive union -> use z.union, not discriminatedUnion (see note below)
 export const BlockNode: z.ZodType<any> = z.lazy(() =>
   z.union([
-    HeadingBlock,
-    ParagraphBlock,
-    BlockMathBlock,
-    FuncCallBlock,
-    CodeBlock,
-    TableBlock,
-    ListBlock,
-    ImageBlock,
-    TheoremBlock,
-    DefinitionBlock,
+    HeadingBlock, ParagraphBlock, BlockMathBlock, FuncCallBlock, CodeBlock,
+    TableBlock, ListBlock, ImageBlock, TheoremBlock, SimpleEnvBlock,
   ])
 );
 
@@ -202,15 +214,17 @@ export type TableBlockT = {
 export type ListItemT = { blocks: BlockNode[] };
 export type ListBlockT = { type: "list"; ordered: boolean; items: ListItemT[] };
 export type ImageBlockT = z.infer<typeof ImageBlock>;
-export type TheoremBlockT = {
-  type: "theorem";
+
+export type EnvCommonT = {
   id?: string | null;
   label?: string | null;
-  kind: string;
-  title: Record<string, unknown>[];
+  title?: InlineNode[] | null;
   body: BlockNode[];
 };
-export type DefinitionBlockT = z.infer<typeof DefinitionBlock>;
+export type TheoremBlockT = EnvCommonT & { type: "theorem"; kind: TheoremKind };
+export type SimpleEnvBlockT = EnvCommonT & { type: (typeof SIMPLE_ENV_TYPES)[number] };
+export type EnvBlockT = TheoremBlockT | SimpleEnvBlockT;
+
 export type FuncCallBlockT = {
   type: "func_call";
   id?: string | null;
@@ -229,7 +243,7 @@ export type BlockNode =
   | ListBlockT
   | ImageBlockT
   | TheoremBlockT
-  | DefinitionBlockT;
+  | SimpleEnvBlockT;
 
 export type DBChunk = z.infer<typeof DBChunk>;
 
