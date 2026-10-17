@@ -1,82 +1,79 @@
 import { h, mount } from '../framework/component';
 import * as data from '../data'
 import { renderChunk } from './Block';
+import { NetworkError } from '../db/router';
 
-
-
-
-// NOTE: There is a bug where the chunks loaded at once and not dynamically
-// Additionally, the chunks are for some reason not cached by the service worker 
-export function Chunk(book: string, chunkId: string, store: data.ChunkStore) : HTMLElement {
-    const chunkContainer = h("div", { class: "chunk"}, []);
-
-    let savedHeight: number = 0;
+export function Chunk(book: string, chunkId: string, store: data.ChunkStore): HTMLElement {
+    const chunkContainer = h("div", { class: "chunk" }, []);
     chunkContainer.style.minHeight = "1000px";
     chunkContainer.classList.add("unloaded");
 
-    
-    
+    let savedHeight = 0;
+    let unmountFunc: (() => void) | null = null;
 
-    const options = {
-        rootMargin: '1000px', // margin around the root to prevent popping in
+    // State lives at chunk scope, not inside the observer callback
+    let loading = false;
+    let visible = false;
+    let generation = 0; // bumped on every show/hide to invalidate stale requests
+
+    const clear = () => {
+        if (unmountFunc) {
+            unmountFunc();
+            unmountFunc = null;
+        }
     };
 
+    const show = (target: HTMLElement) => {
+        if (loading || unmountFunc) return; // already loading or mounted
+        loading = true;
+        const myGen = ++generation;
 
-    let unmountFunc: Function | null = null;
+        store.getChunk(book, chunkId)
+            .then(chunk => {
+                if (myGen !== generation || !visible) return; // went off-screen meanwhile
+                clear();
+                unmountFunc = mount(() => renderChunk(chunk), target);
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    if (myGen !== generation) return;
+                    target.style.minHeight = '';
+                    target.classList.remove("unloaded");
+                }));
+            })
+            .catch(err => {
+                if (myGen !== generation || !visible) return;
+                const msg = err instanceof NetworkError
+                    ? "You appear to be offline. Reconnect to load this section."
+                    : "This section could not be loaded.";
+                clear(); // never stack error messages
+                unmountFunc = mount(() => h("p", { class: "chunk-error" }, [msg]), target);
+            })
+            .finally(() => {
+                if (myGen === generation) loading = false;
+                document.body.classList.remove("loading", "loading-screen"); // remove the loading screen even if the content failed to load
+            });
+    };
 
+    const hide = (target: HTMLElement) => {
+        generation++;      // invalidate any in-flight request
+        loading = false;   // allow a fresh request next time
 
-    const callback = (entries: IntersectionObserverEntry[], _observer: IntersectionObserver) => {
-        entries.forEach(entry => {
-            const target = entry.target as HTMLElement;
+        if (target.offsetHeight > 0) savedHeight = target.offsetHeight;
+        if (savedHeight > 0) target.style.minHeight = `${savedHeight}px`;
 
-            if (entry.isIntersecting) {
-                console.log("Is intersecting, calling to create", chunkId);
-                // Mount full component
-                if (!unmountFunc) {
-                    store.getChunk(book, chunkId).then(data => {
-                        unmountFunc = mount(() => renderChunk(data), target);
-                        requestAnimationFrame(() => requestAnimationFrame(() => {
-                            target.style.minHeight = '';
-                            target.classList.remove("unloaded");
-                        }));
-                        document.body.classList.remove("loading");
-                        document.body.classList.remove("loading-screen");
-                    }).catch(e => console.error(`Failed to load chunk: ${e}`));
-                }
-                
-                // Clear inline height lock once rendered so it can grow naturally if needed
-                // Wait for the browser to render the newly mounted component
-                // before removing the hardcoded height.
-                requestAnimationFrame(() => {
-                    // Sometimes frameworks need a double rAF to guarantee DOM paint
-                    requestAnimationFrame(() => {
-                        target.style.minHeight = '';
-                    });
-                });
-            } else {
-                // Measure before unmounting to prevent scroll jumping
-                if (target.offsetHeight > 0) {
-                    savedHeight = target.offsetHeight;
-                }
+        clear();
+        target.classList.add("unloaded");
+    };
 
-                // Lock container height and clean up child DOM node
-                if (savedHeight > 0) {
-                    target.style.minHeight = `${savedHeight}px`;
-                }
-                
-                if (unmountFunc) {
-                    unmountFunc();
-                    unmountFunc = null;
-                    target.classList.add("unloaded");
-                }
-            }
-        });    
-    }
+    const io = new IntersectionObserver((entries) => {
+        // Multiple entries can queue up for one target; only the latest matters
+        const entry = entries[entries.length - 1];
+        const target = entry.target as HTMLElement;
 
-    const io = new IntersectionObserver(callback, options);
- 
+        visible = entry.isIntersecting;
+        if (visible) show(target);
+        else hide(target);
+    }, { rootMargin: '1000px' });
+
     io.observe(chunkContainer);
-
-
     return chunkContainer;
 }
