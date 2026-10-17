@@ -7,6 +7,7 @@ declare function renderFuncCall(block: any): HTMLElement;
 
 export type Child = Node | string | null | undefined | Child[];
 
+// NOTE: This is a duplicate. Fix!
 export function h(
   tag: string,
   props: Record<string, any> = {},

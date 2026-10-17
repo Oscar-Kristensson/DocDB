@@ -15,26 +15,37 @@
     --unloaded-gradient: linear-gradient(90deg, var(--unloaded-color1) 25%, var(--unloaded-color2) 50%, var(--unloaded-color3) 75%);
     --radius: 8px;
     --font-size: 16px;
+    --max-content-width: 75ch;
 
 }
 
 
 @font-face {
-  font-family: 'Open Sans';        /* the name you'll use in font-family later */
-  src: url('/assets/fonts/Open-Sans.ttf') format('ttf');
-  font-weight: 300 800;
-  font-style: normal;
-  font-display: swap;
+    font-family: 'Open Sans';        /* the name you'll use in font-family later */
+    src: url('/assets/fonts/Open-Sans.ttf') format('ttf');
+    font-weight: 300 800;
+    font-style: normal;
+    font-display: swap;
 
 }
 
 @keyframes shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+@keyframes fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px); /* optional: slight upward drift */
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 
@@ -50,7 +61,6 @@
 .block-math.loading.show,
 .inline-math.loading.show {
     border-radius: 4px;
-    background: #e0e0e0;
     background: var(--unloaded-gradient);
     background-size: 200% 100%;
     border-radius: 4px;
@@ -94,6 +104,34 @@ h5 {
 
 
 
+
+.chunk .heading {
+    font-weight: bold;
+}
+
+.chunk .msg {
+    position: absolute;
+    opacity: 0;
+    top: 0;
+
+    max-width: var(--max-content-width);
+    background-color: var(--accent-light);
+    
+    padding: 16px;
+    border-radius: 8px;
+    transition: all 250ms ease-in-out;
+
+}
+
+.chunk-content.error {
+    position: relative;
+}
+
+.chunk-content.error:hover .msg {
+    opacity: 1;
+}
+
+
 .chunk-content > * {
     grid-column: content;
 }
@@ -111,9 +149,10 @@ h5 {
     display: grid;
     grid-template-columns:
         [full-start] minmax(1rem, 1fr)
-        [content-start] min(75ch, 100% - 2rem)
+        [content-start] min(var(--max-content-width), 100% - 2rem)
         [content-end] minmax(1rem, 1fr)
-        [full-end];    flex-direction: column;
+        [full-end];    
+    flex-direction: column;
     width: max-content;
     align-items: left;
     width: 100%;

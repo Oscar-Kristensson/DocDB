@@ -1,0 +1,61 @@
+/* Placeholder */
+
+/* Shared shimmer for all placeholder shapes */
+.placeholder .line,
+.placeholder.line,
+.placeholder .box {
+    background: var(--unloaded-gradient);
+    background-size: 200% 100%;
+    animation: shimmer 3s infinite;
+    border-radius: 0.2rem;
+}
+
+.placeholder .line,
+.placeholder.line {
+    height: 1.4rem;
+    margin-bottom: 0.3rem;
+}
+
+.placeholder.paragraph {
+    margin-top: 24px;
+    display: block;
+    margin-bottom: 24px;
+}
+
+/* Figure */
+.placeholder.figure {
+    display: block;
+    max-width: 700px;
+    width: 90%;
+    margin: 16px auto;
+}
+
+.placeholder.figure .box {
+    width: 100%;
+    margin-bottom: 0.6rem;
+    border-radius: 0.4rem;
+}
+
+.placeholder.figure .line {
+    margin: 0 auto; /* centered caption */
+}
+
+/* Definition */
+.placeholder.definition {
+    display: block;
+    max-width: 700px;
+    padding: 0.8rem 1rem;
+    margin: 16px 0;
+    border-left: 4px solid var(--border-color, rgba(128, 128, 128, 0.35));
+    border-radius: 0 0.3rem 0.3rem 0;
+    background: rgba(128, 128, 128, 0.06);
+}
+
+.placeholder.definition .line.term {
+    height: 1.6rem;
+    margin-bottom: 0.7rem;
+}
+
+.placeholder {
+    animation: fade-in 250ms ease-in-out both;
+}
