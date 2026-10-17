@@ -174,7 +174,7 @@ h5 {
 }
 
 .document .env .env-title .env-label {
-    margin-right: 4px;
+    margin-right: 1ch;
 }
 
 .document .theorem { border-color: var(--theorem-color); }

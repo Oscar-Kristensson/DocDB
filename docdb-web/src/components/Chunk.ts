@@ -41,7 +41,7 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore) : H
                         }));
                         document.body.classList.remove("loading");
                         document.body.classList.remove("loading-screen");
-                    });
+                    }).catch(e => console.error(`Failed to load chunk: ${e}`));
                 }
                 
                 // Clear inline height lock once rendered so it can grow naturally if needed

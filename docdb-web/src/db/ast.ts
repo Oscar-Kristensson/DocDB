@@ -173,13 +173,13 @@ const TheoremBlock: z.ZodType<any> = z.lazy(() =>
 // "Elkrets" chunk. Shape currently mirrors what's actually seen in data
 // (a block_math-shaped node tagged as "definition") - tighten this once the
 // upstream generator is fixed to emit a real term/definition shape.
-const DefinitionBlock = z.object({
+/*const DefinitionBlock = z.object({
   type: z.literal("definition"),
   id: nullableStr,
   label: nullableStr,
   term: nullableStr,
   content: z.string().optional(),
-});
+});*/
 
 // Recursive union -> use z.union, not discriminatedUnion (see note below)
 export const BlockNode: z.ZodType<any> = z.lazy(() =>
