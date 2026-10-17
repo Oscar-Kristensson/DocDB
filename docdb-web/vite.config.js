@@ -54,7 +54,23 @@ export default defineConfig({
             type: "image/webp",
             purpose: "any maskable"
           },
-        ]
+        ],
+        screenshots: [
+        {
+          src: "assets/screenshots/app-screenshot-wide.png",
+          sizes: "2560x1600",
+          type: "image/png",
+          form_factor: "wide",
+          label: "Desktop view of the app"
+        },
+        {
+          src: "assets/screenshots/app-screenshot-narrow.png",
+          sizes: "1281x2856",
+          type: "image/png",
+          form_factor: "narrow",
+          label: "Mobile view of the app"
+        }
+      ]
       },
       workbox: {
         runtimeCaching: [
