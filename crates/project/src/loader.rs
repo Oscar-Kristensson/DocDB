@@ -304,7 +304,7 @@ pub fn load_book(book_dir: &Path) -> Result<generator::Book, LoaderError> {
         tags: index.tags.unwrap_or_default(),
     };
 
-    Ok(generator::Book::new(&book_name, resolved_document, meta))
+    Ok(generator::Book::new(&book_name, book_dir.to_path_buf(), resolved_document, meta))
 }
 
 

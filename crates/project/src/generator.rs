@@ -7,6 +7,8 @@ use serde::Serialize;
 use serde_json::{self, Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::assets::AssetStore;
+
 // ── Tunables ──────────────────────────────────────────────────────────────────
 
 /// How many top-level blocks go into each chunk file.
@@ -44,6 +46,8 @@ pub struct Database {
     output_path: Option<PathBuf>,
     _name: String,
     books: Vec<Book>,
+    /// Ignore the asset cache and re-hash every image.
+    force_assets: bool,
 }
 
 impl Database {
@@ -58,7 +62,15 @@ impl Database {
             output_path: output_path,
             _name: name.to_string(),
             books,
+            force_assets: false,
         }
+    }
+
+    /// When `true`, the image cache is ignored and every source image is
+    /// re-read and re-hashed. Use if you suspect a stale cache.
+    pub fn with_force_assets(mut self, force: bool) -> Self {
+        self.force_assets = force;
+        self
     }
 
     pub fn books(&self) -> &[Book] {
@@ -80,6 +92,9 @@ impl Database {
     ///   index/
     ///     symbols.json
     ///     backlinks.json
+    ///   assets/
+    ///     .cache.json          (source size+mtime -> asset, skips re-hashing)
+    ///     img-<sha256>.<ext>
     ///   books/
     ///     <book-name>/
     ///       chunks/
@@ -109,16 +124,29 @@ impl Database {
         let index_dir = output_path.join("index");
         create_dir_ok(&index_dir)?;
 
+        // assets/ — content-addressed images shared by every book
+        let mut assets = AssetStore::open(
+            &output_path.join(crate::assets::ASSETS_DIR_NAME),
+            &self.root_path,
+            self.force_assets,
+        )?;
+
         // Per-book passes — collect symbol/backlink data while we're at it
         let mut symbols: SymbolIndex = HashMap::new();
         let mut backlinks: BacklinkIndex = HashMap::new();
 
         for book in &self.books {
             book.generate_folder_structure(&books_dir)?;
-            let filenames = book.write_chunks(&books_dir)?;
-            book.generate_index(&books_dir, filenames)?;
+            assets.begin_book(book.name());
+            let filenames = book.write_chunks(&books_dir, &mut assets)?;
+            book.generate_index(&books_dir, filenames, assets.book_assets())?;
             book.collect_index_data(&mut symbols, &mut backlinks);
         }
+
+        // Sweep unreferenced images, save the cache, and fail (listing every
+        // problem image at once) if any image couldn't be processed.
+        let asset_stats = assets.finish()?;
+        eprintln!("{asset_stats}"); // NOTE: Should this really be eprintln!()
 
         // index/symbols.json
         write_pretty_json(&index_dir.join("symbols.json"), &symbols)?;
@@ -176,15 +204,24 @@ pub struct BookMeta {
 
 pub struct Book {
     name: String,
+    /// The book's directory in the source project. Relative image `src`s are
+    /// resolved against it.
+    source_dir: PathBuf,
     meta: BookMeta,
     /// The fully resolved document for this book.
     document: parser::registry::ResolvedDocument,
 }
 
 impl Book {
-    pub fn new(name: &str, document: parser::registry::ResolvedDocument, meta: BookMeta) -> Book {
+    pub fn new(
+        name: &str,
+        source_dir: PathBuf,
+        document: parser::registry::ResolvedDocument,
+        meta: BookMeta,
+    ) -> Book {
         Self {
             name: name.to_string(),
+            source_dir,
             document,
             meta,
         }
@@ -217,7 +254,12 @@ impl Book {
     /// `@label` resolution depends on the *whole* book's symbol table, which
     /// is meaningless scoped to a single chunk's blocks. So it's hoisted out
     /// to one shared file per book instead.
-    fn generate_index(&self, books_folder_path: &Path, chunks: Vec<String>) -> Result<(), Error> {
+    fn generate_index(
+        &self,
+        books_folder_path: &Path,
+        chunks: Vec<String>,
+        assets: Vec<String>,
+    ) -> Result<(), Error> {
         let symbol_table: Value = self
             .document
             .symbol_table
@@ -229,6 +271,10 @@ impl Book {
             "name":          self.name,
             "symbol_table":  symbol_table,
             "chunks": chunks,
+            // NOTE: Why is this needed? Consider removing.
+            // Asset file names under <root>/assets/ used by this book, so
+            // "save for offline" doesn't have to walk every block.
+            "assets": assets,
         });
 
         // Merge meta's fields (language, description, course, tags) into the top level.
@@ -254,7 +300,11 @@ impl Book {
     /// the same `{ blocks, symbol_table }` envelope, just scoped to this slice.
     /// A `book` and `index` field are added as an outer envelope so readers can
     /// identify the chunk's position without parsing the filename.
-    fn write_chunks(&self, books_folder_path: &Path) -> Result<Vec<String>, io::Error> {
+    fn write_chunks(
+        &self,
+        books_folder_path: &Path,
+        assets: &mut AssetStore,
+    ) -> Result<Vec<String>, io::Error> {
         let chunks_dir = books_folder_path.join(&self.name).join("chunks");
 
         self.clean_chunks(books_folder_path)?;
@@ -268,11 +318,16 @@ impl Book {
             // Build a lightweight parser::registry::ResolvedDocument view for this window.
             // symbol_table is shared from the parent — every label defined
             // anywhere in the book is available so cross-chunk refs resolve.
-            let window_doc = parser::registry::ResolvedDocument {
+            let mut window_doc = parser::registry::ResolvedDocument {
                 body: window.to_vec(),
                 symbol_table: std::collections::HashMap::new(),
                 errors: vec![],
             };
+
+            // Rewrite image srcs on this chunk's *copy* of the blocks, so
+            // `self.document` stays untouched for other output targets.
+            assets.rewrite_blocks(&self.source_dir, &mut window_doc.body);
+            println!("Rewrote blocks for {}", books_folder_path.to_str().unwrap_or_default());
 
             // JsonGen produces { blocks, symbol_table } — wrap it with the
             // chunk envelope fields the DB layer needs.

@@ -25,9 +25,8 @@ debug.html
 
 docdb-web/public/db/
 view.html
-elkrets-test.bat
-project-test.bat
-elkrets-test.sh
+scripts/local.*
+
 .DS_Store
 .zed/
 

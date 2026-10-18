@@ -34,7 +34,7 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
         message: format!("failed to load project: {}", e),
     })?;
 
-
+    pretty_print::heading2("Generating output");
     match database.generate_folder_structure() {
         Ok(()) => {}
         Err(e) => eprintln!("{}", e),

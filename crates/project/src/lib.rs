@@ -1,3 +1,4 @@
+mod assets;
 mod generator;
 pub mod loader;
 pub mod scaffold;
