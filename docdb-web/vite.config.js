@@ -123,7 +123,17 @@ export default defineConfig({
                 },
               ],
             },
-          }
+          },
+          {
+            urlPattern: ({ url, sameOrigin }) => 
+              sameOrigin && url.pathname.includes('db/assets/'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'images-cache',
+                expiration: { maxEntries: 1000 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+          },
         ],
       },
     }),

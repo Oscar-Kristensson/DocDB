@@ -1,0 +1,34 @@
+figure.error .image-error {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    border-radius: 16px;
+    
+    
+}
+
+
+.image-error .images {
+    display: flex;
+    width: 90%;
+    align-items: center;
+    justify-content: center;
+}
+.image-error .images .icon {
+    filter: saturate(0);
+}
+
+.image-error .images .conductor svg {
+    height: 100px;
+}
+
+@media (max-width: 840px) {
+    .image-error .images {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    
+
+}

@@ -3,6 +3,7 @@
 /* Shared shimmer for all placeholder shapes */
 .placeholder .line,
 .placeholder.line,
+.image-error,
 .placeholder .box {
     background: var(--unloaded-gradient);
     background-size: 200% 100%;
@@ -22,12 +23,12 @@
     margin-bottom: 24px;
 }
 
+
 /* Figure */
-.placeholder.figure {
-    display: block;
+.placeholder.figure,
+figure.error .image-error {
     max-width: 700px;
     width: 90%;
-    margin: 16px auto;
 }
 
 .placeholder.figure .box {

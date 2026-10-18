@@ -2,6 +2,7 @@ import { type InlineNode, BlockNode, DBChunk } from "../db/ast";
 import { InlineMath, BlockMath } from "./Math";
 import { Theorem } from "./Theorem"
 import { SimpleEnv } from "./Environment";
+import { Image } from "./Image";
 // Adjust these imports/helpers as needed based on your project
 declare function renderFuncCall(block: any): HTMLElement;
 
@@ -70,10 +71,7 @@ export function renderBlock(block: BlockNode): HTMLElement {
         case 'code_block':
             return h('pre', {}, [h('code', { class: `lang-${block.language}` }, [block.content])]);
         case 'image':
-            return h('figure', {}, [
-                h('img', { src: block.src }),
-                block.caption ? h('figcaption', {}, [block.caption]) : null,
-            ]);
+            return Image(block);
         case 'func_call':
             return renderFuncCall(block);
         case 'table':
@@ -92,7 +90,6 @@ export function renderBlock(block: BlockNode): HTMLElement {
         case 'deep_dive':
         case 'example':
         case 'summary':
-            console.log("SimpleEnv!!!!!", block);
             return SimpleEnv(block);
 
         default: {

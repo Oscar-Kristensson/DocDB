@@ -139,9 +139,11 @@ h5 {
 .chunk-content > .full,
 .chunk-content > img,
 .chunk-content > table,
-.chunk-content > figure {
+.chunk-content > figure,
+.chunk-content > .placeholder.figure {
   grid-column: full;
 }
+
 
 
 
@@ -167,7 +169,8 @@ h5 {
     opacity: 0;
 }
 
-.document figure {
+.document figure,
+.document .placeholder.figure {
     display: flex;
     align-items: center;
     flex-direction: column;

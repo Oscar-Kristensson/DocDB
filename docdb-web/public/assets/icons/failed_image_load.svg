@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="83.500015mm"
+   height="22.499994mm"
+   viewBox="0 0 83.500014 22.499995"
+   version="1.1"
+   id="svg1"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <g
+     id="wire"
+     transform="translate(10.985429,4.7149049)"
+     style="display:inline">
+    <path
+       style="fill:none;stroke:#000000;stroke-width:0.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+       d="M -6.7354196,6.5350936 H 37.064577 m 2.03205,-0.5546991 11.167952,-7.4453004 m 3.438409,7.9999995 h 14.561589"
+       id="path3" />
+    <circle
+       style="display:inline;fill:none;stroke:#000000;stroke-width:1.07143;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+       id="path4"
+       cx="131.28572"
+       cy="38.000004"
+       r="2.1428578"
+       transform="matrix(0.4666665,0,0,0.4666665,-23.00207,-11.198234)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#path4"
+       id="use4"
+       transform="translate(14.438411)"
+       style="display:inline;stroke-width:0.857145;stroke-dasharray:none" />
+  </g>
+  <g
+     id="image"
+     transform="matrix(0.46666649,0,0,0.46666649,-12.016641,-6.4833289)"
+     style="display:inline;stroke-width:0.857145;stroke-dasharray:none">
+    <rect
+       style="fill:#b3b3b3;stroke:#000000;stroke-width:0.857145;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+       id="rect3"
+       width="34.672184"
+       height="21.428589"
+       x="64.66391"
+       y="27.285704"
+       ry="3.4647119"
+       rx="3.4647119" />
+    <g
+       id="g3"
+       transform="matrix(0.46080222,0,0,0.46080222,42.878588,21.05543)"
+       style="stroke-width:1.86011;stroke-dasharray:none">
+      <path
+         style="fill:#cccccc;stroke:#000000;stroke-width:1.86011;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+         id="path1"
+         d="m 54.209706,25.660957 -21.889849,0 10.944925,-18.9571654 z"
+         transform="translate(31.73522,22.658097)" />
+      <rect
+         style="fill:#999999;stroke:#000000;stroke-width:1.86011;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+         id="rect2"
+         width="15.489076"
+         height="15.489076"
+         x="84.255463"
+         y="36.255463" />
+      <circle
+         style="fill:#999999;stroke:#000000;stroke-width:1.86011;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+         id="path2"
+         cx="87"
+         cy="28"
+         r="7.9999981" />
+    </g>
+  </g>
+</svg>

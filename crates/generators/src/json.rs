@@ -93,6 +93,8 @@ impl JsonGen {
                     "type":    "image",
                     "src":     img.src,
                     "caption": img.caption,
+                    "height":  img.height,
+                    "label":   img.label,
                     "id":      img.id.as_ref().map(|n| &n.0),
                 })
             }

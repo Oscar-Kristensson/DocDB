@@ -1,0 +1,33 @@
+@keyframes image-bounce {
+    0% {
+        transform: matrix(0.46666649,0,0,0.46666649,-25,-6.4833289);
+        opacity: 0;
+        filter: blur(2px);
+    }
+    20% {
+        opacity: 1;
+        filter: none;
+    }
+
+    20% {
+        transform: matrix(0.46666649,0,0,0.46666649,0,-6.4833289);
+        opacity: 1;
+        filter: none;
+    }
+
+
+    100% {
+        transform: matrix(0.46666649,0,0,0.46666649,0,-6.4833289);
+        opacity: 0;
+        filter: blur(2px);
+    }
+}
+
+
+#image {
+    animation: image-bounce 3s ease-in-out infinite;
+}
+
+svg {
+    max-width: 100%;
+}

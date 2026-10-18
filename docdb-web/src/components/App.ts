@@ -13,7 +13,7 @@ export function App(): HTMLElement {
     const appElement = h('div', { class: "document" }, [
     ]) as HTMLElement;
 
-    const bookID: string = "Envariabelsanalys";
+    const bookID: string = "Elkrets";
       db.loadBookIndex(bookID)
         .then(index => {
             index.chunks.forEach(chunk => {

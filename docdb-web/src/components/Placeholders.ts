@@ -1,5 +1,7 @@
 import { randint, min } from "../utils"
 import { h } from "../framework";
+import '../styles/placeholder.css';
+
 
 const VARIANCE = 100;
 const MAX_WIDTH = 700;
@@ -24,14 +26,14 @@ export function PlaceholderParagraph(rows: number | undefined): HTMLElement {
     return h("div", { class: "placeholder paragraph"}, children);
 }
 
-/** Image/figure area plus a short caption line underneath. */
-export function PlaceholderFigure(height: number | undefined): HTMLElement {
+/** Image/figure area plus an optional short caption line underneath. */
+export function PlaceholderFigure(height: number | undefined, withCaption = true): HTMLElement {
     if (!height) height = randint(180, 320);
 
     const box = h("div", { class: "box", style: `height: ${height}px` }, []);
-    const caption = PlaceholderLine(contentWidth() * 0.4);
+    const children = withCaption ? [box, PlaceholderLine(contentWidth() * 0.4)] : [box];
 
-    return h("div", { class: "placeholder figure" }, [box, caption]);
+    return h("div", { class: "placeholder figure" }, children);
 }
 
 /** Boxed definition: short term/title line followed by a few body lines. */

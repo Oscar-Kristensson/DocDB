@@ -129,9 +129,11 @@ const ListBlock: z.ZodType<any> = z.lazy(() =>
 
 const ImageBlock = z.object({
   type: z.literal("image"),
-  id: nullableStr,
   src: z.string(),
   caption: nullableStr,
+  id: nullableStr,                 
+  label: nullableStr,               
+  height: z.int().nullable(), 
 });
 
 // --- Environments (mirrors Rust EnvCommon) ---
