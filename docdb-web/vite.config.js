@@ -28,8 +28,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'DocDB',
-        short_name: 'DocDB',
+        name: 'Summaries',
+        name_localized: {
+          sv: "Sammanfattningar",
+        },
+        short_name: 'Summaries',
         theme_color: '#ffffff',
         background_color: '#c1d3eb',
         display: 'standalone',

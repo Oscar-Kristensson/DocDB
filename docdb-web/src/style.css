@@ -98,6 +98,18 @@ html, body {
 
 }
 
+h3,
+h4,
+h5 {
+    margin-bottom: 0.1rem;
+}
+
+h2 {
+    font-size: 32px;
+    padding-bottom: 4px;
+    border-bottom: solid var(--accent-color1) 2px;
+}
+
 h5 {
     font-size: 16px;
 }

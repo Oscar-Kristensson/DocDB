@@ -51,7 +51,7 @@ export function renderInline(node: InlineNode): HTMLElement | string {
     case 'ref': 
       return h('a', { href: `#${node.resolved ?? node.label}` }, [node.label]);
     case 'concept':
-      return h('span', { class: 'concept'}, ["Test"])
+      return h('span', { class: 'concept'}, [node.body])
     default: {
       console.warn(`Node of type ${JSON.stringify(node)} is not supported`)
       const _exhaustive: never = node;
