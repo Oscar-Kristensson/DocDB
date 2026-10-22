@@ -20,14 +20,21 @@ figure.error .image-error {
     filter: saturate(0);
 }
 
-.image-error .images .conductor svg {
+.image-error .images .conductor svg,
+.image-error .images animated-figure-host {
     height: 100px;
+    max-width: 380px;
 }
 
-@media (max-width: 840px) {
+@media (max-width: 600px) {
     .image-error .images {
         flex-wrap: wrap;
         justify-content: center;
+    }
+
+    .image-error {
+        padding-top: 16px;
+        padding-bottom: 16px;
     }
     
 

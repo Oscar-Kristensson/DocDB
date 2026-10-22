@@ -2,11 +2,13 @@ import { h } from '../framework/component';
 import { Chunk } from './Chunk';
 import * as data from '../data'
 import * as db from '../db'
+import * as anm from "../animatedFigures";
 
 
 
 
 export function App(): HTMLElement {
+    anm.initialize();
     const chunkStore: data.ChunkStore = data.createChunkStore(db.loadChunk);
     
     // Create the container element directly

@@ -3,7 +3,7 @@ import { BASE_DB } from "../db/struct"
 import { h } from "../framework"
 import { PlaceholderFigure } from "./Placeholders" // adjust to wherever it lives
 import '../styles/image.css';
-import { InlineSVG } from "./base/InlineSVG";
+import * as anm from "../animatedFigures";
 
 export function Image(block: db.ImageBlockT): HTMLElement {
     // `height` is nullable now; normalise null -> undefined for the placeholder
@@ -42,7 +42,7 @@ export function Image(block: db.ImageBlockT): HTMLElement {
         const err = h("div", { class: "image-error" }, [
             h("div", { class: "images"}, [
                 h("img", { class: "icon", src: `assets/icons/icon_docdb_vector.svg` }, []),
-                InlineSVG(`assets/icons/failed_image_load.svg`, `assets/icons/failed_image_load.css`, { class: "conductor" }),
+                anm.AnimatedFigure("site_failedToLoadImage")
             ]),
             h("span", { class: "message" }, ["Failed to load image"]),
         ]);
