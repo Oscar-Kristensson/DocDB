@@ -9,6 +9,8 @@ export function Image(block: db.ImageBlockT): HTMLElement {
     // `height` is nullable now; normalise null -> undefined for the placeholder
     const height = block.height ?? undefined;
 
+    console.log(`${BASE_DB}${block.src}`);
+
     const img = h("img", {
         src: `${BASE_DB}${block.src}`,
         alt: block.caption ?? "",
@@ -49,7 +51,7 @@ export function Image(block: db.ImageBlockT): HTMLElement {
         if (height) err.style.minHeight = `${height}px`;
         figure.classList.add("error");
         figure.replaceChildren(err);
-        
+
     };
 
     img.addEventListener("load", show, { once: true });

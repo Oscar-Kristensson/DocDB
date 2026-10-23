@@ -53,3 +53,7 @@ export function registerFigure(name: string, def: FigureDef): void {
 export function getFigureDefinition(name: string) : FigureDef | undefined {
     return registry.get(name);
 }
+
+export function hasFigure(name: string) {
+    return registry.has(name);
+}

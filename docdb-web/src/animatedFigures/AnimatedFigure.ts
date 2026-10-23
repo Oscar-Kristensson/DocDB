@@ -172,6 +172,5 @@ export function AnimatedFigure(name: string, attr: Record<string, any> = {}): HT
         if (value != null && value !== false) host.setAttribute(key, String(value));
     }
     host.setFigure(name);
-    console.log(host);
     return host;
 }

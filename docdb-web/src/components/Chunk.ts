@@ -8,7 +8,7 @@ function ChunkError(): HTMLElement {
     return h("div", { class: "chunk-content error"}, [
         ...RandomPlaceholders(5)
     ])
-     
+
 
 }
 
@@ -47,7 +47,7 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore): HT
             target.style.minHeight = '';
             target.classList.remove("unloaded");
         }));
-    } 
+    }
 
     const show = (target: HTMLElement) => {
         if (loading || unmountFunc) return; // already loading or mounted
@@ -62,7 +62,8 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore): HT
                 content_decides_height(target, myGen);
 
             })
-            .catch(_ => {
+            .catch(e => {
+                console.warn(e);
                 if (myGen !== generation || !visible) return;
                 /*const msg = err instanceof NetworkError
                     ? "You appear to be offline. Reconnect to load this section."

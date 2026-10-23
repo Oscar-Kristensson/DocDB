@@ -131,9 +131,9 @@ const ImageBlock = z.object({
   type: z.literal("image"),
   src: z.string(),
   caption: nullableStr,
-  id: nullableStr,                 
-  label: nullableStr,               
-  height: z.int().nullable(), 
+  id: nullableStr,
+  label: nullableStr,
+  height: z.int().nullish(),
 });
 
 // --- Environments (mirrors Rust EnvCommon) ---
@@ -264,19 +264,22 @@ export interface ChunkValidationResult {
  * "is not valid" with no further information.
  */
 export function validateChunk(json: unknown): ChunkValidationResult {
-  const result = DBChunk.safeParse(json);
+    const result = DBChunk.safeParse(json);
 
-  if (result.success) {
-    return { ok: true, data: result.data };
-  }
+    if (result.success) {
+        return { ok: true, data: result.data };
+    }
 
-  return {
-    ok: false,
-    errors: result.error.issues.map((issue) => ({
-      path: issue.path.join("."),
-      message: issue.message,
-    })),
-  };
+    console.log(result.error?.issues);
+
+
+    return {
+        ok: false,
+        errors: result.error.issues.map((issue) => ({
+              path: issue.path.join("."),
+              message: issue.message,
+        })),
+    };
 }
 
 /**

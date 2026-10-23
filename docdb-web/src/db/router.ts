@@ -31,7 +31,7 @@ export class ValidationError extends Error {
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /**
- * 
+ *
  * @param url The fetch url
  * @param retries How many times the fetch will be retried if it fails
  * @returns - The loaded JSON or error
@@ -76,6 +76,7 @@ export async function loadChunk(book: string, hash: string): Promise<DBChunk> {
     const json = await fetchJson(`${BASE_DB}books/${book}/chunks/${hash}`);
     const result = validateChunk(json);
     if (!result.ok) {
+        console.log(result);
         throw new ValidationError(`chunk ${hash} in book ${book}`, result.errors);
     }
     return result.data!;

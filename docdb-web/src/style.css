@@ -81,7 +81,7 @@ html, body {
     display: grid;
     height: 100vh;
     grid-template-columns: 0px 1fr;
-    grid-template-areas: 
+    grid-template-areas:
     "side-bar document"
     ;
 }
@@ -128,7 +128,7 @@ h5 {
 
     max-width: var(--max-content-width);
     background-color: var(--accent-light);
-    
+
     padding: 16px;
     border-radius: 8px;
     transition: all 250ms ease-in-out;
@@ -165,7 +165,7 @@ h5 {
         [full-start] minmax(1rem, 1fr)
         [content-start] min(var(--max-content-width), 100% - 2rem)
         [content-end] minmax(1rem, 1fr)
-        [full-end];    
+        [full-end];
     flex-direction: column;
     width: max-content;
     align-items: left;
@@ -203,8 +203,8 @@ h5 {
     }
 
 
-  
-    
+
+
 }
 
 
@@ -237,3 +237,54 @@ h5 {
 .document .deep-dive { border-color: var(--accent-color4); }
 .document .accent { border-color: var(--accent-color5); }
 .document .summary { border-color: var(--summary-color); }
+
+
+
+.document > .cover {
+    padding-bottom: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.document > .cover .cover-animation {
+    height: 60vh;
+}
+
+.document > .cover .title {
+    width: min(90vw, 800px);
+    height: auto;
+    padding-top: 150px;
+    max-height: 100px;
+    overflow: visible;
+    border-bottom: solid var(--accent-color1) 4px;
+}
+
+.document > .cover .title text {
+    --text-color: black;
+    --dash-array: 1000;
+    font-size: 50px;
+    font-weight: normal;
+    fill: var(--text-color);
+    stroke: var(--text-color);
+    stroke-width: 1;
+    stroke-dasharray: var(--dash-array);
+    stroke-dashoffset: 0;
+}
+
+/* Start the animation only once the viewBox has been fitted to the text */
+body:not(.loading) .document > .cover .title.ready text {
+    animation: draw-text 2s ease-in-out backwards;
+}
+
+@keyframes draw-text {
+    from {
+        stroke-dashoffset: var(--dash-array);
+        fill: transparent;
+    }
+
+    to {
+        stroke-dashoffset: 0;
+        fill: black;
+    }
+}
