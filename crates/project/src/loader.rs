@@ -4,7 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::generator;
-
+use crate::generator::Difficulty;
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Errors
@@ -28,7 +28,10 @@ pub enum LoaderError {
     ReadBookIndex { path: PathBuf, source: io::Error },
 
     /// Parsing a book's `index.json` failed.
-    ParseBookIndex { path: PathBuf, source: serde_json::Error },
+    ParseBookIndex {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
 
     /// Reading a source file's contents failed.
     ReadFile { path: PathBuf, source: io::Error },
@@ -44,7 +47,10 @@ pub enum LoaderError {
     ReadProjectConfig { path: PathBuf, source: io::Error },
 
     /// Parsing the project config file failed.
-    ParseProjectConfig { path: PathBuf, source: serde_json::Error },
+    ParseProjectConfig {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
 }
 
 impl fmt::Display for LoaderError {
@@ -116,8 +122,6 @@ impl std::error::Error for LoaderError {
     }
 }
 
-
-
 // ═════════════════════════════════════════════════════════════════════════════
 // Loading a project from disk
 // ═════════════════════════════════════════════════════════════════════════════
@@ -133,22 +137,19 @@ pub struct ProjectConfig {
     pub output_path: PathBuf,
 }
 
-
 pub fn load_project_config(project_path: &Path) -> Result<ProjectConfig, LoaderError> {
     let config_path = project_path.join("project.config.json");
-    let config_text = fs::read_to_string(&config_path).map_err(|source| {
-        LoaderError::ReadProjectConfig {
+    let config_text =
+        fs::read_to_string(&config_path).map_err(|source| LoaderError::ReadProjectConfig {
             path: config_path.clone(),
             source,
-        }
-    })?;
-    
+        })?;
+
     serde_json::from_str(&config_text).map_err(|source| LoaderError::ParseProjectConfig {
         path: config_path.clone(),
         source,
     })
 }
-
 
 /// Reads a project rooted at `project_path` and builds a [`Database`].
 ///
@@ -177,7 +178,6 @@ pub fn load_project(project_path: &Path) -> Result<generator::Database, LoaderEr
     // ── 1. Read & parse project.config.json ─────────────────────────────────────────
     let config = load_project_config(&project_path)?;
 
-
     // ── 2. Resolve each book slug to a directory path ─────────────────────────
     let books_dir = project_path.join("books");
     let book_dirs: Vec<PathBuf> = config
@@ -192,15 +192,13 @@ pub fn load_project(project_path: &Path) -> Result<generator::Database, LoaderEr
         .map(|dir| load_book(dir))
         .collect::<Result<Vec<generator::Book>, LoaderError>>()?;
 
-    Ok(generator::Database::new(project_path.to_path_buf(), Some(config.output_path), &config.name, books))
+    Ok(generator::Database::new(
+        project_path.to_path_buf(),
+        Some(config.output_path),
+        &config.name,
+        books,
+    ))
 }
-
-
-
-
-
-
-
 
 use serde::Deserialize;
 
@@ -214,6 +212,8 @@ pub struct BookIndex {
     course: Option<String>,
     #[allow(dead_code)]
     tags: Option<Vec<String>>,
+    authors: Vec<String>,
+    difficulty: Option<Difficulty>,
     src: Vec<String>,
 }
 
@@ -224,6 +224,8 @@ impl Default for BookIndex {
             description: None,
             course: None,
             tags: None,
+            authors: vec!["Erik Hallén".to_string()],
+            difficulty: None,
             src: vec!["chapters/00-intro.kd".to_string()],
         }
     }
@@ -231,14 +233,12 @@ impl Default for BookIndex {
 
 impl BookIndex {
     pub fn load_index(index_path: &Path) -> Result<BookIndex, LoaderError> {
-        let index_contents = fs::read_to_string(&index_path).map_err(|source| {
-            LoaderError::ReadBookIndex {
+        let index_contents =
+            fs::read_to_string(&index_path).map_err(|source| LoaderError::ReadBookIndex {
                 path: index_path.to_path_buf(),
                 source,
-            }
-        })?;
+            })?;
 
-        
         let index: BookIndex = serde_json::from_str(&index_contents).map_err(|source| {
             LoaderError::ParseBookIndex {
                 path: index_path.to_path_buf(),
@@ -246,16 +246,15 @@ impl BookIndex {
             }
         })?;
 
-        Ok(index)   
+        Ok(index)
     }
 
-    pub fn src(&self) -> &[String] { &self.src }
-
-    
+    pub fn src(&self) -> &[String] {
+        &self.src
+    }
 }
 
-
-/// Loads a single book from a folder: every `.kd` file listed in the 
+/// Loads a single book from a folder: every `.kd` file listed in the
 /// index.json file is parsed individually then merged in order and
 /// resolved once as a single document.
 pub fn load_book(book_dir: &Path) -> Result<generator::Book, LoaderError> {
@@ -287,12 +286,13 @@ pub fn load_book(book_dir: &Path) -> Result<generator::Book, LoaderError> {
 
     let lowered = match parser::lower::lower_document(merged) {
         Ok(doc) => doc,
-        Err(e) => return Err(LoaderError::Parse { 
-            path: book_dir.to_path_buf(), 
-            book: book_name, 
-            source: e 
-        })
-
+        Err(e) => {
+            return Err(LoaderError::Parse {
+                path: book_dir.to_path_buf(),
+                book: book_name,
+                source: e,
+            });
+        }
     };
 
     let resolved_document = parser::semantic::resolve(lowered);
@@ -302,11 +302,17 @@ pub fn load_book(book_dir: &Path) -> Result<generator::Book, LoaderError> {
         description: index.description,
         course: index.course,
         tags: index.tags.unwrap_or_default(),
+        authors: index.authors,
+        difficulty: index.difficulty,
     };
 
-    Ok(generator::Book::new(&book_name, book_dir.to_path_buf(), resolved_document, meta))
+    Ok(generator::Book::new(
+        &book_name,
+        book_dir.to_path_buf(),
+        resolved_document,
+        meta,
+    ))
 }
-
 
 /// Reads and parses a single source file.
 fn parse_file(path: &Path, book_name: &str) -> Result<parser::ast::Document, LoaderError> {

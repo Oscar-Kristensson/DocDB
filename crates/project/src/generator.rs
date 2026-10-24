@@ -193,6 +193,12 @@ impl Database {
 }
 
 // ── Book ──────────────────────────────────────────────────────────────────────
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Difficulty {
+    Bachelor,
+    Master,
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct BookMeta {
@@ -200,6 +206,8 @@ pub struct BookMeta {
     pub description: Option<String>,
     pub course: Option<String>,
     pub tags: Vec<String>, // default empty rather than Option, simpler downstream
+    pub authors: Vec<String>,
+    pub difficulty: Option<Difficulty>,
 }
 
 pub struct Book {
@@ -327,7 +335,10 @@ impl Book {
             // Rewrite image srcs on this chunk's *copy* of the blocks, so
             // `self.document` stays untouched for other output targets.
             assets.rewrite_blocks(&self.source_dir, &mut window_doc.body);
-            println!("Rewrote blocks for {}", books_folder_path.to_str().unwrap_or_default());
+            println!(
+                "Rewrote blocks for {}",
+                books_folder_path.to_str().unwrap_or_default()
+            );
 
             // JsonGen produces { blocks, symbol_table } — wrap it with the
             // chunk envelope fields the DB layer needs.
@@ -472,7 +483,6 @@ impl<'a> BacklinkCollector<'a> {
                 }
                 self.current_node = prev;
             }
-
 
             // Environments (theorem, definition, ...) share EnvCommon, so one arm
             // covers all of them. Unlike Math/Image, their body is a real Vec<Block>,
