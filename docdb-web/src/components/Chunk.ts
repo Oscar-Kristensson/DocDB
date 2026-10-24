@@ -1,6 +1,5 @@
 import { h, mount } from '../framework/component';
 import * as data from '../data'
-import * as ld from '../loadingScreen'
 import { renderChunk } from './Block';
 import { RandomPlaceholders } from './Placeholders';
 

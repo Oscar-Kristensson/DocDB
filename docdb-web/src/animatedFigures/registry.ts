@@ -10,9 +10,15 @@ export function initialize() {
 
 
 
-    registerFigure('elkrets_cover', {
-        svg:    () => import('./elkrets/cover/figure.svg?raw').then(m => m.default),
-        css:    () => import('./elkrets/cover/figure.css?inline').then(m => m.default),
-        script: () => import('./elkrets/cover/figure'),
+    registerFigure('Elkretsanalys_cover', {
+        svg:    () => import('./Elkretsanalys/cover/figure.svg?raw').then(m => m.default),
+        css:    () => import('./Elkretsanalys/cover/figure.css?inline').then(m => m.default),
+        script: () => import('./Elkretsanalys/cover/figure'),
+    });
+
+    registerFigure('Envariabelsanalys_cover', {
+        svg:    () => import('./Envariabelsanalys/cover/figure.svg?raw').then(m => m.default),
+        css:    () => import('./Envariabelsanalys/cover/figure.css?inline').then(m => m.default),
+        script: () => import('./Envariabelsanalys/cover/figure'),
     });
 }

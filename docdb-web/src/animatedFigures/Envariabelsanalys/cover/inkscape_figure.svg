@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="35.606468mm"
+   height="27.443701mm"
+   viewBox="0 0 35.606467 27.443702"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   sodipodi:docname="inkscape_figure.svg"
+   inkscape:export-filename="figure.svg"
+   inkscape:export-xdpi="469.6698"
+   inkscape:export-ydpi="469.6698"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#999999"
+     borderopacity="1"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     showgrid="true"
+     showguides="true"
+     inkscape:zoom="5.6568542"
+     inkscape:cx="92.277436"
+     inkscape:cy="46.227106"
+     inkscape:window-width="2560"
+     inkscape:window-height="1369"
+     inkscape:window-x="-8"
+     inkscape:window-y="-8"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="layer1">
+    <inkscape:grid
+       type="axonomgrid"
+       id="grid1"
+       units="mm"
+       originx="-99.902756"
+       originy="-66.879135"
+       spacingx="0.99999998"
+       spacingy="1"
+       empcolor="#0099e5"
+       empopacity="0.30196078"
+       color="#0099e5"
+       opacity="0.14901961"
+       empspacing="5"
+       dotted="false"
+       gridanglex="30"
+       gridanglez="30"
+       enabled="false"
+       visible="true" />
+    <sodipodi:guide
+       position="-4.639957,250.48795"
+       orientation="0.5,-0.8660254"
+       id="guide32"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="7.6960508,271.63328"
+       orientation="-0.5,-0.8660254"
+       id="guide33"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="7.6960508,271.63329"
+       orientation="0.5,-0.8660254"
+       id="guide34"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="17.536907,13.618408"
+       orientation="-1,0"
+       id="guide109"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="41.425337,12.931096"
+       orientation="0,-1"
+       id="guide110"
+       inkscape:locked="false" />
+  </sodipodi:namedview>
+  <defs
+     id="defs1">
+    <marker
+       style="overflow:visible"
+       id="Triangle"
+       refX="0"
+       refY="0"
+       orient="auto-start-reverse"
+       inkscape:stockid="Triangle arrow"
+       markerWidth="1"
+       markerHeight="1"
+       viewBox="0 0 1 1"
+       inkscape:isstock="true"
+       inkscape:collect="always"
+       preserveAspectRatio="xMidYMid">
+      <path
+         transform="scale(0.5)"
+         style="fill:context-stroke;fill-rule:evenodd;stroke:context-stroke;stroke-width:1pt"
+         d="M 5.77,0 -2.88,5 V -5 Z"
+         id="path135" />
+    </marker>
+  </defs>
+  <g
+     inkscape:groupmode="layer"
+     id="layer1"
+     inkscape:label="Graph"
+     transform="translate(-21.169439,-25.454138)">
+    <path
+       fill="none"
+       stroke="#252525"
+       paint-order="fill stroke markers"
+       d="m 38.706346,25.986799 v 26.91104"
+       stroke-opacity="1"
+       stroke-miterlimit="10"
+       id="path6"
+       style="display:inline;stroke-width:0.1;stroke-dasharray:none;marker-start:"
+       sodipodi:nodetypes="cc"
+       class="axis" />
+    <path
+       fill="none"
+       stroke="#252525"
+       paint-order="fill stroke markers"
+       d="M 21.169439,39.434083 H 56.243246"
+       stroke-opacity="1"
+       stroke-miterlimit="10"
+       id="path9"
+       style="display:inline;stroke-width:0.1;stroke-dasharray:none;marker-end:"
+       sodipodi:nodetypes="cc"
+       class="axis" />
+    <path
+       fill="none"
+       stroke="#006400"
+       paint-order="fill stroke markers"
+       d="m 17.521266,38.067733 c 1.162862,0.951359 2.108747,2.216839 3.396906,3.04024 0.807958,0.555022 1.916735,0.546893 2.720651,-0.01165 1.629053,-1.00715 2.622419,-2.842988 4.416141,-3.60838 1.066011,-0.441634 2.190236,0.169946 2.967619,0.883911 1.215068,1.013048 2.15675,2.433887 3.674138,3.03124 1.118876,0.421623 2.24685,-0.280227 3.036506,-1.024167 1.169255,-1.004528 2.105807,-2.387158 3.603876,-2.93421 1.155931,-0.392858 2.272648,0.375728 3.073264,1.134213 1.132454,0.991799 2.060987,2.337382 3.533404,2.85365 1.165461,0.376852 2.274976,-0.408239 3.078356,-1.168656 1.12525,-0.993001 2.055351,-2.337275 3.531937,-2.8361 1.189908,-0.364226 2.298829,0.459533 3.10957,1.235848 1.104543,0.984113 2.029934,2.308784 3.492215,2.78528 0.488393,0.140804 1.017296,0.08942 1.481169,-0.111682"
+       stroke-opacity="0.698039"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       stroke-miterlimit="10"
+       stroke-width="0.661458"
+       id="path45"
+       style="display:inline;stroke-width:0.25;stroke-dasharray:none"
+       inkscape:label="Sinus"
+       class="graph" />
+    <path
+       fill="none"
+       stroke="#cc0000"
+       paint-order="fill stroke markers"
+       d="m 17.521266,60.627536 c 0.327175,-0.325564 0.864519,-0.864121 1.274207,-1.27224 C 33.410991,44.734923 48.031729,30.123539 62.64485,15.49904"
+       stroke-opacity="0.698039"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       stroke-miterlimit="10"
+       stroke-width="0.661458"
+       id="path46"
+       style="display:inline;stroke-width:0.25;stroke-dasharray:none"
+       inkscape:label="Linjär"
+       class="graph" />
+    <path
+       fill="none"
+       stroke="#0000ff"
+       paint-order="fill stroke markers"
+       d="m 29.724615,20.820188 c 0.66432,5.195206 1.328536,10.41718 2.709015,15.480225 0.513407,1.630203 0.979567,3.404422 2.220921,4.648195 0.680025,0.706342 1.786683,0.4965 2.47339,-0.08085 1.417854,-0.998918 2.364111,-2.621651 3.997265,-3.311997 1.027768,-0.399622 1.955382,0.47903 2.410622,1.318976 1.286461,2.304097 1.803266,4.934181 2.367417,7.485663 0.468857,2.301158 0.841208,4.62099 1.175843,6.945081"
+       stroke-opacity="0.698039"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       stroke-miterlimit="10"
+       stroke-width="0.661458"
+       id="path47"
+       style="display:inline;stroke-width:0.25;stroke-dasharray:none"
+       inkscape:label="Tredje"
+       class="graph" />
+    <path
+       fill="none"
+       stroke="#c75000"
+       paint-order="fill stroke markers"
+       d="m 28.864599,53.126901 c 0.373999,-3.464752 0.670457,-6.970878 1.63388,-10.333183 0.310581,-0.856015 0.620592,-2.025473 1.62969,-2.261092 1.224979,-0.01469 2.166534,1.150431 3.428662,0.997312 1.582059,-0.20246 2.583694,-1.609063 3.683357,-2.615495 0.90083,-0.895439 2.111377,-1.900925 3.472791,-1.49253 0.960988,0.203318 1.791021,1.13239 2.822616,0.85458 0.995041,-0.536673 1.241717,-1.77575 1.561028,-2.770081 0.96461,-3.877747 1.277703,-7.878734 1.658446,-11.84577 0.08645,-0.996069 0.166744,-1.992666 0.24255,-2.989599"
+       stroke-opacity="0.698039"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       stroke-miterlimit="10"
+       stroke-width="0.661458"
+       id="path48"
+       style="display:inline;stroke-width:0.25;stroke-dasharray:none"
+       inkscape:label="Femte"
+       class="graph" />
+    <g
+       id="g2"
+       inkscape:label="Head1"
+       class="headContainer">
+      <path
+         fill="none"
+         stroke="#252525"
+         paint-order="fill stroke markers"
+         d="m 56.243246,39.434083 v 0"
+         stroke-opacity="1"
+         stroke-miterlimit="10"
+         id="path1"
+         style="display:inline;stroke-width:0.1;stroke-dasharray:none;marker-end:url(#Triangle)"
+         sodipodi:nodetypes="cc"
+         inkscape:label="Arrow1"
+         class="head" />
+    </g>
+    <g
+       id="g1"
+       inkscape:label="Head2"
+       class="headContainer"
+       transform="rotate(-90,40.751154,41.478891)">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#path1"
+         id="use1"
+         class="head" />
+    </g>
+  </g>
+</svg>

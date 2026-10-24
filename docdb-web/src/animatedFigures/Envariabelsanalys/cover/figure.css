@@ -1,0 +1,23 @@
+@keyframes draw-line {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+
+@keyframes float-in {
+    from {
+        transform: translateX(-2px);
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+
+
+.head {
+    animation: float-in 250ms ease-in-out backwards;
+    animation-delay: 1s;
+}

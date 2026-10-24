@@ -24,7 +24,8 @@ export function Document(bookID: string, chunkStore: data.ChunkStore): HTMLEleme
 
     bookIndex()
         .then(index => {
-            documentElement.appendChild(Cover("elkrets_cover", true, index));
+            documentElement.appendChild(Cover(`${bookID}_cover`, true, index));
+
 
             ld.closeLoadingScreen(loadingScreenToken);
 

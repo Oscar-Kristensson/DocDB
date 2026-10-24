@@ -89,7 +89,7 @@ export function isDBBookIndex(data: unknown): data is DBBookIndex {
         return false;
     }
 
-    if (!utils.oneOf(candidate.difficulty, [undefined, null, "Bachelor", "Master"])) {
+    if (!utils.oneOf(candidate.difficulty, [undefined, null, "bachelor", "master"])) {
         console.warn("Candidate difficulty invalid", candidate.difficulty);
         return false;
     }
