@@ -17,7 +17,6 @@ function drawPath(path: SVGPathElement, anmDuration: string, anmDelay: string, r
 
 const setup: FigureSetup = ({ svg }) => {
     const graphs = svg.querySelectorAll(".graph");
-    const heads = svg.querySelectorAll(".head");
 
     const axies = svg.querySelectorAll(".axis");
     axies.forEach((axis, i) => {

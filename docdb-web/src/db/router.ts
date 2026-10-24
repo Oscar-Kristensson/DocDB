@@ -1,5 +1,5 @@
 import { BASE_DB, isDBBookIndex, isDBManifest, type DBBookIndex, type DBChunk, type DBManifest } from "./struct";
-import { validateChunk, type ChunkValidationResult } from "./ast";
+import { validateChunk } from "./ast";
 
 export class NetworkError extends Error {
     constructor(url: string, cause: unknown) {

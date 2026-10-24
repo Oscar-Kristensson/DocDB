@@ -4,7 +4,7 @@ use std::io::{self, Error, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use serde_json::{self, Value, json};
+use serde_json::{self, json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::assets::AssetStore;
