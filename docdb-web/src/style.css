@@ -81,23 +81,28 @@ html, body {
 .app {
     display: grid;
     height: 100vh;
-    grid-template-columns: 0px 1fr;
+    grid-template-columns: 200px 1fr;
     grid-template-areas:
-    "side-bar document"
+    "sidebar document"
     ;
 }
+
+.book-host { display: contents; grid-area: document;}
+
 
 .sidebar {
     width: 250px;
     flex-shrink: 0;
     overflow-y: auto; /* only if sidebar itself might need to scroll */
+    grid-area: sidebar;
 }
 
 .document {
     grid-area: document;
     overflow-y: auto; /* this is the scrolling container */
-
 }
+
+
 
 h3,
 h4,
@@ -202,6 +207,13 @@ h5 {
     .app {
         display: flex;
     }
+
+
+    .sidebar {
+        display: none;
+    }
+
+
 
 
 

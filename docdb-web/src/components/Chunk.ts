@@ -21,7 +21,13 @@ function ChunkError(): HTMLElement {
 
 
 
-export function Chunk(book: string, chunkId: string, store: data.ChunkStore): HTMLElement {
+export function Chunk(
+    book: string,
+    chunkId: string,
+    store: data.ChunkStore,
+    signal: AbortSignal,
+    scrollRoot: HTMLElement | null,   // the overflow-y: auto container
+): HTMLElement {
     const chunkContainer = h("div", { class: "chunk" }, []);
     chunkContainer.style.minHeight = "1000px";
     chunkContainer.classList.add("unloaded");
@@ -96,8 +102,16 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore): HT
         visible = entry.isIntersecting;
         if (visible) show(target);
         else hide(target);
-    }, { rootMargin: '1000px' });
+    }, { root: scrollRoot, rootMargin: '1000px' });
 
     io.observe(chunkContainer);
+
+    signal.addEventListener('abort', () => {
+        io.disconnect();
+        generation++;     // invalidates any pending getChunk().then
+        visible = false;
+        clear();          // unmounts rendered content
+    }, { once: true });
+
     return chunkContainer;
 }

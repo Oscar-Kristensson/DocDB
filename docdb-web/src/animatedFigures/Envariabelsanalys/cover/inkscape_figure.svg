@@ -30,7 +30,7 @@
      showgrid="true"
      showguides="true"
      inkscape:zoom="5.6568542"
-     inkscape:cx="92.277436"
+     inkscape:cx="92.365824"
      inkscape:cy="46.227106"
      inkscape:window-width="2560"
      inkscape:window-height="1369"
@@ -142,7 +142,7 @@
        stroke-miterlimit="10"
        stroke-width="0.661458"
        id="path45"
-       style="display:inline;stroke-width:0.25;stroke-dasharray:none"
+       style="display:inline;stroke-width:0.2;stroke-dasharray:none"
        inkscape:label="Sinus"
        class="graph" />
     <path
@@ -156,7 +156,7 @@
        stroke-miterlimit="10"
        stroke-width="0.661458"
        id="path46"
-       style="display:inline;stroke-width:0.25;stroke-dasharray:none"
+       style="display:inline;stroke-width:0.2;stroke-dasharray:none"
        inkscape:label="Linjär"
        class="graph" />
     <path
@@ -170,7 +170,7 @@
        stroke-miterlimit="10"
        stroke-width="0.661458"
        id="path47"
-       style="display:inline;stroke-width:0.25;stroke-dasharray:none"
+       style="display:inline;stroke-width:0.2;stroke-dasharray:none"
        inkscape:label="Tredje"
        class="graph" />
     <path
@@ -184,7 +184,7 @@
        stroke-miterlimit="10"
        stroke-width="0.661458"
        id="path48"
-       style="display:inline;stroke-width:0.25;stroke-dasharray:none"
+       style="display:inline;stroke-width:0.2;stroke-dasharray:none"
        inkscape:label="Femte"
        class="graph" />
     <g

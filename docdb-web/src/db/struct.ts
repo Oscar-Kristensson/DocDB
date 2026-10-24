@@ -35,6 +35,9 @@ export interface DBChunk {
     index: number;
 }
 
+export function hasBook(bookID: string, mainfest: DBManifest) {
+    return mainfest.books.some(book => book.name === bookID);
+}
 
 // Validation
 
