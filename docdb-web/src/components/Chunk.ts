@@ -1,5 +1,6 @@
 import { h, mount } from '../framework/component';
 import * as data from '../data'
+import * as ld from '../loadingScreen'
 import { renderChunk } from './Block';
 import { RandomPlaceholders } from './Placeholders';
 
@@ -74,7 +75,6 @@ export function Chunk(book: string, chunkId: string, store: data.ChunkStore): HT
             })
             .finally(() => {
                 if (myGen === generation) loading = false;
-                document.body.classList.remove("loading", "loading-screen"); // remove the loading screen even if the content failed to load
             });
     };
 

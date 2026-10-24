@@ -3,14 +3,16 @@ import { Chunk } from './Chunk';
 import * as data from '../data'
 import * as db from '../db'
 import { Cover } from './Cover';
-
+import * as ld from "../loadingScreen"
 
 
 export function Document(bookID: string, chunkStore: data.ChunkStore): HTMLElement {
-    console.log("Loading book",bookID);
     // Create the container element directly
     const documentElement = h('div', { class: "document" }, [
     ]) as HTMLElement;
+
+    const loadingScreenToken: number = ld.startLoadingScreen(`Laddar in ${bookID}`);
+
 
     let _bookIndex: db.DBBookIndex | Promise<db.DBBookIndex> = db.loadBookIndex(bookID);
     async function bookIndex() : Promise<db.DBBookIndex> {
@@ -23,6 +25,8 @@ export function Document(bookID: string, chunkStore: data.ChunkStore): HTMLEleme
     bookIndex()
         .then(index => {
             documentElement.appendChild(Cover("elkrets_cover", true, index));
+
+            ld.closeLoadingScreen(loadingScreenToken);
 
 
             index.chunks.forEach(chunk => {
