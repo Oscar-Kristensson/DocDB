@@ -1,16 +1,15 @@
 .document > .cover {
     padding-bottom: 200px;
-    display: flex;
+    display: grid;
     flex-direction: column;
     align-items: center;
+    justify-items: center;
+    height: 95vh;
+    grid-template-rows: 2fr 1fr;
 }
 
 .document > .cover .cover-animation {
     height: 60vh;
-}
-
-.document > .cover .title-container {
-    margin-top: 150px;
 }
 
 .document > .cover .title-container .pretitle {
