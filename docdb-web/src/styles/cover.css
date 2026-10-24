@@ -1,0 +1,113 @@
+.document > .cover {
+    padding-bottom: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.document > .cover .cover-animation {
+    height: 60vh;
+}
+
+.document > .cover .title-container {
+    margin-top: 150px;
+}
+
+.document > .cover .title-container .pretitle {
+    text-align: center;
+}
+
+.document > .cover .title {
+    width: min(90vw, 800px);
+    height: auto;
+    max-height: 100px;
+    overflow: visible;
+    border-bottom: solid var(--accent-color1) 4px;
+}
+
+.document > .cover .title text {
+    --text-color: black;
+    --dash-array: 1000;
+    font-size: 50px;
+    font-weight: normal;
+    fill: var(--text-color);
+    stroke: var(--text-color);
+    stroke-width: 1;
+    stroke-dasharray: var(--dash-array);
+    stroke-dashoffset: 0;
+}
+
+/* Start the animation only once the viewBox has been fitted to the text */
+body:not(.loading) .document > .cover .title.ready text {
+    animation: draw-text 2s ease-in-out backwards;
+}
+
+@keyframes draw-text {
+    from {
+        stroke-dashoffset: var(--dash-array);
+        fill: transparent;
+    }
+
+    to {
+        stroke-dashoffset: 0;
+        fill: black;
+    }
+}
+
+
+.document > .cover .information-container {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    color: var(--low-emph-text);
+}
+
+.document > .cover .information-container .authors {
+    display: flex;
+    flex-direction: row;
+}
+.document > .cover .information-container .authors .label {
+    margin-right: 1ch;
+    margin-top: 4px;
+}
+
+.document > .cover .information-container .authors > .list {
+    display: flex;
+    flex-direction: column;
+    row-gap: 6px;
+}
+
+
+.document > .cover .information-container .authors > .list > .author,
+.document > .cover .information-container .difficulty {
+    padding: 4px 12px 4px 12px;
+    border-radius: 32px;
+    height: 1.4rem;
+    background-color: var(--accent-light);
+    animation: floatFadeIn 500ms ease-in-out backwards;
+}
+
+.document > .cover .information-container .authors > .label {
+    animation: floatFadeIn 500ms ease-in-out backwards;
+}
+
+.document > .cover .title-container .pretitle {
+    animation: floatFadeIn 500ms ease-in-out backwards;
+    animation-delay: 1s;
+}
+
+
+@keyframes floatFadeIn {
+    from {
+        transform: translateY(-1.5rem);
+        opacity: 0;
+        filter: blur(4px);
+    }
+
+    to {
+        transform: none;
+        opacity: 1;
+        filter: none;
+    }
+    
+}

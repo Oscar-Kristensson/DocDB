@@ -1,5 +1,9 @@
 import { h, hSVG } from '../framework/component';
 import * as anm from "../animatedFigures";
+import * as db from '../db'
+import '../styles/cover.css';
+import { type Difficulty } from '../db/struct';
+
 
 /** Resolves once the element has been attached to the document. */
 function whenConnected(el: Element): Promise<void> {
@@ -22,16 +26,42 @@ async function fitViewBoxToText(svg: SVGSVGElement, text: SVGTextElement, pad = 
     svg.classList.add("ready"); // start the animation only after fitting
 }
 
+function BookInfoContainer(authors: string[], difficulty: Difficulty): HTMLElement {
+    return h("div", { class: "information-container" }, [
+        // Authors
+        h("div", { class: "authors" }, [
+            h("div", { class: "label", style: "animation-delay: 1.1s;" }, ["Av"]),
+            h("div", { class: "list" },
+                authors.map((author: string,i: number) => h(
+                    "div", 
+                    { class: "author", style: `animation-delay: ${1.2 + (i * 0.1)}s;` }, 
+                    [author]
+                ))
+            )]
+
+        ),
+
+        // Difficulty
+        h("div", { class: "difficulty", style: "animation-delay: 1.6s;" }, [difficulty])
+    ])
+
+}
+
+
+
 /**
  * @param figureNameOrPath - Either the name of an animatedFigure in its registry or a path to a static image
  */
 export function Cover(
     figureNameOrPath: string,
     figureIsAnimated: boolean = true,
-    title: string
+    bookIndex: db.DBBookIndex
 ): HTMLElement {
+
+    // Animated figure / Image
     if (!figureIsAnimated) {
         console.error("Not implemented yet!");
+        return h("div", {}, ["Not implemented yet!"]);
     }
 
     if (figureIsAnimated && !anm.hasFigure(figureNameOrPath)) {
@@ -39,13 +69,23 @@ export function Cover(
         return h("div", {}, [anm.AnimatedFigure("site_failedToLoadImage")]);
     }
 
-    const textElement = hSVG("text", { x: 0, y: 0 }, [title]) as SVGTextElement;
+
+    // Title bar
+    const textElement = hSVG("text", { x: 0, y: 0 }, [bookIndex.course]) as SVGTextElement;
     const titleElement = hSVG("svg", { class: "title" }, [textElement]) as SVGSVGElement;
+
+    const titleContainer = h("div", { class: "title-container" }, [
+        h("div", { class: "pretitle"}, ["Sammanfattning av"]),
+        titleElement,
+        BookInfoContainer(bookIndex.authors, bookIndex.difficulty)
+
+    ])
+
 
     fitViewBoxToText(titleElement, textElement);
 
     return h("div", { class: "cover" }, [
         anm.AnimatedFigure(figureNameOrPath, { class: "cover-animation" }),
-        titleElement,
+        titleContainer,
     ]);
 }

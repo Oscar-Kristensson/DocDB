@@ -1,3 +1,5 @@
+import * as utils from "../utils";
+
 export const BASE = import.meta.env.BASE_URL;
 export const BASE_DB = `${BASE}db/`
 
@@ -12,6 +14,8 @@ export interface DBManifest {
     books: Array<DBManifestBookEntry>
 }
 
+export type Difficulty = "Bachelor" | "Master";
+
 export interface DBBookIndex {
     chunks: string[];
     course: string;
@@ -20,6 +24,9 @@ export interface DBBookIndex {
     name: string;
     symbol_table: Record<string, string>;
     tags: string[];
+    authors: string[];
+    difficulty: Difficulty;
+
 }
 
 
@@ -68,6 +75,22 @@ export function isDBBookIndex(data: unknown): data is DBBookIndex {
 
     const descriptionIsValid = typeof candidate.description === "string" || candidate.description == null
     if (!descriptionIsValid) {
+        return false;
+    }
+
+    // NOTE: This should be refactored to return the errors somehow
+    if (!Array.isArray(candidate.authors)) {
+        console.warn(`book index must have authors list`);
+        return false;
+    }
+
+    if (!candidate.authors.every(author => typeof author === "string")) {
+        console.warn(`every author ${candidate.authors} must be of type string`);
+        return false;
+    }
+
+    if (!utils.oneOf(candidate.difficulty, [undefined, null, "Bachelor", "Master"])) {
+        console.warn("Candidate difficulty invalid", candidate.difficulty);
         return false;
     }
 

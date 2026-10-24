@@ -13,3 +13,13 @@ export function min<T>(a:T , b: T): T {
     if (a < b) return a;
     else return b;
 }
+
+export function oneOf(value: any, allowedValues: any[]): boolean {
+    for (let i = 0; i < allowedValues.length; i++) {
+        if (value === allowedValues[i]) {
+            return true;
+        }
+    }
+
+    return false;
+}

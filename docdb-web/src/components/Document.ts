@@ -22,13 +22,12 @@ export function Document(bookID: string, chunkStore: data.ChunkStore): HTMLEleme
 
     bookIndex()
         .then(index => {
-            documentElement.appendChild(Cover("elkrets_cover", true, index.course));
+            documentElement.appendChild(Cover("elkrets_cover", true, index));
 
 
             index.chunks.forEach(chunk => {
                 // Append nodes as they arrive
                 documentElement.appendChild(Chunk(bookID, chunk, chunkStore));
-                console.log(chunk);
             });
         })
         .catch(e => {
