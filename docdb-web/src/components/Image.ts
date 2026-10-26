@@ -4,6 +4,9 @@ import { h } from "../framework"
 import { PlaceholderFigure } from "./Placeholders" // adjust to wherever it lives
 import '../styles/image.css';
 import * as anm from "../animatedFigures";
+import * as i18n from "../i18n"
+
+
 
 export function Image(block: db.ImageBlockT): HTMLElement {
     // `height` is nullable now; normalise null -> undefined for the placeholder
@@ -46,7 +49,7 @@ export function Image(block: db.ImageBlockT): HTMLElement {
                 h("img", { class: "icon", src: `assets/icons/icon_docdb_vector.svg` }, []),
                 anm.AnimatedFigure("site_failedToLoadImage")
             ]),
-            h("span", { class: "message" }, ["Failed to load image"]),
+            h("span", { class: "message" }, [i18n.t("failedToLoadImage")]),
         ]);
         if (height) err.style.minHeight = `${height}px`;
         figure.classList.add("error");

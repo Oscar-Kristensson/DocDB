@@ -1,5 +1,6 @@
-const loadScreenContainer = document.querySelector(".load-animation");
-const messageElement: HTMLDivElement = loadScreenContainer.querySelector(".small");
+const loadScreenContainer: HTMLDivElement = document.querySelector(".load-animation")!;
+
+const messageElement: HTMLDivElement | null = loadScreenContainer.querySelector(".small");
 let currentToken = 0;
 
 
@@ -27,7 +28,8 @@ export function startLoadingScreen(message: string): number {
     currentToken++;
     document.body.classList.add("loading");
 
-    messageElement.innerText = message;
+    if (messageElement !== null)
+        messageElement.innerText = message;
 
     setTimeout(() => {
         if (document.body.classList.contains("loading")) {

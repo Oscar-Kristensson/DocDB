@@ -20,7 +20,6 @@ export function App(): HTMLElement {
     let mainfest: db.DBManifest | null = null;
 
     function openBook(id: string) {
-        console.error("opening book", id);
         if (current?.id === id) return;
 
         current?.ctrl.abort();        // stops observers, in-flight loads, loading screen
@@ -49,7 +48,7 @@ export function App(): HTMLElement {
 
 
         const bookID = bookFromUrl();
-        if (db.hasBook(bookID, mainfest)) {
+        if (bookID !== null && db.hasBook(bookID, mainfest)) {
             openBook(bookID);
         } else {
             openBook(mainfest.books[0]?.name);

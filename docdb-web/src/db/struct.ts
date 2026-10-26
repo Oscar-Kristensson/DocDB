@@ -14,7 +14,7 @@ export interface DBManifest {
     books: Array<DBManifestBookEntry>
 }
 
-export type Difficulty = "Bachelor" | "Master";
+export type Difficulty = "bachelor" | "master";
 
 export interface DBBookIndex {
     chunks: string[];

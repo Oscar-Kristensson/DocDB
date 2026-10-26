@@ -3,6 +3,8 @@ import { InlineMath, BlockMath } from "./Math";
 import { Theorem } from "./Theorem"
 import { SimpleEnv } from "./Environment";
 import { Image } from "./Image";
+import * as i18n from "../i18n"
+
 // Adjust these imports/helpers as needed based on your project
 declare function renderFuncCall(block: any): HTMLElement;
 
@@ -18,7 +20,7 @@ export function h(
 
   for (const [key, value] of Object.entries(props)) {
     if (value === null || value === undefined) continue;
-    
+
     if (key.startsWith('on') && typeof value === 'function') {
       el.addEventListener(key.slice(2).toLowerCase(), value);
     } else {
@@ -42,13 +44,13 @@ export function h(
 
 export function renderInline(node: InlineNode): HTMLElement | string {
   switch (node.type) {
-    case 'text': 
+    case 'text':
       return node.value;
-    case 'bold': 
+    case 'bold':
       return h('strong', {}, node.body.map(renderInline));
-    case 'inline_math': 
+    case 'inline_math':
       return InlineMath(node);
-    case 'ref': 
+    case 'ref':
       return h('a', { href: `#${node.resolved ?? node.label}` }, [node.label]);
     case 'concept':
       return h('span', { class: 'concept'}, [node.body])
@@ -60,7 +62,7 @@ export function renderInline(node: InlineNode): HTMLElement | string {
   }
 }
 
-export function renderBlock(block: BlockNode): HTMLElement {
+export function renderBlock(block: BlockNode, lang: i18n.Locale): HTMLElement {
     switch (block.type) {
         case 'heading':
             return h(`h${block.level + 1}`, { id: block.id }, block.body.map(renderInline));
@@ -76,21 +78,21 @@ export function renderBlock(block: BlockNode): HTMLElement {
             return renderFuncCall(block);
         case 'table':
             return h('table', {}, block.rows.map(row =>
-                h('tr', {}, row.cells.map(cell => h('td', {}, cell.blocks.map(renderBlock))))
+                h('tr', {}, row.cells.map(cell => h('td', {}, cell.blocks.map(block => renderBlock(block, lang)))))
             ));
         case 'list':
             return h(block.ordered ? 'ol' : 'ul', {}, block.items.map(item =>
-                h('li', {}, item.blocks.map(renderBlock))
+                h('li', {}, item.blocks.map(block => renderBlock(block, lang)))
             ));
 
         case 'theorem':
-            return Theorem(block);
+            return Theorem(block, lang);
 
         case 'definition':
         case 'deep_dive':
         case 'example':
         case 'summary':
-            return SimpleEnv(block);
+            return SimpleEnv(block, lang);
 
         default: {
             const _exhaustive: never = block;
@@ -99,6 +101,6 @@ export function renderBlock(block: BlockNode): HTMLElement {
     }
 }
 
-export function renderChunk(chunk: DBChunk): HTMLElement {
-    return h('div', { class: 'chunk-content' }, chunk.blocks.map(renderBlock));
+export function renderChunk(chunk: DBChunk, lang: i18n.Locale): HTMLElement {
+    return h('div', { class: 'chunk-content' }, chunk.blocks.map(block => renderBlock(block, lang)));
 }

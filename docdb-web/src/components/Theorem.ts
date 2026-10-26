@@ -1,11 +1,15 @@
 import { h } from '../framework/component';
 import * as db from "../db"
 import { renderBlock } from './Block';
-import type { InlineNode } from '../db/ast';
+import type { InlineNode, TheoremKind } from '../db/ast';
+import * as i18n from "../i18n"
+import * as utils from "../utils"
+
+
 
 function renderTitlePart(part: Record<string, unknown>): HTMLElement | string {
     console.log(part);
-    
+
     if (!('type' in part) || typeof part.type !== 'string') {
         console.warn("Expected the part to include a type");
         return "(Text)";
@@ -23,13 +27,16 @@ function renderTitlePart(part: Record<string, unknown>): HTMLElement | string {
 
     return part.value;
 
-  
+
 
 }
 
-function TheoremTitle(kind: string, title: InlineNode[] | null | undefined): HTMLElement {
-    console.log(kind, title);
-    const kindLabel = kind.charAt(0).toUpperCase() + kind.slice(1);
+function TheoremTitle(kind: TheoremKind, title: InlineNode[] | null | undefined, lang: i18n.Locale): HTMLElement {
+    console.log(kind, title, lang);
+
+    const kindLabel = utils.capitalizeFirstLetter(
+        i18n.t("theoremKind", lang)(kind)
+    )
 
     if (!title || title === null) {
         console.warn(`Theorem title is ${title}`, title, kind);
@@ -48,7 +55,7 @@ function TheoremTitle(kind: string, title: InlineNode[] | null | undefined): HTM
     ]);
 }
 
-export function Theorem(block: db.TheoremBlockT): HTMLElement {
+export function Theorem(block: db.TheoremBlockT, lang: i18n.Locale): HTMLElement {
     return h(
         'div',
         {
@@ -56,8 +63,8 @@ export function Theorem(block: db.TheoremBlockT): HTMLElement {
             id: block.id ?? undefined,
         },
         [
-            TheoremTitle(block.kind, block.title),
-            h('div', { class: 'content' }, block.body.map(renderBlock)),
+            TheoremTitle(block.kind, block.title, lang),
+            h('div', { class: 'content' }, block.body.map(block => renderBlock(block, lang))),
         ]
     );
 }

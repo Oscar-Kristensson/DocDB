@@ -1,6 +1,7 @@
 import { h } from '../framework/component';
 import * as db from '../db/ast';
 import { renderBlock, renderInline } from './Block';
+import * as i18n from "../i18n"
 
 type SimpleEnvType = db.SimpleEnvBlockT['type'];
 
@@ -33,10 +34,10 @@ function EnvTitle(label: string, title?: db.InlineNode[] | null): HTMLElement {
     ]);
 }
 
-export function Environment(p: EnvironmentProps): HTMLElement {
+export function Environment(p: EnvironmentProps, lang: i18n.Locale): HTMLElement {
     const classes = ['env', p.type, p.extraClass].filter(Boolean).join(' ');
     const title = EnvTitle(p.label, p.title);
-    const content = h('div', { class: 'env-content' }, p.body.map(renderBlock));
+    const content = h('div', { class: 'env-content' }, p.body.map(block => renderBlock(block, lang)));
 
     if (p.collapsible) {
         // <summary> must be the first child of <details>
@@ -48,9 +49,9 @@ export function Environment(p: EnvironmentProps): HTMLElement {
 }
 
 // definition | deep_dive | example | summary
-export function SimpleEnv(block: db.SimpleEnvBlockT): HTMLElement {
+export function SimpleEnv(block: db.SimpleEnvBlockT, lang: i18n.Locale): HTMLElement {
     const cfg = ENV_CONFIG[block.type];
-    console.log("SimpleEnvCreated!!!");
+
     return Environment({
         type: block.type.replace('_', '-'),   // "deep_dive" -> "deep-dive" for CSS
         label: cfg.label,
@@ -59,10 +60,11 @@ export function SimpleEnv(block: db.SimpleEnvBlockT): HTMLElement {
         id: block.id,
         title: block.title,
         body: block.body,
-    });
+    }, lang);
 }
 
 // Theorem is now just a thin wrapper over the same component
+// NOTE: There is a bug where the comment above is incorrect
 const THEOREM_LABELS: Record<db.TheoremKind, string> = {
     theorem: 'Theorem',
     lemma: 'Lemma',
@@ -71,7 +73,7 @@ const THEOREM_LABELS: Record<db.TheoremKind, string> = {
     claim: 'Claim',
 };
 
-export function Theorem(block: db.TheoremBlockT): HTMLElement {
+export function Theorem(block: db.TheoremBlockT, lang: i18n.Locale): HTMLElement {
     return Environment({
         type: 'theorem',
         extraClass: block.kind,
@@ -79,5 +81,5 @@ export function Theorem(block: db.TheoremBlockT): HTMLElement {
         id: block.id,
         title: block.title,
         body: block.body,
-    });
+    }, lang);
 }

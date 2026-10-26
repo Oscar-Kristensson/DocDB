@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::{ops::Deref};
+use std::ops::Deref;
 
 // ── The top level ────────────────────────────────────────────────────────────
 
@@ -7,7 +7,7 @@ use std::{ops::Deref};
 #[derive(Debug)]
 pub struct Document {
     // pub metadata: Vec<MetaEntry>,   // #set / frontmatter key-value pairs
-    pub body: Vec<Block>,       // top-level blocks, in order
+    pub body: Vec<Block>, // top-level blocks, in order
 }
 
 impl Document {
@@ -18,10 +18,9 @@ impl Document {
             let block_string = block.to_string();
             string += &format!("\n\nBLCK{}{}", counter, block_string);
             counter += 1;
-        };
+        }
 
         string
-
     }
 
     /// Merges several parsed documents into one, concatenating their
@@ -42,14 +41,10 @@ impl Document {
     /// need to merge symbol tables and detect duplicate labels across
     /// files) — this function does not attempt that.
     pub fn merge_document_array(documents: Vec<Document>) -> Document {
-        let body = documents
-            .into_iter()
-            .flat_map(|doc| doc.body)
-            .collect();
+        let body = documents.into_iter().flat_map(|doc| doc.body).collect();
 
         Document { body }
     }
-
 }
 
 // ── Block-level nodes ─────────────────────────────────────────────────────────
@@ -58,14 +53,14 @@ impl Document {
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub enum Block {
     Heading(Heading),
-    Paragraph(Vec<Inline>),     // a paragraph is just a run of inline content
+    Paragraph(Vec<Inline>), // a paragraph is just a run of inline content
     CodeBlock(CodeBlock),
     List(List),
-    FuncCall(FuncCall),         // e.g. #figure[...] used at block level
+    FuncCall(FuncCall), // e.g. #figure[...] used at block level
     BlockMath(Math),
     Table(Table),
     Image(Image),
-    EnvCommon(EnvCommon),       // includes definitions, theorems etc
+    EnvCommon(EnvCommon), // includes definitions, theorems etc
     Note(Note),
 }
 
@@ -75,53 +70,48 @@ impl From<Vec<Inline>> for Block {
     }
 }
 
-
-
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Heading {
-    pub level:  u8,                 // 1–6
-    pub body:   Vec<Inline>,
-    pub id:     Option<NodeId>,     // assigned by semantic pass
-    pub label:  Option<NodeId>      // explicit or auto-slug
+    pub level: u8, // 1–6
+    pub body: Vec<Inline>,
+    pub id: Option<NodeId>,    // assigned by semantic pass
+    pub label: Option<NodeId>, // explicit or auto-slug
 }
-
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Image {
-    pub src:     String,
+    pub src: String,
     pub caption: Option<String>,
-    pub id:      Option<NodeId>,   // assigned by semantic pass
-    pub label:   Option<NodeId>,   // explicit or auto-slug
-    pub height:   Option<usize>,
+    pub id: Option<NodeId>,    // assigned by semantic pass
+    pub label: Option<NodeId>, // explicit or auto-slug
+    pub height: Option<usize>,
 }
-
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct CodeBlock {
-    pub language: Option<String>,   // e.g. Some("rust")
-    pub content:  String,
+    pub language: Option<String>, // e.g. Some("rust")
+    pub content: String,
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct List {
     pub ordered: bool,
-    pub items:   Vec<Vec<Block>>,   // each item can itself contain blocks
+    pub items: Vec<Vec<Block>>, // each item can itself contain blocks
 }
 
 #[derive(Debug, Serialize, PartialEq, Clone)]
 pub struct Math {
     pub content: String,
     pub id: Option<NodeId>,
-    pub label: Option<NodeId>, 
+    pub label: Option<NodeId>,
     pub is_block: bool,
 }
-
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Table {
     pub columns: usize,
     pub header_rows: usize,
-    pub rows: Vec<Vec<Vec<Block>>>,  // row -> cell -> cell content
+    pub rows: Vec<Vec<Vec<Block>>>, // row -> cell -> cell content
     pub id: Option<NodeId>,
     pub label: Option<NodeId>,
 }
@@ -164,31 +154,30 @@ pub enum EnvType {
     DeepDive,
     Example,
     Summary,
-} 
+}
 
 impl EnvType {
     pub fn type_name(&self) -> &'static str {
         match self {
-            EnvType::Definition         => "definition",
-            EnvType::Theorem(_)         => "theorem",
-            EnvType::DeepDive           => "deep_dive",
-            EnvType::Example            => "example",
-            EnvType::Summary            => "summary",
+            EnvType::Definition => "definition",
+            EnvType::Theorem(_) => "theorem",
+            EnvType::DeepDive => "deep_dive",
+            EnvType::Example => "example",
+            EnvType::Summary => "summary",
         }
     }
 
     // This is temporary since the compiler should be able to handle multiple languages
-    pub fn display_name(&self) -> &'static str { 
+    pub fn display_name(&self) -> &'static str {
         match self {
-            EnvType::Definition         => "Definition",
-            EnvType::Theorem(_)         => "Theorem",
-            EnvType::DeepDive           => "Deep Dive",
-            EnvType::Example            => "Example",
-            EnvType::Summary            => "Summary",
+            EnvType::Definition => "Definition",
+            EnvType::Theorem(_) => "Theorem",
+            EnvType::DeepDive => "Deep Dive",
+            EnvType::Example => "Example",
+            EnvType::Summary => "Summary",
         }
     }
 }
-
 
 impl TryFrom<&str> for EnvType {
     type Error = &'static str;
@@ -196,41 +185,32 @@ impl TryFrom<&str> for EnvType {
     fn try_from(s: &str) -> Result<Self, Self::Error> {
         match s {
             "definition" => Ok(EnvType::Definition),
-            "deep_dive"  => Ok(EnvType::DeepDive),
-            "example"    => Ok(EnvType::Example),
-            "summary"    => Ok(EnvType::Summary),
-            _            => Err("Unknown environment type"),
+            "deep_dive" => Ok(EnvType::DeepDive),
+            "example" => Ok(EnvType::Example),
+            "summary" => Ok(EnvType::Summary),
+            _ => Err("Unknown environment type"),
         }
     }
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct EnvCommon {
-    pub body:  Vec<Block>,         // the parser expects this to be the only body 
-    pub id:    Option<NodeId>,     // assigned by semantic pass
-    pub label: Option<NodeId>,     // explicit or auto-slug
-    pub title: Option<Vec<Inline>>, 
+    pub body: Vec<Block>,      // the parser expects this to be the only body
+    pub id: Option<NodeId>,    // assigned by semantic pass
+    pub label: Option<NodeId>, // explicit or auto-slug
+    pub title: Option<Vec<Inline>>,
     #[serde(flatten)]
     pub t: EnvType,
 }
 
-
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Theorem {
-    pub kind:  TheoremKind,
+    pub kind: TheoremKind,
 }
-
-
 
 pub trait EnvCommonT {
     fn title(&self) -> Option<Vec<Inline>>;
 }
-
-
-
-
-
-
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Note {
@@ -244,10 +224,9 @@ pub struct Note {
 /// styling with no semantic identity.
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Concept {
-    pub name:  String,        // the marked text, e.g. "mitokondrie", should probably be changed to content
-    pub id:    Option<NodeId>,
+    pub name: String, // the marked text, e.g. "mitokondrie", should probably be changed to content
+    pub id: Option<NodeId>,
 }
-
 
 // ── Inline nodes ──────────────────────────────────────────────────────────────
 // These flow horizontally inside a paragraph or heading.
@@ -255,19 +234,19 @@ pub struct Concept {
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub enum Inline {
     Text(String),
-    Bold(Vec<Inline>),          // *...*
-    Italic(Vec<Inline>),        // _..._
-    Code(String),               // `...`
-    InlineMath(String),         // $...$
-    Ref(Ref),                   // @some-label
-    FuncCall(FuncCall),         // #link[...] used inline
-    Concept(Concept)
+    Bold(Vec<Inline>),   // *...*
+    Italic(Vec<Inline>), // _..._
+    Code(String),        // `...`
+    InlineMath(String),  // $...$
+    Ref(Ref),            // @some-label
+    FuncCall(FuncCall),  // #link[...] used inline
+    Concept(Concept),
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Ref {
-    pub label:    NodeId,           // the raw label, e.g. "intro"
-    pub resolved: Option<NodeId>,   // filled in by the semantic pass (TBD)
+    pub label: NodeId,            // the raw label, e.g. "intro"
+    pub resolved: Option<NodeId>, // filled in by the semantic pass (TBD)
 }
 
 // ── Function calls ────────────────────────────────────────────────────────────
@@ -275,10 +254,10 @@ pub struct Ref {
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct FuncCall {
-    pub name:   NodeId,
-    pub args:   Vec<Arg>,           // positional or named arguments
+    pub name: NodeId,
+    pub args: Vec<Arg>,                  // positional or named arguments
     pub bodies: Option<Vec<Vec<Block>>>, // the [...] content blocks, if present
-    pub id:     Option<NodeId>
+    pub id: Option<NodeId>,
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
@@ -294,7 +273,7 @@ pub enum Value {
     Int(i64),
     Float(f64),
     Bool(bool),
-    Content(Vec<Block>),        // a nested [...] block as a value
+    Content(Vec<Block>), // a nested [...] block as a value
 }
 
 impl Value {
@@ -313,7 +292,7 @@ impl Value {
 // ── Metadata ──────────────────────────────────────────────────────────────────
 
 pub struct MetaEntry {
-    pub key:   String,
+    pub key: String,
     pub value: Value,
 }
 
@@ -324,9 +303,6 @@ pub struct MetaEntry {
 #[derive(Debug, Serialize, PartialEq, Clone, Eq, Hash)]
 pub struct NodeId(pub String);
 
-
-
-
 impl Deref for NodeId {
     type Target = str;
 
@@ -335,15 +311,13 @@ impl Deref for NodeId {
     }
 }
 
-
-
-
-
 impl NodeId {
     pub fn new(raw: &str) -> Self {
         NodeId(slugify(raw)) // move slugify into ast.rs or a shared module
     }
-    pub fn as_str(&self) -> &str { &self.0 }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 
     pub fn slugify(raw: &str) -> NodeId {
         NodeId(slugify(raw)) // move slugify into ast.rs or a shared module
@@ -386,17 +360,6 @@ pub fn slugify(text: &str) -> String {
     slug
 }
 
-
-
-
-
-
-
-
-
-
-
-
 // ── Errors  ───────────────────────────────────────────────────────────────────
 #[derive(Debug)]
 pub enum ErrorSeverity {
@@ -404,8 +367,6 @@ pub enum ErrorSeverity {
     Warning,
     Info,
 }
-
-
 
 #[derive(Debug)]
 pub struct ParseError {
@@ -415,7 +376,10 @@ pub struct ParseError {
 
 impl ParseError {
     pub fn new(msg: impl Into<String>) -> Self {
-        ParseError { message: msg.into(), line_number: 0 }
+        ParseError {
+            message: msg.into(),
+            line_number: 0,
+        }
     }
 
     pub fn get_line_number(&self) -> Option<u64> {
@@ -425,7 +389,7 @@ impl ParseError {
             Some(self.line_number)
         }
     }
-    
+
     pub fn set_line_number(&mut self, line_number: u64) {
         self.line_number = line_number;
     }
@@ -436,19 +400,14 @@ pub trait DocDBError {
 }
 
 impl DocDBError for ParseError {
-
     fn get_printable_message(&self) -> String {
         let line_number_string = match self.line_number {
             0 => String::new(),
-            value => format!("at line {}", value)
+            value => format!("at line {}", value),
         };
         format!("ParseError: {} {}", self.message, line_number_string)
     }
 }
-
-
-
-
 
 /*
 // ═════════════════════════════════════════════════════════════════════════════
@@ -486,32 +445,52 @@ fn example_ast() -> Document {
 }
      */
 
-
-
 // String conversions
 impl Block {
     pub fn to_string(&self) -> String {
         let string: String = match self {
-            Block::Heading(Heading { level, body, id, label }) => {
-                format!("Heading (L{}, id: {:?}, label: {:?}): {:?}", level, id, label, body)
-            },
-            Block::Table(Table {columns, header_rows, rows: _, id, label }) => {
-                format!("Table (Columns: {}, id: {:?}, label: {:?}, Header rows: {})", columns, id, label, header_rows) // NOTE: TBD Improve the to string conversion 
-            },
+            Block::Heading(Heading {
+                level,
+                body,
+                id,
+                label,
+            }) => {
+                format!(
+                    "Heading (L{}, id: {:?}, label: {:?}): {:?}",
+                    level, id, label, body
+                )
+            }
+            Block::Table(Table {
+                columns,
+                header_rows,
+                rows: _,
+                id,
+                label,
+            }) => {
+                format!(
+                    "Table (Columns: {}, id: {:?}, label: {:?}, Header rows: {})",
+                    columns, id, label, header_rows
+                ) // NOTE: TBD Improve the to string conversion
+            }
             Block::Paragraph(body) => {
                 format!("Paragraph {:?}", body)
-            },
+            }
             Block::CodeBlock(CodeBlock { language, content }) => {
                 let language: String = match language {
                     Some(string) => string.clone(),
                     None => String::from("Unkown"),
                 };
                 format!("CodeBlock (Language: {}): \n {:?}", language, content)
-            },
+            }
             Block::List(List { ordered, items }) => {
                 format!("List (ordered: {}): {:?}", ordered, items)
-            },
-            Block::FuncCall(FuncCall { name, args, bodies, id:_ }) => {
+            }
+            Block::FuncCall(FuncCall {
+                name,
+                args,
+                bodies,
+                id: _,
+            }) => {
                 let mut body_buffer = String::from("");
 
                 if let Some(content_blocks) = bodies.as_ref() {
@@ -527,68 +506,63 @@ impl Block {
                 }
             }
 
-            Block::BlockMath(math) => { // Math { content, id, label}
-                assert!(math.is_block, "The math must be a block since it is in the block enum");
-                
+            Block::BlockMath(math) => {
+                // Math { content, id, label}
+                assert!(
+                    math.is_block,
+                    "The math must be a block since it is in the block enum"
+                );
 
                 let label_string = match &math.label {
                     Some(string) => &string.0,
                     None => "No-label",
                 };
-                
+
                 let id_string = match &math.id {
                     Some(value) => &value.0,
                     None => &String::new(),
                 };
 
-                format!("(id: {}, label: {}): {}", id_string, label_string, math.content)
-            },
+                format!(
+                    "(id: {}, label: {}): {}",
+                    id_string, label_string, math.content
+                )
+            }
 
-            Block::Image(Image { src, caption, id, label, height }) => {
-                format!("Image (src: {:?}, caption: {:?}, id: {:?}, label: {:?}, height: {:?})", src, caption, id, label, height)
-            },
-
+            Block::Image(Image {
+                src,
+                caption,
+                id,
+                label,
+                height,
+            }) => {
+                format!(
+                    "Image (src: {:?}, caption: {:?}, id: {:?}, label: {:?}, height: {:?})",
+                    src, caption, id, label, height
+                )
+            }
 
             Block::EnvCommon(e) => {
                 let env_string = format!("ENV {:?}", e);
                 match &e.t {
                     EnvType::Theorem(Theorem { kind }) => {
-                        format!(
-                            "Theorem {:?} {:?} {}",
-                            kind, e.title, env_string
-                        )
+                        format!("Theorem {:?} {:?} {}", kind, e.title, env_string)
                     }
 
                     _ => {
-                        format!(
-                            "{} {:?} {}",
-                            e.t.type_name(), e.title, env_string
-                        )
+                        format!("{} {:?} {}", e.t.type_name(), e.title, env_string)
                     }
                 }
-
             }
 
-            
             Block::Note(Note { body, title }) => {
-                format!(
-                    "Note {:?}: {:?}",
-                    title, body
-                )
+                format!("Note {:?}: {:?}", title, body)
             }
-
-
-
         };
 
-            
-            
         string
     }
 }
-
-
-
 
 /// Converts a vector of Inline elements into a single plain text String.
 pub fn inlines_to_plain_text(inlines: &[Inline]) -> String {
@@ -622,7 +596,6 @@ fn append_inlines_to_buf(inlines: &[Inline], buf: &mut String) {
     }
 }
 
-
 /// Flattens a list of blocks down to their inline content, in document
 /// order. Containers (List, FuncCall, Table) are recursed into; blocks with
 /// no inline representation (CodeBlock, BlockMath, Image) are skipped.
@@ -635,8 +608,6 @@ pub fn blocks_to_inlines(blocks: &[Block]) -> Vec<Inline> {
 }
 
 fn append_block_inlines(block: &Block, out: &mut Vec<Inline>) {
-
-
     match block {
         Block::Heading(h) => out.extend(h.body.iter().cloned()),
         Block::Paragraph(inlines) => out.extend(inlines.iter().cloned()),
@@ -670,7 +641,6 @@ fn append_block_inlines(block: &Block, out: &mut Vec<Inline>) {
         Block::Note(note) => {
             out.extend(blocks_to_inlines(&note.body));
         }
-
 
         // No inline content to contribute.
         Block::CodeBlock(_) | Block::BlockMath(_) | Block::Image(_) => {}

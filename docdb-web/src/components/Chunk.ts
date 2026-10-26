@@ -2,7 +2,7 @@ import { h, mount } from '../framework/component';
 import * as data from '../data'
 import { renderChunk } from './Block';
 import { RandomPlaceholders } from './Placeholders';
-
+import * as i18n from "../i18n"
 
 function ChunkError(): HTMLElement {
     return h("div", { class: "chunk-content error"}, [
@@ -27,6 +27,7 @@ export function Chunk(
     store: data.ChunkStore,
     signal: AbortSignal,
     scrollRoot: HTMLElement | null,   // the overflow-y: auto container
+    lang: i18n.Locale,
 ): HTMLElement {
     const chunkContainer = h("div", { class: "chunk" }, []);
     chunkContainer.style.minHeight = "1000px";
@@ -64,7 +65,7 @@ export function Chunk(
             .then(chunk => {
                 if (myGen !== generation || !visible) return; // went off-screen meanwhile
                 clear();
-                unmountFunc = mount(() => renderChunk(chunk), target);
+                unmountFunc = mount(() => renderChunk(chunk, lang), target);
                 content_decides_height(target, myGen);
 
             })

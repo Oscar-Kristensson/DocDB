@@ -116,8 +116,8 @@
             -->
             <!-- SVG_LOADER -->
             <div class="text">
-                <div class="title">Sammanfattningar</div>
-                <div class="small">Laddar in</div>
+                <div class="title">Summaries</div>
+                <div class="small">Loading site</div>
             </div>
         </div>
         <noscript class="no-script-prompt">
@@ -137,5 +137,16 @@
                 document.body.classList.add("loading-screen");
             }
         }, 400);
+
+        // Swedish users gets swedish loading screen, not depending on i18n to load immediatly
+        let loadingTitleElement = document.querySelector(".load-animation .title");
+        let loadingMessageElement  = document.querySelector(".load-animation .small");
+        if (loadingTitleElement !== null) {
+            let lang = localStorage.getItem("langPreference");
+            if (lang === "sv" && loadingTitleElement !== null) {
+                loadingTitleElement.innerText = "Sammanfattningar";
+                loadingMessageElement.innerText = "Laddar in";
+            }
+        }
     </script>
 </html>

@@ -4,6 +4,7 @@ import * as db from '../db'
 import * as utils from '../utils'
 import '../styles/cover.css';
 import { type Difficulty } from '../db/struct';
+import * as i18n from "../i18n"
 
 
 /** Resolves once the element has been attached to the document. */
@@ -27,11 +28,14 @@ async function fitViewBoxToText(svg: SVGSVGElement, text: SVGTextElement, pad = 
     svg.classList.add("ready"); // start the animation only after fitting
 }
 
-function BookInfoContainer(authors: string[], difficulty: Difficulty): HTMLElement {
+function BookInfoContainer(authors: string[], difficulty: Difficulty, lang: i18n.Locale): HTMLElement {
+    console.log(lang, difficulty, i18n.t("by"));
     return h("div", { class: "information-container" }, [
         // Authors
         h("div", { class: "authors" }, [
-            h("div", { class: "label", style: "animation-delay: 1.1s;" }, ["Av"]),
+            h("div", { class: "label", style: "animation-delay: 1.1s;" }, [
+                utils.capitalizeFirstLetter(i18n.t("by", lang))
+            ]),
             h("div", { class: "list" },
                 authors.map((author: string,i: number) => h(
                     "div",
@@ -43,7 +47,9 @@ function BookInfoContainer(authors: string[], difficulty: Difficulty): HTMLEleme
         ),
 
         // Difficulty
-        h("div", { class: "difficulty", style: "animation-delay: 1.6s;" }, [utils.capitalizeFirstLetter(difficulty)])
+        h("div", { class: "difficulty", style: "animation-delay: 1.6s;" }, [
+            utils.capitalizeFirstLetter(i18n.t("difficulty", lang)(difficulty))
+        ])
     ])
 
 }
@@ -77,7 +83,7 @@ export function Cover(
     const titleContainer = h("div", { class: "title-container" }, [
         h("div", { class: "pretitle" }, ["Sammanfattning av"]),
         titleElement,
-        BookInfoContainer(bookIndex.authors, bookIndex.difficulty)
+        BookInfoContainer(bookIndex.authors, bookIndex.difficulty, bookIndex.language)
 
     ])
 

@@ -26,8 +26,10 @@ export default defineConfig({
       }
     },
     VitePWA({
-      registerType: 'autoUpdate',
-      manifest: {
+        registerType: 'autoUpdate',
+        clientsClaim: true,
+        skipWaiting: true,
+        manifest: {
         name: 'Summaries',
         name_localized: {
           sv: "Sammanfattningar",
@@ -128,7 +130,7 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: ({ url, sameOrigin }) => 
+            urlPattern: ({ url, sameOrigin }) =>
               sameOrigin && url.pathname.includes('db/assets/'),
               handler: 'CacheFirst',
               options: {
