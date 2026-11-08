@@ -1,8 +1,8 @@
 use parser::ast::DocDBError;
 
 use crate::commands::args::{CliError, Command, OptSpec, ParsedCommand};
-use std::path::Path;
 use std::fs;
+use std::path::Path;
 
 use super::super::pretty_print;
 
@@ -48,7 +48,11 @@ fn find_preset(name: &str) -> Result<&'static Preset, CliError> {
             message: format!(
                 "Unknown preset '{}'. Available presets: {}",
                 name,
-                PRESETS.iter().map(|p| p.name).collect::<Vec<_>>().join(", ")
+                PRESETS
+                    .iter()
+                    .map(|p| p.name)
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
         })
 }
@@ -106,7 +110,11 @@ impl Settings {
 pub fn command() -> Command {
     let preset_help = format!(
         "apply a bundle of defaults ({}); explicit options override it",
-        PRESETS.iter().map(|p| p.name).collect::<Vec<_>>().join(", ")
+        PRESETS
+            .iter()
+            .map(|p| p.name)
+            .collect::<Vec<_>>()
+            .join(", ")
     );
 
     Command::new("compile")
@@ -146,7 +154,10 @@ impl Source {
 fn parse_book(path: &Path) -> Result<project::Book, CliError> {
     match project::loader::load_book(path) {
         Ok(b) => Ok(b),
-        Err(e) => Err(CliError::new(format!("Error occured during parsing: \n{}", e))),
+        Err(e) => Err(CliError::new(format!(
+            "Error occured during parsing: \n{}",
+            e
+        ))),
     }
 }
 
@@ -160,14 +171,18 @@ fn parse_file(path: &Path) -> Result<parser::registry::ResolvedDocument, CliErro
     let document = match parser::parser::parse(&source) {
         Ok(doc) => doc,
         Err(e) => {
-            return Err(CliError { message: format!("An error occured during parsing: {}", e.message) })
+            return Err(CliError {
+                message: format!("An error occured during parsing: {}", e.message),
+            });
         }
     };
 
     let document = match parser::lower::lower_document(document) {
         Ok(doc) => doc,
         Err(e) => {
-            return Err(CliError { message: format!("An error occured during function lowering: {}", e.message) })
+            return Err(CliError {
+                message: format!("An error occured during function lowering: {}", e.message),
+            });
         }
     };
 
@@ -191,7 +206,9 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
     let path = Path::new(path_str);
 
     if !path.exists() {
-        return Err(CliError { message: format!("The provided file path {} does not exist", path_str) });
+        return Err(CliError {
+            message: format!("The provided file path {} does not exist", path_str),
+        });
     }
 
     // Merge preset + explicit options before doing any work, so a bad preset
@@ -237,6 +254,7 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
 
     let resolved_document: &parser::registry::ResolvedDocument = source.document();
 
+    // NOTE: This seems like a weird solution
     let mut html_generator: Option<generators::html::HtmlGen> = None;
 
     let output = match format {
@@ -245,19 +263,28 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
             generator.generate_pretty(resolved_document)
         }
         "html" => {
-            let mut generator = generators::html::HtmlGen::new(settings.inline_images);
+            let mut generator =
+                generators::html::HtmlGen::new(settings.inline_images).with_merged_proofs(true);
             let res = generator.generate(resolved_document, settings.katex, settings.css);
             html_generator = Some(generator);
             res
         }
         "md" | "markdown" => generators::md::MarkdownGen.generate(resolved_document),
-        _ => return Err(CliError { message: format!("Invalid format: {}", format) }),
+        _ => {
+            return Err(CliError {
+                message: format!("Invalid format: {}", format),
+            });
+        }
     };
 
     match output_path {
         Some(path) => match fs::write(format!("{}.{}", path, format), output) {
             Ok(_) => println!("Wrote output to {}.{}", path, format),
-            Err(e) => return Err(CliError { message: e.to_string() }),
+            Err(e) => {
+                return Err(CliError {
+                    message: e.to_string(),
+                });
+            }
         },
         // If no path is specified, print to stdout
         None => println!("Output: \n{}", output),

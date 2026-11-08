@@ -20,6 +20,7 @@
 // paragraph/heading — only the *block* structure around it gets indented.
 use base64::{Engine as _, engine::general_purpose};
 use parser::ast;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -99,6 +100,11 @@ impl HTMLGenError {
 pub struct HtmlGen {
     inline_images: bool,
     error_messages: Vec<HTMLGenError>,
+    merge_proofs: bool,
+    /// theorem NodeId -> proofs to render inside it (cloned: HtmlGen has no lifetime)
+    proofs_by_theorem: HashMap<String, Vec<ast::EnvCommon>>,
+    /// ids of proofs that will be rendered inside a theorem, so they're skipped in place
+    merged_proof_ids: HashSet<String>,
 }
 
 enum InlineImage {
@@ -111,7 +117,51 @@ impl HtmlGen {
         Self {
             inline_images,
             error_messages: vec![],
+            merge_proofs: false,
+            proofs_by_theorem: HashMap::new(),
+            merged_proof_ids: HashSet::new(),
         }
+    }
+
+    /// When enabled, a `#proof(of: thm)` is rendered inside its theorem's box
+    /// wherever it appears in the source (including before the theorem).
+    pub fn with_merged_proofs(mut self, merge: bool) -> Self {
+        self.merge_proofs = merge;
+        self
+    }
+
+    fn index_proofs(&mut self, blocks: &[ast::Block]) {
+        self.proofs_by_theorem.clear();
+        self.merged_proof_ids.clear();
+
+        let mut theorem_ids = HashSet::new();
+        let mut proofs: Vec<&ast::EnvCommon> = Vec::new();
+        collect_envs(blocks, &mut theorem_ids, &mut proofs);
+
+        for p in proofs {
+            let (Some(id), ast::EnvType::Proof(ast::Proof { of: Some(r) })) = (&p.id, &p.t) else {
+                continue;
+            };
+            let Some(target) = &r.resolved else { continue };
+            if !theorem_ids.contains(&target.0) {
+                continue; // target isn't a theorem we'll render: keep the proof standalone
+            }
+            self.merged_proof_ids.insert(id.0.clone());
+            self.proofs_by_theorem
+                .entry(target.0.clone())
+                .or_default()
+                .push(p.clone());
+        }
+    }
+
+    /// Renders sibling blocks, dropping the empty strings produced by merged proofs.
+    fn render_blocks(&mut self, blocks: &[ast::Block], depth: usize) -> String {
+        blocks
+            .iter()
+            .map(|b| self.block_to_html(b, depth))
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// Renders the full resolved document as a standalone, pretty-printed
@@ -145,11 +195,10 @@ impl HtmlGen {
     /// printed at depth 0 — useful when embedding into a page that already
     /// has its own layout.
     pub fn generate_fragment(&mut self, doc: &parser::registry::ResolvedDocument) -> String {
-        doc.body
-            .iter()
-            .map(|b| self.block_to_html(b, 0))
-            .collect::<Vec<_>>()
-            .join("\n")
+        if self.merge_proofs {
+            self.index_proofs(&doc.body);
+        }
+        self.render_blocks(&doc.body, 0)
     }
 
     // ── Private string-tree builders ─────────────────────────────────────────
@@ -336,12 +385,14 @@ impl HtmlGen {
     }
 
     fn env_to_html(&mut self, e: &parser::ast::EnvCommon, depth: usize) -> String {
-        let body_html = e
-            .body
-            .iter()
-            .map(|b| self.block_to_html(b, depth + 1))
-            .collect::<Vec<_>>()
-            .join("\n");
+        if e.id
+            .as_ref()
+            .is_some_and(|id| self.merged_proof_ids.contains(&id.0))
+        {
+            return String::new(); // rendered inside its theorem instead
+        }
+
+        let body_html = self.render_blocks(&e.body, depth + 1);
 
         let id_attr = match &e.id {
             Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
@@ -352,7 +403,9 @@ impl HtmlGen {
             parser::ast::EnvType::Theorem(th) => {
                 self.theorem_to_html(e, th, depth, body_html, &id_attr)
             }
-            parser::ast::EnvType::Proof(p) => self.proof_to_html(e, p, depth, body_html, &id_attr),
+            parser::ast::EnvType::Proof(p) => {
+                self.proof_to_html(e, p, depth, body_html, &id_attr, true)
+            }
             _ => self.generic_env_common_to_html(&e, depth, body_html, &id_attr),
         }
     }
@@ -371,6 +424,12 @@ impl HtmlGen {
         // there's no generic data-* attribute bag — kind and title are known,
         // fixed fields, so they get their own dedicated attribute/element
         // rather than being flattened through the same named-arg loop.
+        let proofs_html = self.merged_proofs_html(e, depth + 1);
+        let body_html = if proofs_html.is_empty() {
+            body_html
+        } else {
+            format!("{body_html}\n{proofs_html}")
+        };
 
         let kind_class = t.kind.display_name().to_lowercase();
 
@@ -406,6 +465,33 @@ impl HtmlGen {
         )
     }
 
+    fn merged_proofs_html(&mut self, theorem: &ast::EnvCommon, depth: usize) -> String {
+        let Some(id) = &theorem.id else {
+            return String::new();
+        };
+        let Some(proofs) = self.proofs_by_theorem.get(&id.0).cloned() else {
+            return String::new();
+        };
+        proofs
+            .iter()
+            .map(|p| {
+                let id_attr = match &p.id {
+                    Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
+                    None => String::new(),
+                };
+                let body_html = self.render_blocks(&p.body, depth + 1);
+                match &p.t {
+                    // show_of = false: "Proof of <theorem>" is redundant inside the theorem
+                    ast::EnvType::Proof(pf) => {
+                        self.proof_to_html(p, pf, depth, body_html, &id_attr, false)
+                    }
+                    _ => String::new(),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     fn proof_to_html(
         &mut self,
         e: &ast::EnvCommon,
@@ -413,13 +499,13 @@ impl HtmlGen {
         depth: usize,
         body_html: String,
         id_attr: &str,
+        show_of: bool,
     ) -> String {
-        // "Proof", "Proof of <a href=#id>label</a>", "Proof of ... (Title)".
-        // ref_to_html already handles the unresolved case (flagged span).
-        let of_html = match &p.of {
-            Some(r) => format!(" of {}", self.ref_to_html(r)),
-            None => String::new(),
+        let of_html = match (&p.of, show_of) {
+            (Some(r), true) => format!(" of {}", self.ref_to_html(r)),
+            _ => String::new(),
         };
+
         let title_html = match &e.title {
             // inlines_to_html already returns escaped HTML, so no escape_text here
             Some(title) => format!(" ({})", self.inlines_to_html(title)),
@@ -455,10 +541,7 @@ impl HtmlGen {
         let title_name = element.t.display_name();
 
         let heading_text = match &element.title {
-            Some(term) => format!(
-                "{title_name} ({})",
-                escape_text(&self.inlines_to_html(term))
-            ),
+            Some(term) => format!("{title_name} ({})", &self.inlines_to_html(term)),
             None => title_name.to_string(),
         };
 
@@ -837,6 +920,50 @@ fn strip_xml_prolog(markup: &str) -> &str {
     s
 }
 
+fn collect_envs<'a>(
+    blocks: &'a [ast::Block],
+    theorems: &mut HashSet<String>,
+    proofs: &mut Vec<&'a ast::EnvCommon>,
+) {
+    for block in blocks {
+        match block {
+            ast::Block::EnvCommon(e) => {
+                match &e.t {
+                    ast::EnvType::Theorem(_) => {
+                        if let Some(id) = &e.id {
+                            theorems.insert(id.0.clone());
+                        }
+                    }
+                    ast::EnvType::Proof(_) => proofs.push(e),
+                    _ => {}
+                }
+                collect_envs(&e.body, theorems, proofs);
+            }
+            ast::Block::Note(n) => collect_envs(&n.body, theorems, proofs),
+            ast::Block::List(l) => {
+                for item in &l.items {
+                    collect_envs(item, theorems, proofs);
+                }
+            }
+            ast::Block::Table(t) => {
+                for row in &t.rows {
+                    for cell in row {
+                        collect_envs(cell, theorems, proofs);
+                    }
+                }
+            }
+            ast::Block::FuncCall(fc) => {
+                if let Some(bodies) = &fc.bodies {
+                    for body in bodies {
+                        collect_envs(body, theorems, proofs);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Tests
 // ─────────────────────────────────────────────────────────────────────────────
@@ -986,5 +1113,45 @@ See @a-cat"#,
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("class=\"proof\""));
         assert!(out.contains("Proof</em> of <a href=\"#"));
+    }
+
+    fn proof_div() -> String {
+        format!("{}<div class=\"proof\"", INDENT_UNIT) // depth 1 = nested in the theorem
+    }
+
+    const SRC: &str = "#theorem(label: pyth)[x]\n\n#proof(of: pyth)[y]";
+
+    #[test]
+    fn merging_is_off_by_default() {
+        let mut g = HtmlGen::new(false);
+        let out = g.generate_fragment(&resolved_from(SRC));
+        assert!(!out.lines().any(|l| l.starts_with(&proof_div())));
+        assert!(out.contains("Proof</em> of"));
+    }
+
+    #[test]
+    fn merged_proof_is_nested_in_theorem_without_of_link() {
+        let mut g = HtmlGen::new(false).with_merged_proofs(true);
+        let out = g.generate_fragment(&resolved_from(SRC));
+        assert_eq!(out.matches("class=\"proof\"").count(), 1);
+        assert!(out.lines().any(|l| l.starts_with(&proof_div())));
+        assert!(!out.contains("Proof</em> of"));
+    }
+
+    #[test]
+    fn proof_before_its_theorem_still_merges() {
+        let mut g = HtmlGen::new(false).with_merged_proofs(true);
+        let out = g.generate_fragment(&resolved_from(
+            "#proof(of: pyth)[y]\n\n#theorem(label: pyth)[x]",
+        ));
+        assert!(out.lines().any(|l| l.starts_with(&proof_div())));
+    }
+
+    #[test]
+    fn proof_with_dangling_of_stays_standalone() {
+        let mut g = HtmlGen::new(false).with_merged_proofs(true);
+        let out = g.generate_fragment(&resolved_from("#proof(of: nowhere)[y]"));
+        assert!(out.contains("class=\"proof\""));
+        assert!(!out.lines().any(|l| l.starts_with(&proof_div())));
     }
 }
