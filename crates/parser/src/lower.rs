@@ -58,9 +58,6 @@ fn lower_blocks(blocks: Vec<ast::Block>) -> Result<Vec<ast::Block>, ast::ParseEr
     blocks.into_iter().map(lower_block).collect()
 }
 
-
-
-
 fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
     match block {
         ast::Block::FuncCall(fc) => lower_func_call(fc),
@@ -86,7 +83,7 @@ fn lower_block(block: ast::Block) -> Result<ast::Block, ast::ParseError> {
 
 fn lower_func_call(mut fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     // Lower children first, so every lower_xxx below sees an already-lowered body.
-    // If future functions do need to have the raw content, add an exception list 
+    // If future functions do need to have the raw content, add an exception list
     // above this
 
     fc.bodies = match fc.bodies.take() {
@@ -95,11 +92,12 @@ fn lower_func_call(mut fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError>
     };
 
     match fc.name.0.as_str() {
-        "table"         => lower_table(fc),
-        "figure_img"    => lower_figure_img(fc),
-        "theorem"       => lower_theorem(fc),
-        "note"          => lower_note(fc),
-        "list"          => lower_list_func(fc),
+        "table" => lower_table(fc),
+        "figure_img" => lower_figure_img(fc),
+        "theorem" => lower_theorem(fc),
+        "proof" => lower_proof(fc),
+        "note" => lower_note(fc),
+        "list" => lower_list_func(fc),
         "example" | "deep_dive" | "definition" | "summary" => lower_generic_env(fc),
 
         "concept" => {
@@ -110,19 +108,17 @@ fn lower_func_call(mut fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError>
     }
 }
 
-
-
-
 /// Reshapes a `#table` FuncCall's flat `body: Vec<Block>` (one entry per
 /// `[...]` group the parser read) into `columns`-wide rows, validating the
 /// `columns` argument exists and the cell count divides evenly.
 fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
-    let columns = find_int_arg(&fc.args, "columns").ok_or_else(|| {
-        ast::ParseError::new("#table requires a numeric 'columns' argument")
-    })?;
+    let columns = find_int_arg(&fc.args, "columns")
+        .ok_or_else(|| ast::ParseError::new("#table requires a numeric 'columns' argument"))?;
 
     if columns <= 0 {
-        return Err(ast::ParseError::new("#table 'columns' must be greater than 0"));
+        return Err(ast::ParseError::new(
+            "#table 'columns' must be greater than 0",
+        ));
     }
 
     let header_rows = find_int_arg(&fc.args, "header-rows").unwrap_or(0);
@@ -139,7 +135,6 @@ fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         None => return Err(ast::ParseError::new("#table must take in content blocks")),
     };
 
-
     if cells.is_empty() {
         return Err(ast::ParseError::new("#table has no cells"));
     }
@@ -151,10 +146,7 @@ fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         )));
     }
 
-    let rows: Vec<Vec<Vec<ast::Block>>> = cells
-        .chunks(columns)
-        .map(|row| row.to_vec())
-        .collect();
+    let rows: Vec<Vec<Vec<ast::Block>>> = cells.chunks(columns).map(|row| row.to_vec()).collect();
 
     if header_rows > rows.len() {
         return Err(ast::ParseError::new(format!(
@@ -172,7 +164,6 @@ fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         label,
     }))
 }
-
 
 /// Lowers a `#figure_img(src: "...", caption: "...")` FuncCall into
 /// `Block::Image`. Unlike `#table`, `figure_img` takes no body at all (see
@@ -198,11 +189,9 @@ fn lower_figure_img(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         caption,
         id: None,
         label,
-        height
+        height,
     }))
 }
-
-
 
 /// Parses a `kind` argument value into a `TheoremKind`. Case-insensitive
 /// since args come through as free-form `Value::Str` (see `parse_args`),
@@ -210,19 +199,17 @@ fn lower_figure_img(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
 /// `"h1".."h6"` in `parse_heading`.
 fn parse_theorem_kind(s: &str) -> Result<ast::TheoremKind, ast::ParseError> {
     match s.trim().to_lowercase().as_str() {
-        "theorem"     => Ok(ast::TheoremKind::Theorem),
-        "lemma"       => Ok(ast::TheoremKind::Lemma),
-        "corollary"   => Ok(ast::TheoremKind::Corollary),
+        "theorem" => Ok(ast::TheoremKind::Theorem),
+        "lemma" => Ok(ast::TheoremKind::Lemma),
+        "corollary" => Ok(ast::TheoremKind::Corollary),
         "proposition" => Ok(ast::TheoremKind::Proposition),
-        "claim"       => Ok(ast::TheoremKind::Claim),
+        "claim" => Ok(ast::TheoremKind::Claim),
         other => Err(ast::ParseError::new(format!(
             "unknown theorem kind '{}': expected one of theorem, lemma, corollary, proposition, claim",
             other
         ))),
     }
 }
-
-
 
 /// Lowers a `#list(ordered: true)[item one][item two][item three]` FuncCall
 /// into `Block::List`.
@@ -253,8 +240,6 @@ fn lower_list_func(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     Ok(ast::Block::List(ast::List { ordered, items }))
 }
 
-
-
 /// Lowers a `#theorem(kind: "lemma", title: "...")[...]` FuncCall into
 /// `Block::Theorem`. Unlike the earlier draft, `kind` is no longer decided
 /// by which name the writer typed after `#` — it's a single `#theorem`
@@ -274,10 +259,12 @@ fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     let body = match fc.bodies.as_deref() {
         None | Some([]) => return Err(ast::ParseError::new("#theorem requires a body")),
         Some([single]) => single.clone(),
-        Some(bodies) => return Err(ast::ParseError::new(format!(
-            "#theorem requires a single body, not {}",
-            bodies.len()
-        ))),
+        Some(bodies) => {
+            return Err(ast::ParseError::new(format!(
+                "#theorem requires a single body, not {}",
+                bodies.len()
+            )));
+        }
     };
 
     let kind = match find_str_arg(&fc.args, "kind") {
@@ -291,35 +278,64 @@ fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     };
 
     let label = find_ident_arg(&fc.args, "label");
-    
 
     Ok(ast::Block::EnvCommon(ast::EnvCommon {
-        body, 
+        body,
         id: None, // Filled in by semantic pass
-        label, 
+        label,
         t: ast::EnvType::Theorem(ast::Theorem { kind }),
         title,
     }))
-
 }
 
+fn lower_proof(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    let body = match fc.bodies.as_deref() {
+        None | Some([]) => return Err(ast::ParseError::new("#proof requires a body")),
+        Some([single]) => single.clone(),
+        Some(b) => {
+            return Err(ast::ParseError::new(format!(
+                "#proof requires a single body, not {}",
+                b.len()
+            )));
+        }
+    };
+    let of = find_ident_arg(&fc.args, "of").map(|label| ast::Ref {
+        label,
+        resolved: None,
+    });
 
+    Ok(ast::Block::EnvCommon(ast::EnvCommon {
+        body,
+        id: None,
+        label: find_ident_arg(&fc.args, "label"), // Note: These should be automatically filled in with the of label
+        title: find_str_arg(&fc.args, "title").map(|s| vec![ast::Inline::Text(s)]),
+        t: ast::EnvType::Proof(ast::Proof { of }),
+    }))
+}
 
 fn lower_generic_env(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     let env_type_name = fc.name.0.as_str();
 
-    let env_type: ast::EnvType = env_type_name.try_into().map_err(|e| ast::ParseError::new(e))?;
-
+    let env_type: ast::EnvType = env_type_name
+        .try_into()
+        .map_err(|e| ast::ParseError::new(e))?;
 
     let body = match fc.bodies.as_deref() {
-        None | Some([]) => return Err(ast::ParseError::new(format!("#{} requires a body", env_type_name))),
+        None | Some([]) => {
+            return Err(ast::ParseError::new(format!(
+                "#{} requires a body",
+                env_type_name
+            )));
+        }
         Some([single]) => single.clone(), // this is a copy of a big chunk of memory, consider rewriting
-        Some(bodies) => return Err(ast::ParseError::new(format!(
-            "#{} requires a single body, not {}",
-            env_type_name, bodies.len()
-        ))),
+        Some(bodies) => {
+            return Err(ast::ParseError::new(format!(
+                "#{} requires a single body, not {}",
+                env_type_name,
+                bodies.len()
+            )));
+        }
     };
-    
 
     let title = match find_str_arg(&fc.args, "title") {
         Some(str) => Some(vec![ast::Inline::Text(str)]),
@@ -327,60 +343,44 @@ fn lower_generic_env(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     };
 
     let label = find_ident_arg(&fc.args, "label");
-    
-    
 
     Ok(ast::Block::EnvCommon(ast::EnvCommon {
-        body, 
+        body,
         id: None, // Filled in by semantic pass
-        label, 
+        label,
         t: env_type,
-        title
+        title,
     }))
-
 }
-
-
-
 
 fn lower_note(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     let body = match fc.bodies.as_deref() {
         None | Some([]) => return Err(ast::ParseError::new("#note requires a body")),
         Some([single]) => single.clone(),
-        Some(bodies) => return Err(ast::ParseError::new(format!(
-            "#note requires a single body, not {}",
-            bodies.len()
-        ))),
+        Some(bodies) => {
+            return Err(ast::ParseError::new(format!(
+                "#note requires a single body, not {}",
+                bodies.len()
+            )));
+        }
     };
 
     let title = find_str_arg(&fc.args, "title");
 
-    Ok(ast::Block::Note(ast::Note {
-        body,
-        title
-    }))
+    Ok(ast::Block::Note(ast::Note { body, title }))
 }
 
-
 fn lower_concept(fc: ast::FuncCall) -> Result<ast::Inline, ast::ParseError> {
-
     let name = match find_str_arg(&fc.args, "name") {
         Some(s) => s,
-        None => return Err(ast::ParseError::new("#concept requires a name argument"))
+        None => return Err(ast::ParseError::new("#concept requires a name argument")),
     };
-    
+
     Ok(ast::Inline::Concept(ast::Concept {
         name,
         id: None, // NOTE: Implement this!
     }))
 }
-
-
-
-
-
-
-
 
 // ── Inline lowering ─────────────────────────────────────────────────────
 // Mirrors lower_block/lower_blocks, but for the horizontal Inline tree.
@@ -413,15 +413,6 @@ fn lower_inline(inline: ast::Inline) -> Result<ast::Inline, ast::ParseError> {
     }
 }
 
-
-
-
-
-
-
-
-
-
 // ── Small arg-lookup helpers ──────────────────────────────────────────────
 // Kept local to this module rather than added as methods on FuncCall/Arg
 // since "find a named arg of a given type" is lowering-specific; other
@@ -431,28 +422,40 @@ fn lower_inline(inline: ast::Inline) -> Result<ast::Inline, ast::ParseError> {
 
 fn find_int_arg(args: &[ast::Arg], key: &str) -> Option<usize> {
     args.iter().find_map(|a| match a {
-        ast::Arg::Named { key: k, value: ast::Value::Int(n) } if k == key => Some(*n as usize),
+        ast::Arg::Named {
+            key: k,
+            value: ast::Value::Int(n),
+        } if k == key => Some(*n as usize),
         _ => None,
     })
 }
 
 fn find_bool_arg(args: &[ast::Arg], key: &str) -> Option<bool> {
     args.iter().find_map(|a| match a {
-        ast::Arg::Named { key: k, value: ast::Value::Bool(b) } if k == key => Some(*b),
+        ast::Arg::Named {
+            key: k,
+            value: ast::Value::Bool(b),
+        } if k == key => Some(*b),
         _ => None,
     })
 }
 
 fn find_ident_arg(args: &[ast::Arg], key: &str) -> Option<NodeId> {
     args.iter().find_map(|a| match a {
-        ast::Arg::Named { key: k, value: ast::Value::Ident(s) } if k == key => Some(s.clone()),
+        ast::Arg::Named {
+            key: k,
+            value: ast::Value::Ident(s),
+        } if k == key => Some(s.clone()),
         _ => None,
     })
 }
 
 fn find_str_arg(args: &[ast::Arg], key: &str) -> Option<String> {
     args.iter().find_map(|a| match a {
-        ast::Arg::Named { key: k, value: ast::Value::Str(s) } if k == key => Some(s.clone()),
+        ast::Arg::Named {
+            key: k,
+            value: ast::Value::Str(s),
+        } if k == key => Some(s.clone()),
         _ => None,
     })
 }
@@ -464,7 +467,7 @@ fn find_str_arg(args: &[ast::Arg], key: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{parser};
+    use crate::parser;
 
     /// Parses source and runs it through the lowering pass, so tests read
     /// the same way json.rs's `resolved_from` does — from source text, not
@@ -564,12 +567,7 @@ mod tests {
         assert!(err.message.contains("does not take a body"));
     }
 
-
-
-
-
-
-    /* NOTE:  This test is commented out since the design decision 
+    /* NOTE:  This test is commented out since the design decision
               of whether to allow inline tables is not taken yet
     #[test]
     fn nested_table_inside_list_item_is_lowered() {
@@ -578,7 +576,7 @@ mod tests {
         let tokens = lexer::tokenize("- #table(columns: 2)[a][b][c][d]").unwrap();
         lexer::print_tokens(&tokens);
         let doc = lowered_from("- #table(columns: 2)[a][b][c][d]");
-        
+
         println!("DOC {}", doc.to_string());
         match &doc.body[0] {
             ast::Block::List(l) => match &l.items[0][0] {
@@ -590,8 +588,6 @@ mod tests {
     }
     */
 
-
-    
     #[cfg(test)]
     mod theorem_definition_tests {
         use super::*;
@@ -603,12 +599,12 @@ mod tests {
 
             match &doc.body[0] {
                 ast::Block::EnvCommon(e) => match &e.t {
-                    ast::EnvType::Theorem(t) => { 
+                    ast::EnvType::Theorem(t) => {
                         assert_eq!(t.kind, ast::TheoremKind::Theorem);
                         assert!(e.title.is_none());
-                    },
-                    _ => panic!("expected theorem")
-                }
+                    }
+                    _ => panic!("expected theorem"),
+                },
 
                 _ => panic!("expected theorem"),
             }
@@ -621,8 +617,8 @@ mod tests {
             match &doc.body[0] {
                 ast::Block::EnvCommon(e) => match &e.t {
                     ast::EnvType::Theorem(t) => assert_eq!(t.kind, ast::TheoremKind::Lemma),
-                    _ => panic!("expected theorem")
-                }
+                    _ => panic!("expected theorem"),
+                },
                 _ => panic!("expected env of type theorem"),
             }
         }
@@ -637,19 +633,24 @@ mod tests {
 
         #[test]
         fn theorem_title_and_label_captured() {
-            let doc = parser::parse(r#"#theorem(kind: "corollary", title: "Pythagoras", label: pyth)[a^2+b^2=c^2]"#).unwrap();
+            let doc = parser::parse(
+                r#"#theorem(kind: "corollary", title: "Pythagoras", label: pyth)[a^2+b^2=c^2]"#,
+            )
+            .unwrap();
             let doc = lower_document(doc).expect("Document should lower");
 
-            
             match &doc.body[0] {
                 ast::Block::EnvCommon(e) => match &e.t {
-                    ast::EnvType::Theorem(t) => { 
+                    ast::EnvType::Theorem(t) => {
                         assert_eq!(t.kind, ast::TheoremKind::Corollary);
-                        assert_eq!(e.title, Some(vec![ast::Inline::Text(String::from("Pythagoras"))]));
+                        assert_eq!(
+                            e.title,
+                            Some(vec![ast::Inline::Text(String::from("Pythagoras"))])
+                        );
                         assert_eq!(e.label, Some(NodeId::new("pyth")));
-                    },
-                    _ => panic!("expected theorem")
-                }
+                    }
+                    _ => panic!("expected theorem"),
+                },
                 _ => panic!("expected theorem"),
             }
         }
@@ -658,20 +659,26 @@ mod tests {
         fn theorem_without_body_errors() {
             let doc = parser::parse(r#"#theorem(kind: "lemma")"#).expect("Document should parse");
             let result = lower_document(doc);
-            
+
             assert!(result.is_err());
             assert!(result.unwrap_err().message.contains("requires a body"));
         }
 
         #[test]
         fn definition_term_and_label_captured() {
-            let doc = parser::parse(r#"#definition(title: "Group", label: grp-def)[A set with an operation...]"#).unwrap();
+            let doc = parser::parse(
+                r#"#definition(title: "Group", label: grp-def)[A set with an operation...]"#,
+            )
+            .unwrap();
             let doc = lower_document(doc).expect("Document should lower");
 
             match &doc.body[0] {
                 ast::Block::EnvCommon(e) => match &e.t {
                     ast::EnvType::Definition => {
-                        assert_eq!(e.title, Some(vec![ast::Inline::Text(String::from("Group"))]));
+                        assert_eq!(
+                            e.title,
+                            Some(vec![ast::Inline::Text(String::from("Group"))])
+                        );
                         assert_eq!(e.label, Some(NodeId::new("grp-def")));
                     }
                     _ => panic!("expected definition"),
@@ -685,8 +692,6 @@ mod tests {
             let doc = parser::parse("#definition[Some unnamed concept.]").unwrap();
             let doc = lower_document(doc).expect("Document should lower");
 
-            
-            
             match &doc.body[0] {
                 ast::Block::EnvCommon(e) => match &e.t {
                     ast::EnvType::Definition => assert!(e.title.is_none()),
@@ -698,7 +703,8 @@ mod tests {
 
         #[test]
         fn definition_without_body_errors() {
-            let doc = parser::parse(r#"#definition(term: "Group")"#).expect("Document should parse");
+            let doc =
+                parser::parse(r#"#definition(term: "Group")"#).expect("Document should parse");
             let result = lower_document(doc);
 
             assert!(result.is_err());
@@ -707,24 +713,27 @@ mod tests {
 
         #[test]
         fn test_find_bool_arg_1() {
-            let arguments = vec![ast::Arg::Named { key: "ordered".to_string(), value: ast::Value::Bool(true)} ];
+            let arguments = vec![ast::Arg::Named {
+                key: "ordered".to_string(),
+                value: ast::Value::Bool(true),
+            }];
             match find_bool_arg(&arguments, "ordered") {
                 Some(b) => assert!(b),
-                None => panic!("Expected to find ordered argument. The argument is present in the test"),
+                None => {
+                    panic!("Expected to find ordered argument. The argument is present in the test")
+                }
             }
-            
         }
-
 
         #[cfg(test)]
         mod list_func_tests {
             use super::*;
-        
+
             #[test]
             fn list_func_lowers_items_from_bracket_groups() {
                 let doc = parser::parse("#list[first][second][third]").unwrap();
                 let doc = lower_document(doc).expect("Document should lower");
-        
+
                 assert_eq!(doc.body.len(), 1);
                 match &doc.body[0] {
                     ast::Block::List(l) => {
@@ -734,58 +743,58 @@ mod tests {
                     other => panic!("expected List, got {:?}", other),
                 }
             }
-        
+
             #[test]
             fn list_func_defaults_to_unordered() {
                 let doc = parser::parse("#list[a][b]").unwrap();
                 let doc = lower_document(doc).expect("Document should lower");
-        
+
                 match &doc.body[0] {
                     ast::Block::List(l) => assert!(!l.ordered),
                     other => panic!("expected List, got {:?}", other),
                 }
             }
-        
+
             #[test]
             fn list_func_ordered_true_is_read() {
                 let doc = parser::parse("#list(ordered: true)[a][b]").unwrap();
                 let doc = lower_document(doc).expect("Document should lower");
-        
+
                 match &doc.body[0] {
                     ast::Block::List(l) => assert!(l.ordered),
                     other => panic!("expected List, got {:?}", other),
                 }
             }
-        
+
             #[test]
             fn list_func_ordered_false_is_explicit() {
                 let doc = parser::parse("#list(ordered: false)[a][b]").unwrap();
                 let doc = lower_document(doc).expect("Document should lower");
-        
+
                 match &doc.body[0] {
                     ast::Block::List(l) => assert!(!l.ordered),
                     other => panic!("expected List, got {:?}", other),
                 }
             }
-        
+
             #[test]
             fn list_func_item_content_is_preserved() {
                 let doc = parser::parse("#list[first item][second item]").unwrap();
                 let doc = lower_document(doc).expect("Document should lower");
-        
+
                 match &doc.body[0] {
-                    ast::Block::List(l) => {
-                        match &l.items[0][0] {
-                            ast::Block::Paragraph(inlines) => {
-                                assert!(matches!(&inlines[0], ast::Inline::Text(t) if t == "first item"));
-                            }
-                            other => panic!("expected paragraph in item, got {:?}", other),
+                    ast::Block::List(l) => match &l.items[0][0] {
+                        ast::Block::Paragraph(inlines) => {
+                            assert!(
+                                matches!(&inlines[0], ast::Inline::Text(t) if t == "first item")
+                            );
                         }
-                    }
+                        other => panic!("expected paragraph in item, got {:?}", other),
+                    },
                     other => panic!("expected List, got {:?}", other),
                 }
             }
-        
+
             #[test]
             fn list_func_item_can_contain_nested_construct() {
                 // A #table nested inside a #list item should still be lowered,
@@ -793,7 +802,7 @@ mod tests {
                 // rather than taking the raw blocks verbatim.
                 let doc = parser::parse("#list[#table(columns: 2)[a][b][c][d]]").unwrap();
                 let doc = lower_document(doc).expect("Document should lower");
-        
+
                 match &doc.body[0] {
                     ast::Block::List(l) => match &l.items[0][0] {
                         ast::Block::Table(t) => {
@@ -805,21 +814,21 @@ mod tests {
                     other => panic!("expected List, got {:?}", other),
                 }
             }
-        
+
             #[test]
             fn list_func_no_bodies_is_an_error() {
                 let doc = parser::parse("#list").unwrap();
                 let err = lower_document(doc).unwrap_err();
                 assert!(err.message.contains("must take in content blocks"));
             }
-        
+
             #[test]
             fn native_list_syntax_still_works_unchanged() {
                 // Sanity check that adding #list didn't disturb the native `- `
                 // dispatch in lower_block, which still routes through lower_list.
                 let doc = parser::parse("- a\n- b").unwrap();
                 let doc = lower_document(doc).expect("Document should lower");
-        
+
                 match &doc.body[0] {
                     ast::Block::List(l) => assert_eq!(l.items.len(), 2),
                     other => panic!("expected List, got {:?}", other),
@@ -831,7 +840,6 @@ mod tests {
     #[cfg(test)]
     mod example_tests {
         use super::*;
-
 
         fn ensure_env(block: &ast::Block) -> &ast::EnvCommon {
             match block {
@@ -857,13 +865,17 @@ mod tests {
 
         #[test]
         fn example_title_and_label_captured() {
-            let doc = lowered_from("#example(label: fib-ex)[\nFirst paragraph\n\nSecond paragraph\n]");
+            let doc =
+                lowered_from("#example(label: fib-ex)[\nFirst paragraph\n\nSecond paragraph\n]");
 
             println!("Doc: {:?}", doc);
-            
+
             let env = ensure_env(&doc.body[0]);
             assert_eq!(env.label, Some(ast::NodeId::new("fib-ex")));
-            assert!(env.id.is_none(), "ids are assigned by semantic::resolve, not lowering");
+            assert!(
+                env.id.is_none(),
+                "ids are assigned by semantic::resolve, not lowering"
+            );
         }
 
         #[test]
@@ -919,9 +931,4 @@ mod tests {
             assert!(lower_document(doc).is_ok());
         }
     }
-
-
-
-
-
 }

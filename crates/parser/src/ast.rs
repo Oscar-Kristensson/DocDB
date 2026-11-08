@@ -150,6 +150,7 @@ impl TheoremKind {
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub enum EnvType {
     Theorem(Theorem),
+    Proof(Proof),
     Definition,
     DeepDive,
     Example,
@@ -161,6 +162,7 @@ impl EnvType {
         match self {
             EnvType::Definition => "definition",
             EnvType::Theorem(_) => "theorem",
+            EnvType::Proof(_) => "proof",
             EnvType::DeepDive => "deep_dive",
             EnvType::Example => "example",
             EnvType::Summary => "summary",
@@ -172,6 +174,7 @@ impl EnvType {
         match self {
             EnvType::Definition => "Definition",
             EnvType::Theorem(_) => "Theorem",
+            EnvType::Proof(_) => "Proof",
             EnvType::DeepDive => "Deep Dive",
             EnvType::Example => "Example",
             EnvType::Summary => "Summary",
@@ -206,6 +209,12 @@ pub struct EnvCommon {
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Theorem {
     pub kind: TheoremKind,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Proof {
+    /// The theorem-like env this proves: `#proof(of: pyth)[...]`
+    pub of: Option<Ref>,
 }
 
 pub trait EnvCommonT {

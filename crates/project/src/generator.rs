@@ -500,6 +500,15 @@ impl<'a> BacklinkCollector<'a> {
                 if let Some(id) = &env.id {
                     self.current_node = Some(id.0.clone());
                 }
+
+                if let parser::ast::EnvType::Proof(parser::ast::Proof { of: Some(r) }) = &env.t {
+                    if let (Some(target), Some(src)) = (&r.resolved, &env.id) {
+                        self.backlinks
+                            .entry(target.0.clone())
+                            .or_default()
+                            .push(src.0.clone());
+                    }
+                }
                 self.walk_blocks(&env.body);
                 self.current_node = prev;
             }

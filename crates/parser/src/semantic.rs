@@ -71,9 +71,12 @@ impl Resolver {
 
                 ast::Block::EnvCommon(e) => {
                     let id = self.fresh_id();
-                    let label = e.label.take().unwrap_or_else(|| NodeId::new(&Uuid::new_v4().to_string()));
+                    let label = e
+                        .label
+                        .take()
+                        .unwrap_or_else(|| NodeId::new(&Uuid::new_v4().to_string()));
                     self.insert_symbol(label.clone(), id.clone());
-                    
+
                     e.label = Some(label);
                     e.id = Some(id);
                     self.collect_symbols(&mut e.body)
@@ -242,6 +245,17 @@ impl Resolver {
                 }
 
                 ast::Block::EnvCommon(e) => {
+                    if let ast::EnvType::Proof(p) = &mut e.t {
+                        if let Some(r) = &mut p.of {
+                            match self.symbol_table.get(&r.label) {
+                                Some(id) => r.resolved = Some(id.clone()),
+                                None => self.errors.push(registry::SemanticError::new(format!(
+                                    "#proof: unresolved theorem @{}",
+                                    r.label.0
+                                ))),
+                            }
+                        }
+                    }
                     self.resolve_refs(&mut e.body);
                 }
 
@@ -292,7 +306,10 @@ impl Resolver {
                     }
                 }
 
-                ast::Inline::Text(_) | ast::Inline::Code(_) | ast::Inline::InlineMath(_) | ast::Inline::Concept(_) => {}
+                ast::Inline::Text(_)
+                | ast::Inline::Code(_)
+                | ast::Inline::InlineMath(_)
+                | ast::Inline::Concept(_) => {}
             }
         }
     }
@@ -481,8 +498,8 @@ pub fn resolve(doc: ast::Document) -> registry::ResolvedDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parser;
     use crate::ast;
+    use crate::parser;
 
     #[test]
     fn test_auto_slug_label() {
@@ -578,7 +595,9 @@ mod tests {
 
     #[test]
     fn deep_dive_with_title_and_body_is_valid() {
-        let doc = parser::parse(r#"#deep_dive(title: "Why does this work?")[Because of the lemma.]"#).unwrap();
+        let doc =
+            parser::parse(r#"#deep_dive(title: "Why does this work?")[Because of the lemma.]"#)
+                .unwrap();
         let resolved = resolve(doc);
         assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
     }
@@ -595,14 +614,24 @@ mod tests {
     fn deep_dive_requires_body() {
         let doc = parser::parse(r#"#deep_dive(title: "Empty")"#).unwrap();
         let resolved = resolve(doc);
-        assert!(resolved.errors.iter().any(|e| e.message.contains("requires a body")));
+        assert!(
+            resolved
+                .errors
+                .iter()
+                .any(|e| e.message.contains("requires a body"))
+        );
     }
 
     #[test]
     fn deep_dive_unknown_argument_is_reported() {
         let doc = parser::parse(r#"#deep_dive(severity: high)[oops]"#).unwrap();
         let resolved = resolve(doc);
-        assert!(resolved.errors.iter().any(|e| e.message.contains("unknown argument")));
+        assert!(
+            resolved
+                .errors
+                .iter()
+                .any(|e| e.message.contains("unknown argument"))
+        );
     }
 
     #[test]
@@ -610,7 +639,12 @@ mod tests {
         // `42` parses as a number, which doesn't satisfy a STR param.
         let doc = parser::parse("#deep_dive(title: 42)[x]").unwrap();
         let resolved = resolve(doc);
-        assert!(resolved.errors.iter().any(|e| e.message.contains("argument 'title'")));
+        assert!(
+            resolved
+                .errors
+                .iter()
+                .any(|e| e.message.contains("argument 'title'"))
+        );
     }
 
     #[test]
@@ -618,10 +652,16 @@ mod tests {
         let doc = parser::parse(r#"#deep_dive(label: "proof-sketch")[details]"#).unwrap();
         let resolved = resolve(doc);
         assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
-        assert!(resolved.symbol_table.contains_key(&NodeId::new("proof-sketch")));
+        assert!(
+            resolved
+                .symbol_table
+                .contains_key(&NodeId::new("proof-sketch"))
+        );
 
         match &resolved.body[0] {
-            ast::Block::FuncCall(fc) => assert!(fc.id.is_some(), "referenceable func call must get an id"),
+            ast::Block::FuncCall(fc) => {
+                assert!(fc.id.is_some(), "referenceable func call must get an id")
+            }
             other => panic!("expected FuncCall, got {:?}", other),
         }
     }
@@ -637,9 +677,8 @@ mod tests {
 
     #[test]
     fn deep_dive_can_be_referenced_before_and_after_definition() {
-        let doc = parser::parse(
-            "See @dd\n\n#deep_dive(label: \"dd\")[body]\n\nAnd again @dd"
-        ).unwrap();
+        let doc =
+            parser::parse("See @dd\n\n#deep_dive(label: \"dd\")[body]\n\nAnd again @dd").unwrap();
         let resolved = resolve(doc);
         assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
     }
@@ -649,10 +688,16 @@ mod tests {
         let doc = parser::parse(
             r#"#deep_dive(label: "same")[one]
 
-#deep_dive(label: "same")[two]"#
-        ).unwrap();
+#deep_dive(label: "same")[two]"#,
+        )
+        .unwrap();
         let resolved = resolve(doc);
-        assert!(resolved.errors.iter().any(|e| e.message.contains("duplicate label")));
+        assert!(
+            resolved
+                .errors
+                .iter()
+                .any(|e| e.message.contains("duplicate label"))
+        );
     }
 
     #[test]
@@ -660,17 +705,21 @@ mod tests {
         let doc = parser::parse(
             r#"#h1[Intro]
 
-#deep_dive(label: "intro")[body]"#
-        ).unwrap();
+#deep_dive(label: "intro")[body]"#,
+        )
+        .unwrap();
         let resolved = resolve(doc);
-        assert!(resolved.errors.iter().any(|e| e.message.contains("duplicate label")));
+        assert!(
+            resolved
+                .errors
+                .iter()
+                .any(|e| e.message.contains("duplicate label"))
+        );
     }
 
     #[test]
     fn refs_inside_deep_dive_body_are_resolved() {
-        let doc = parser::parse(
-            "#h1[Target]\n\n#deep_dive(label: \"dd\")[See @target]"
-        ).unwrap();
+        let doc = parser::parse("#h1[Target]\n\n#deep_dive(label: \"dd\")[See @target]").unwrap();
         let resolved = resolve(doc);
         assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
     }
@@ -679,7 +728,12 @@ mod tests {
     fn unresolved_ref_inside_deep_dive_body_is_reported() {
         let doc = parser::parse("#deep_dive[See @nowhere]").unwrap();
         let resolved = resolve(doc);
-        assert!(resolved.errors.iter().any(|e| e.message.contains("@nowhere")));
+        assert!(
+            resolved
+                .errors
+                .iter()
+                .any(|e| e.message.contains("@nowhere"))
+        );
     }
 
     #[test]
@@ -687,7 +741,11 @@ mod tests {
         // collect_symbols recurses into func call bodies.
         let doc = parser::parse("#deep_dive(label: \"dd\")[\n#h2[Inner heading]\n]").unwrap();
         let resolved = resolve(doc);
-        assert!(resolved.symbol_table.contains_key(&NodeId::new("inner-heading")));
+        assert!(
+            resolved
+                .symbol_table
+                .contains_key(&NodeId::new("inner-heading"))
+        );
         assert!(resolved.symbol_table.contains_key(&NodeId::new("dd")));
     }
 
@@ -696,10 +754,13 @@ mod tests {
         let resolved = resolve_lowered(r#"#example(title: "Fibonacci", label: fib-ex)[F(5) = 5]"#);
 
         println!("Resolved {:?}", resolved);
-        
+
         let env = env_of(&resolved.body[0]);
         assert_eq!(env.label, Some(ast::NodeId::new("fib-ex")));
-        assert!(env.id.is_some(), "ids are assigned by semantic::resolve, hence the id should exist");
+        assert!(
+            env.id.is_some(),
+            "ids are assigned by semantic::resolve, hence the id should exist"
+        );
     }
 
     // ── Example (EnvType::Example) ────────────────────────────────────────
@@ -727,15 +788,25 @@ mod tests {
     fn example_explicit_label_is_registered_and_gets_id() {
         let resolved = resolve_lowered(r#"#example(label: fib-ex)[body]"#);
         assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
-        assert!(resolved.symbol_table.contains_key(&ast::NodeId::new("fib-ex")));
-        assert!(env_of(&resolved.body[0]).id.is_some(), "referenceable env must get an id");
+        assert!(
+            resolved
+                .symbol_table
+                .contains_key(&ast::NodeId::new("fib-ex"))
+        );
+        assert!(
+            env_of(&resolved.body[0]).id.is_some(),
+            "referenceable env must get an id"
+        );
     }
 
     #[test]
     fn example_id_matches_symbol_table_entry() {
         let resolved = resolve_lowered(r#"#example(label: fib-ex)[body]"#);
         let id = env_of(&resolved.body[0]).id.as_ref().unwrap();
-        assert_eq!(resolved.symbol_table.get(&ast::NodeId::new("fib-ex")), Some(id));
+        assert_eq!(
+            resolved.symbol_table.get(&ast::NodeId::new("fib-ex")),
+            Some(id)
+        );
     }
 
     #[test]
@@ -747,20 +818,35 @@ mod tests {
     #[test]
     fn example_duplicate_label_is_an_error() {
         let resolved = resolve_lowered("#example(label: same)[one]\n\n#example(label: same)[two]");
-        assert!(resolved.errors.iter().any(|e| e.message.contains("duplicate label")));
+        assert!(
+            resolved
+                .errors
+                .iter()
+                .any(|e| e.message.contains("duplicate label"))
+        );
     }
 
     #[test]
     fn example_label_collides_with_other_environment_kinds() {
         // All env kinds share one label namespace, so this is the cross-type collision check.
         let resolved = resolve_lowered("#definition(label: x)[def]\n\n#example(label: x)[ex]");
-        assert!(resolved.errors.iter().any(|e| e.message.contains("duplicate label")));
+        assert!(
+            resolved
+                .errors
+                .iter()
+                .any(|e| e.message.contains("duplicate label"))
+        );
     }
 
     #[test]
     fn example_label_collides_with_heading_label() {
         let resolved = resolve_lowered("#h1[Intro]\n\n#example(label: intro)[ex]");
-        assert!(resolved.errors.iter().any(|e| e.message.contains("duplicate label")));
+        assert!(
+            resolved
+                .errors
+                .iter()
+                .any(|e| e.message.contains("duplicate label"))
+        );
     }
 
     #[test]
@@ -772,24 +858,40 @@ mod tests {
     #[test]
     fn unresolved_ref_inside_example_body_is_reported() {
         let resolved = resolve_lowered("#example[See @nowhere]");
-        assert!(resolved.errors.iter().any(|e| e.message.contains("@nowhere")));
+        assert!(
+            resolved
+                .errors
+                .iter()
+                .any(|e| e.message.contains("@nowhere"))
+        );
     }
 
     #[test]
     fn headings_inside_example_are_registered() {
         let resolved = resolve_lowered("#example(label: ex)[\n#h2[Inner heading]\n]");
-        assert!(resolved.symbol_table.contains_key(&ast::NodeId::new("inner-heading")));
+        assert!(
+            resolved
+                .symbol_table
+                .contains_key(&ast::NodeId::new("inner-heading"))
+        );
         assert!(resolved.symbol_table.contains_key(&ast::NodeId::new("ex")));
     }
 
     #[test]
     fn example_nested_in_another_environment_is_registered() {
-        let resolved = resolve_lowered(
-            "#definition(label: outer)[\n#example(label: inner)[body]\n]"
-        );
+        let resolved =
+            resolve_lowered("#definition(label: outer)[\n#example(label: inner)[body]\n]");
         assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
-        assert!(resolved.symbol_table.contains_key(&ast::NodeId::new("outer")));
-        assert!(resolved.symbol_table.contains_key(&ast::NodeId::new("inner")));
+        assert!(
+            resolved
+                .symbol_table
+                .contains_key(&ast::NodeId::new("outer"))
+        );
+        assert!(
+            resolved
+                .symbol_table
+                .contains_key(&ast::NodeId::new("inner"))
+        );
     }
 
     #[test]
@@ -800,5 +902,4 @@ mod tests {
         assert!(resolved.is_ok(), "errors: {:?}", resolved.errors);
         assert_eq!(resolved.symbol_table.len(), 1);
     }
-
 }

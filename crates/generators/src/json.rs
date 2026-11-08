@@ -1,5 +1,4 @@
-use serde_json::{json, Value};
-
+use serde_json::{Value, json};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // JsonGen
@@ -30,15 +29,13 @@ impl JsonGen {
     /// Pretty-printed JSON for the whole resolved document.
     pub fn generate_pretty(&mut self, doc: &parser::registry::ResolvedDocument) -> String {
         let root = self.doc_to_json(doc);
-        serde_json::to_string_pretty(&root)
-            .unwrap_or_else(|e| format!(r#"{{"error":"{e}"}}"#))
+        serde_json::to_string_pretty(&root).unwrap_or_else(|e| format!(r#"{{"error":"{e}"}}"#))
     }
 
     /// Compact (single-line) JSON for the whole resolved document.
     pub fn generate_compact(&mut self, doc: &parser::registry::ResolvedDocument) -> String {
         let root = self.doc_to_json(doc);
-        serde_json::to_string(&root)
-            .unwrap_or_else(|e| format!(r#"{{"error":"{e}"}}"#))
+        serde_json::to_string(&root).unwrap_or_else(|e| format!(r#"{{"error":"{e}"}}"#))
     }
 
     // ── Private value-tree builders ──────────────────────────────────────────
@@ -87,7 +84,7 @@ impl JsonGen {
                     "language": cb.language,
                     "content":  cb.content,
                 })
-            },
+            }
             parser::ast::Block::Image(img) => {
                 json!({
                     "type":    "image",
@@ -99,28 +96,37 @@ impl JsonGen {
                 })
             }
 
-            parser::ast::Block::EnvCommon(parser::ast::EnvCommon { body, t, id, label , title}) => {
+            parser::ast::Block::EnvCommon(parser::ast::EnvCommon {
+                body,
+                t,
+                id,
+                label,
+                title,
+            }) => {
                 let body: Vec<Value> = body.iter().map(|b| self.block_to_json(b)).collect();
 
                 // Add the data for each type
                 let mut extra = match t {
-                    parser::ast::EnvType::Theorem(parser::ast::Theorem { kind }) => 
-                        json!({
-                            // `kind` is emitted as its lowercase display name (e.g.
-                            // "lemma") rather than the Rust enum variant name, so the
-                            // viewer can match it against a plain string the same way
-                            // it already switches on block "type" — no separate enum
-                            // decoding step needed on the JS side.
-                            "kind":  kind.display_name().to_lowercase(),
-                            "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
-                        }),
+                    parser::ast::EnvType::Theorem(parser::ast::Theorem { kind }) => json!({
+                        // `kind` is emitted as its lowercase display name (e.g.
+                        // "lemma") rather than the Rust enum variant name, so the
+                        // viewer can match it against a plain string the same way
+                        // it already switches on block "type" — no separate enum
+                        // decoding step needed on the JS side.
+                        "kind":  kind.display_name().to_lowercase(),
+                        "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
+                    }),
+
+                    parser::ast::EnvType::Proof(parser::ast::Proof { of }) => json!({
+                        "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
+                        "of":    of.as_ref().map(|r| self.ref_to_json(r)),
+                    }),
 
                     _ => {
                         json!({
                             "title": title.as_ref().map(|ins| self.inlines_to_json(ins)),
                         })
                     }
-
                 };
 
                 // Add the common data
@@ -140,10 +146,10 @@ impl JsonGen {
                     "body":   body
                 })
             }
-            parser::ast::Block::List(l)             => self.list_to_json(l),
-            parser::ast::Block::Table(t)           => self.table_to_json(t),
-            parser::ast::Block::FuncCall(fc)    => self.func_call_to_json(fc),
-            parser::ast::Block::BlockMath(bm)       => self.block_math_to_json(bm),
+            parser::ast::Block::List(l) => self.list_to_json(l),
+            parser::ast::Block::Table(t) => self.table_to_json(t),
+            parser::ast::Block::FuncCall(fc) => self.func_call_to_json(fc),
+            parser::ast::Block::BlockMath(bm) => self.block_math_to_json(bm),
         }
     }
 
@@ -230,10 +236,8 @@ impl JsonGen {
                 let cells: Vec<Value> = row
                     .iter()
                     .map(|cell_blocks| {
-                        let blocks: Vec<Value> = cell_blocks
-                            .iter()
-                            .map(|b| self.block_to_json(b))
-                            .collect();
+                        let blocks: Vec<Value> =
+                            cell_blocks.iter().map(|b| self.block_to_json(b)).collect();
                         json!({ "blocks": blocks })
                     })
                     .collect();
@@ -312,14 +316,13 @@ impl JsonGen {
 
     fn value_to_json(&mut self, value: &parser::ast::Value) -> Value {
         match value {
-            parser::ast::Value::Str(s)     => json!({ "Str":     s }),
-            parser::ast::Value::Ident(i)     => json!({ "Ident":     i }),
-            parser::ast::Value::Int(i)     => json!({ "Int":     i }),
-            parser::ast::Value::Float(f)   => json!({ "Float":   f }),
-            parser::ast::Value::Bool(b)    => json!({ "Bool":    b }),
+            parser::ast::Value::Str(s) => json!({ "Str":     s }),
+            parser::ast::Value::Ident(i) => json!({ "Ident":     i }),
+            parser::ast::Value::Int(i) => json!({ "Int":     i }),
+            parser::ast::Value::Float(f) => json!({ "Float":   f }),
+            parser::ast::Value::Bool(b) => json!({ "Bool":    b }),
             parser::ast::Value::Content(blocks) => {
-                let arr: Vec<Value> =
-                    blocks.iter().map(|b| self.block_to_json(b)).collect();
+                let arr: Vec<Value> = blocks.iter().map(|b| self.block_to_json(b)).collect();
                 json!({ "Content": arr })
             }
         }
@@ -531,9 +534,7 @@ mod tests {
 
     #[test]
     fn output_is_valid_json() {
-        let resolved = resolved_from(
-            "#h1[Hello]\n\nSee also @hello",
-        );
+        let resolved = resolved_from("#h1[Hello]\n\nSee also @hello");
         let mut generator = JsonGen::new();
         let out = generator.generate_pretty(&resolved);
         let v: serde_json::Value = serde_json::from_str(&out).expect("valid JSON");
@@ -564,7 +565,11 @@ mod tests {
         let r = &v["blocks"][0]["body"][1];
         assert_eq!(r["type"], "ref");
         assert_eq!(r["label"], "intro");
-        assert!(r["resolved"].is_string(), "ref should resolve to a real NodeId, got {:?}", r["resolved"]);
+        assert!(
+            r["resolved"].is_string(),
+            "ref should resolve to a real NodeId, got {:?}",
+            r["resolved"]
+        );
 
         // The resolved id should match the heading's own id and the symbol table entry.
         let heading_id = &v["blocks"][1]["id"];

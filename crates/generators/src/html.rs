@@ -352,6 +352,7 @@ impl HtmlGen {
             parser::ast::EnvType::Theorem(th) => {
                 self.theorem_to_html(e, th, depth, body_html, &id_attr)
             }
+            parser::ast::EnvType::Proof(p) => self.proof_to_html(e, p, depth, body_html, &id_attr),
             _ => self.generic_env_common_to_html(&e, depth, body_html, &id_attr),
         }
     }
@@ -398,6 +399,44 @@ impl HtmlGen {
                 &format!(
                     "<p class=\"theorem-heading\"><strong>{}.</strong></p>",
                     heading_text
+                )
+            ),
+            body = body_html,
+            close = pad(depth, "</div>")
+        )
+    }
+
+    fn proof_to_html(
+        &mut self,
+        e: &ast::EnvCommon,
+        p: &ast::Proof,
+        depth: usize,
+        body_html: String,
+        id_attr: &str,
+    ) -> String {
+        // "Proof", "Proof of <a href=#id>label</a>", "Proof of ... (Title)".
+        // ref_to_html already handles the unresolved case (flagged span).
+        let of_html = match &p.of {
+            Some(r) => format!(" of {}", self.ref_to_html(r)),
+            None => String::new(),
+        };
+        let title_html = match &e.title {
+            // inlines_to_html already returns escaped HTML, so no escape_text here
+            Some(title) => format!(" ({})", self.inlines_to_html(title)),
+            None => String::new(),
+        };
+
+        let open_tag = format!("<div class=\"proof\"{id}>", id = id_attr);
+
+        format!(
+            "{open}\n{heading}\n{body}\n{close}",
+            open = pad(depth, &open_tag),
+            heading = pad(
+                depth + 1,
+                &format!(
+                    "<p class=\"proof-heading\"><em>Proof</em>{of}{title}.</p>",
+                    of = of_html,
+                    title = title_html
                 )
             ),
             body = body_html,
@@ -936,5 +975,16 @@ See @a-cat"#,
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("id=\""));
         assert!(out.contains("href=\"#"));
+    }
+
+    #[test]
+    fn proof_links_back_to_its_theorem() {
+        let resolved = resolved_from(
+            "#theorem(label: pyth)[a^2+b^2=c^2]\n\n#proof(of: pyth)[Draw a triangle.]",
+        );
+        let mut generator = HtmlGen::new(false);
+        let out = generator.generate_fragment(&resolved);
+        assert!(out.contains("class=\"proof\""));
+        assert!(out.contains("Proof</em> of <a href=\"#"));
     }
 }

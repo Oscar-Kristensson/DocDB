@@ -1,5 +1,3 @@
-
-
 pub struct MarkdownGen;
 
 impl MarkdownGen {
@@ -12,31 +10,31 @@ impl MarkdownGen {
     }
 
     // Blocks
-    fn emit_block(&mut self, block: &parser::ast::Block) -> String {    
+    fn emit_block(&mut self, block: &parser::ast::Block) -> String {
         match block {
-            parser::ast::Block::Heading(h)          => self.emit_heading(h),
-            parser::ast::Block::Paragraph(ins)  => self.emit_paragraph(ins),
-            parser::ast::Block::CodeBlock(cb)     => self.emit_code_block(cb),
-            parser::ast::Block::List(l)                => self.emit_list(l),
-            parser::ast::Block::Table(t)              => self.emit_table(t),
-            parser::ast::Block::FuncCall(fc)       => self.emit_func_call_block(fc),
-            parser::ast::Block::BlockMath(bm)          => self.emit_block_math(bm),
-            parser::ast::Block::Image(img)            => self.emit_image(img),
-            parser::ast::Block::EnvCommon(e)      => self.emit_env(e),    // ← new
-            parser::ast::Block::Note(note)    => self.emit_note(note), // ← new
+            parser::ast::Block::Heading(h) => self.emit_heading(h),
+            parser::ast::Block::Paragraph(ins) => self.emit_paragraph(ins),
+            parser::ast::Block::CodeBlock(cb) => self.emit_code_block(cb),
+            parser::ast::Block::List(l) => self.emit_list(l),
+            parser::ast::Block::Table(t) => self.emit_table(t),
+            parser::ast::Block::FuncCall(fc) => self.emit_func_call_block(fc),
+            parser::ast::Block::BlockMath(bm) => self.emit_block_math(bm),
+            parser::ast::Block::Image(img) => self.emit_image(img),
+            parser::ast::Block::EnvCommon(e) => self.emit_env(e), // ← new
+            parser::ast::Block::Note(note) => self.emit_note(note), // ← new
         }
     }
 
     // Inlines
     fn emit_inline(&mut self, inline: &parser::ast::Inline) -> String {
         match inline {
-            parser::ast::Inline::Text(s)           => self.emit_text(s),
-            parser::ast::Inline::Bold(ins)         => self.emit_bold(ins),
-            parser::ast::Inline::Italic(ins)       => self.emit_italic(ins),
-            parser::ast::Inline::Code(s)           => self.emit_inline_code(s),
-            parser::ast::Inline::Ref(r)            => self.emit_ref(r),
-            parser::ast::Inline::FuncCall(fc)      => self.emit_func_call_inline(fc),
-            parser::ast::Inline::InlineMath(im)    => self.emit_inline_math(im),
+            parser::ast::Inline::Text(s) => self.emit_text(s),
+            parser::ast::Inline::Bold(ins) => self.emit_bold(ins),
+            parser::ast::Inline::Italic(ins) => self.emit_italic(ins),
+            parser::ast::Inline::Code(s) => self.emit_inline_code(s),
+            parser::ast::Inline::Ref(r) => self.emit_ref(r),
+            parser::ast::Inline::FuncCall(fc) => self.emit_func_call_inline(fc),
+            parser::ast::Inline::InlineMath(im) => self.emit_inline_math(im),
             _ => String::from("Implement others!"),
         }
     }
@@ -51,7 +49,6 @@ impl MarkdownGen {
     fn emit_inlines(&mut self, inlines: &[parser::ast::Inline]) -> String {
         inlines.iter().map(|i| self.emit_inline(i)).collect()
     }
-
 
     fn emit_heading(&mut self, h: &parser::ast::Heading) -> String {
         let prefix = "#".repeat(h.level as usize);
@@ -78,13 +75,20 @@ impl MarkdownGen {
     }
 
     fn emit_list(&mut self, list: &parser::ast::List) -> String {
-        list.items.iter().enumerate().map(|(i, item)| {
-            let content = item.iter().map(|b| self.emit_block(b)).collect::<String>();
-            if list.ordered { format!("{}. {}", i + 1, content) }
-            else             { format!("- {}", content) }
-        }).collect()
+        list.items
+            .iter()
+            .enumerate()
+            .map(|(i, item)| {
+                let content = item.iter().map(|b| self.emit_block(b)).collect::<String>();
+                if list.ordered {
+                    format!("{}. {}", i + 1, content)
+                } else {
+                    format!("- {}", content)
+                }
+            })
+            .collect()
     }
-    
+
     fn emit_table(&mut self, table: &parser::ast::Table) -> String {
         let mut lines = Vec::new();
 
@@ -116,16 +120,23 @@ impl MarkdownGen {
 
         let blockquoted_body = body
             .lines()
-            .map(|line| if line.is_empty() { ">".to_string() } else { format!("> {}", line) })
+            .map(|line| {
+                if line.is_empty() {
+                    ">".to_string()
+                } else {
+                    format!("> {}", line)
+                }
+            })
             .collect::<Vec<_>>()
             .join("\n");
 
         match &e.t {
-            parser::ast::EnvType::Theorem(th)           => self.emit_theorem(e, th, &anchor, &blockquoted_body),
-            _                                                     => self.emit_generic_env(e, &anchor, &blockquoted_body)
+            parser::ast::EnvType::Theorem(th) => {
+                self.emit_theorem(e, th, &anchor, &blockquoted_body)
+            }
+            parser::ast::EnvType::Proof(p) => self.emit_proof(e, p, &anchor, &blockquoted_body),
+            _ => self.emit_generic_env(e, &anchor, &blockquoted_body),
         }
-
-
     }
 
     /// Renders as a bold heading line ("**Theorem.**" / "**Theorem
@@ -135,7 +146,13 @@ impl MarkdownGen {
     /// `emit_heading` so `@refs` to a theorem land somewhere, for renderers
     /// that support kramdown-style IALs (plain CommonMark/GitHub will just
     /// ignore the trailing `{#...}` text, same caveat as headings/images).
-    fn emit_theorem(&mut self, e: &parser::ast::EnvCommon, t: &parser::ast::Theorem, anchor: &String, body: &String) -> String {
+    fn emit_theorem(
+        &mut self,
+        e: &parser::ast::EnvCommon,
+        t: &parser::ast::Theorem,
+        anchor: &String,
+        body: &String,
+    ) -> String {
         let heading_text = match &e.title {
             Some(title) => format!("{} ({})", t.kind.display_name(), self.emit_inlines(title)),
             None => t.kind.display_name().to_string(),
@@ -144,9 +161,34 @@ impl MarkdownGen {
         format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)
     }
 
+    /// "**Proof.**", "**Proof of [pyth](#pyth).**", or with a title,
+    /// "**Proof of [pyth](#pyth) (Short version).**". emit_ref already
+    /// degrades an unresolved target to inline code, so a dangling `of:`
+    /// is still visible in the output.
+    fn emit_proof(
+        &mut self,
+        e: &parser::ast::EnvCommon,
+        p: &parser::ast::Proof,
+        anchor: &String,
+        body: &String,
+    ) -> String {
+        let mut heading_text = String::from("Proof");
+        if let Some(r) = &p.of {
+            heading_text.push_str(&format!(" of {}", self.emit_ref(r)));
+        }
+        if let Some(title) = &e.title {
+            heading_text.push_str(&format!(" ({})", self.emit_inlines(title)));
+        }
 
+        format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)
+    }
 
-    fn emit_generic_env(&mut self, e: &parser::ast::EnvCommon, anchor: &String, body: &String) -> String {
+    fn emit_generic_env(
+        &mut self,
+        e: &parser::ast::EnvCommon,
+        anchor: &String,
+        body: &String,
+    ) -> String {
         let display_name = e.t.display_name();
 
         let heading_text = match &e.title {
@@ -157,22 +199,26 @@ impl MarkdownGen {
         format!("> **{}.**{}\n>\n{}\n\n", heading_text, anchor, body)
     }
 
-
-
     fn emit_note(&mut self, note: &parser::ast::Note) -> String {
         let heading_text = match &note.title {
             Some(str) => format!("Note ({})", str),
             None => "Note".to_string(),
         };
-    
+
         let body: String = note.body.iter().map(|b| self.emit_block(b)).collect();
-    
+
         let blockquoted_body = body
             .lines()
-            .map(|line| if line.is_empty() { ">".to_string() } else { format!("> {}", line) })
+            .map(|line| {
+                if line.is_empty() {
+                    ">".to_string()
+                } else {
+                    format!("> {}", line)
+                }
+            })
             .collect::<Vec<_>>()
             .join("\n");
-    
+
         if blockquoted_body.is_empty() {
             format!("> **{}.**\n\n", heading_text)
         } else {
@@ -180,18 +226,18 @@ impl MarkdownGen {
         }
     }
 
-
-
-
-
-    fn emit_text(&mut self, s: &str) -> String { s.to_string() }
+    fn emit_text(&mut self, s: &str) -> String {
+        s.to_string()
+    }
     fn emit_bold(&mut self, ins: &[parser::ast::Inline]) -> String {
         format!("**{}**", self.emit_inlines(ins))
     }
     fn emit_italic(&mut self, ins: &[parser::ast::Inline]) -> String {
         format!("_{}_", self.emit_inlines(ins))
     }
-    fn emit_inline_code(&mut self, s: &str) -> String { format!("`{}`", s) }
+    fn emit_inline_code(&mut self, s: &str) -> String {
+        format!("`{}`", s)
+    }
 
     fn emit_ref(&mut self, r: &parser::ast::Ref) -> String {
         // `resolved` is filled in by semantic::resolve (see Resolver::resolve_inlines).
@@ -229,7 +275,6 @@ impl MarkdownGen {
             None => format!("![{}]({})\n\n", alt, img.src),
         }
     }
-
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -299,4 +344,9 @@ mod tests {
         assert!(out.contains("{#cat-pic}"), "got: {out}");
     }
 
+    #[test]
+    fn proof_links_to_theorem() {
+        let out = render("#theorem(label: pyth)[x]\n\n#proof(of: pyth)[y]");
+        assert!(out.contains("**Proof of [pyth](#pyth).**"), "got: {out}");
+    }
 }

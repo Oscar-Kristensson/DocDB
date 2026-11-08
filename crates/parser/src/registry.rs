@@ -226,7 +226,6 @@ pub fn func_registry() -> HashMap<&'static str, FuncSignature> {
         },
     );
 
-
     m.insert(
         "deep_dive",
         FuncSignature {
@@ -246,7 +245,6 @@ pub fn func_registry() -> HashMap<&'static str, FuncSignature> {
             referenceable: true,
         },
     );
-
 
     m.insert(
         "example",
@@ -311,13 +309,11 @@ pub fn func_registry() -> HashMap<&'static str, FuncSignature> {
     m.insert(
         "concept",
         FuncSignature {
-            params: &[
-                ParamSpec {
-                    name: "label",
-                    ty: STR,
-                    required: false,
-                },
-            ],
+            params: &[ParamSpec {
+                name: "label",
+                ty: STR,
+                required: false,
+            }],
             requires_body: BodyRequirement::Required,
             referenceable: true,
         },
