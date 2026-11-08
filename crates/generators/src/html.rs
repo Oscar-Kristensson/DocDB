@@ -18,13 +18,12 @@
 // Inline content (text, bold, italic, refs, inline func calls/math) is never
 // broken across lines internally, since whitespace is significant inside a
 // paragraph/heading — only the *block* structure around it gets indented.
-use base64::{engine::general_purpose, Engine as _};
+use base64::{Engine as _, engine::general_purpose};
 use parser::ast;
 use std::fs;
 use std::path::Path;
 
 const INDENT_UNIT: &str = "    ";
-
 
 const DEFAULT_CSS: &str = include_str!("html_styles.css");
 
@@ -34,7 +33,7 @@ const HTML_KATEX_SCRIPT: &str = r#"
 
 <!-- KaTeX JS & Auto-render extension -->
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" 
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"
         onload="renderMathInElement(document.body);"></script>
 </head>
 <script>
@@ -44,7 +43,9 @@ const HTML_KATEX_SCRIPT: &str = r#"
             displayMode: true,
             throwOnError: false,
             macros: {
-                "\\arraystretch": "3" // Adjust this multiplier as needed
+                "\\arraystretch": "1" // Adjust this multiplier as needed.
+                // NOTE: There is a problem with setting this and rendering matricies
+                // NOTE: Changed the parameter from 3 -> 1 to resolve matrix rendering spacing issues
             }
         };
 
@@ -75,7 +76,6 @@ const HTML_KATEX_SCRIPT: &str = r#"
 </script>
 "#;
 
-
 #[derive(Debug)]
 pub struct HTMLGenError {
     pub message: String,
@@ -93,7 +93,6 @@ impl HTMLGenError {
             ast::ErrorSeverity::Warning => "WARNING",
             ast::ErrorSeverity::Info => "INFO",
         }
-
     }
 }
 
@@ -109,28 +108,31 @@ enum InlineImage {
 
 impl HtmlGen {
     pub fn new(inline_images: bool) -> Self {
-        Self { inline_images, error_messages: vec![] }
+        Self {
+            inline_images,
+            error_messages: vec![],
+        }
     }
 
     /// Renders the full resolved document as a standalone, pretty-printed
     /// HTML page (`<!DOCTYPE html>` … `</html>`). No styling is added — just
     /// a `<meta charset>` so the output is valid on its own.
-    pub fn generate(&mut self, doc: &parser::registry::ResolvedDocument, include_katex: bool, include_css: bool) -> String {
+    pub fn generate(
+        &mut self,
+        doc: &parser::registry::ResolvedDocument,
+        include_katex: bool,
+        include_css: bool,
+    ) -> String {
         let body = self.generate_fragment(doc);
         let indented_body = indent_lines(&body, 1);
-        
-        let include_katex = if include_katex { 
-            HTML_KATEX_SCRIPT 
-        } else {
-            ""
-        };
 
-        let css_content = if include_css { 
-            format!("<style>\n{DEFAULT_CSS}\n</style>") 
+        let include_katex = if include_katex { HTML_KATEX_SCRIPT } else { "" };
+
+        let css_content = if include_css {
+            format!("<style>\n{DEFAULT_CSS}\n</style>")
         } else {
             String::new()
         };
-
 
         format!(
             "<!DOCTYPE html>\n<html>\n<head>\n{indent}<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n{include_katex}\n{css_content}</head>\n<body>\n{body}\n</body>\n</html>",
@@ -161,14 +163,14 @@ impl HtmlGen {
             parser::ast::Block::Paragraph(inlines) => {
                 pad(depth, &format!("<p>{}</p>", self.inlines_to_html(inlines)))
             }
-            parser::ast::Block::EnvCommon(e)        => self.env_to_html(e, depth),
-            parser::ast::Block::CodeBlock(cb)       => self.code_block_to_html(cb, depth),
-            parser::ast::Block::List(l)                  => self.list_to_html(l, depth),
-            parser::ast::Block::Table(t)                => self.table_to_html(t, depth),
-            parser::ast::Block::FuncCall(fc)         => self.func_call_to_html(fc, depth),
-            parser::ast::Block::BlockMath(bm)            => self.block_math_to_html(bm, depth),
-            parser::ast::Block::Image(img)              => self.image_to_html(img, depth),
-            parser::ast::Block::Note(note)               => self.note_to_html(note, depth),
+            parser::ast::Block::EnvCommon(e) => self.env_to_html(e, depth),
+            parser::ast::Block::CodeBlock(cb) => self.code_block_to_html(cb, depth),
+            parser::ast::Block::List(l) => self.list_to_html(l, depth),
+            parser::ast::Block::Table(t) => self.table_to_html(t, depth),
+            parser::ast::Block::FuncCall(fc) => self.func_call_to_html(fc, depth),
+            parser::ast::Block::BlockMath(bm) => self.block_math_to_html(bm, depth),
+            parser::ast::Block::Image(img) => self.image_to_html(img, depth),
+            parser::ast::Block::Note(note) => self.note_to_html(note, depth),
         }
     }
 
@@ -312,7 +314,6 @@ impl HtmlGen {
             id = id_attr,
             attrs = data_attrs
         );
-        
 
         match &fc.bodies {
             Some(bodies) if !bodies.is_empty() => {
@@ -347,14 +348,22 @@ impl HtmlGen {
             None => String::new(),
         };
 
-
         match &e.t {
-            parser::ast::EnvType::Theorem(th) => self.theorem_to_html(e, th, depth, body_html, &id_attr),
-            _ => self.generic_env_common_to_html(&e, depth, body_html, &id_attr)
-        } 
+            parser::ast::EnvType::Theorem(th) => {
+                self.theorem_to_html(e, th, depth, body_html, &id_attr)
+            }
+            _ => self.generic_env_common_to_html(&e, depth, body_html, &id_attr),
+        }
     }
 
-    fn theorem_to_html(&mut self, e: &parser::ast::EnvCommon, t: &parser::ast::Theorem, depth: usize, body_html: String, id_attr: &str) -> String {
+    fn theorem_to_html(
+        &mut self,
+        e: &parser::ast::EnvCommon,
+        t: &parser::ast::Theorem,
+        depth: usize,
+        body_html: String,
+        id_attr: &str,
+    ) -> String {
         // Mirrors func_call_to_html's shape: an id-bearing wrapper div, a
         // css-hookable class for the kind (theorem/lemma/corollary/...), and
         // the body indented one level deeper inside it. Unlike func_call_to_html
@@ -364,12 +373,14 @@ impl HtmlGen {
 
         let kind_class = t.kind.display_name().to_lowercase();
 
-        
-
         // "Theorem" or "Theorem (Pythagoras)" — same optional-parenthetical
         // convention as the doc comment on ast::Theorem::title describes.
         let heading_text = match &e.title {
-            Some(title) => format!("{} ({})", t.kind.display_name(), escape_text(&self.inlines_to_html(title))),
+            Some(title) => format!(
+                "{} ({})",
+                t.kind.display_name(),
+                escape_text(&self.inlines_to_html(title))
+            ),
             None => t.kind.display_name().to_string(),
         };
 
@@ -382,34 +393,59 @@ impl HtmlGen {
         format!(
             "{open}\n{heading}\n{body}\n{close}",
             open = pad(depth, &open_tag),
-            heading = pad(depth + 1, &format!("<p class=\"theorem-heading\"><strong>{}.</strong></p>", heading_text)),
+            heading = pad(
+                depth + 1,
+                &format!(
+                    "<p class=\"theorem-heading\"><strong>{}.</strong></p>",
+                    heading_text
+                )
+            ),
             body = body_html,
             close = pad(depth, "</div>")
         )
     }
 
-    fn generic_env_common_to_html(&mut self, element: &ast::EnvCommon, depth: usize, body_html: String, id_attr: &str) -> String {
+    fn generic_env_common_to_html(
+        &mut self,
+        element: &ast::EnvCommon,
+        depth: usize,
+        body_html: String,
+        id_attr: &str,
+    ) -> String {
         let class_name = &element.t.type_name();
         let title_name = element.t.display_name();
-        
+
         let heading_text = match &element.title {
-            Some(term) => format!("{title_name} ({})", escape_text(&self.inlines_to_html(term))),
+            Some(term) => format!(
+                "{title_name} ({})",
+                escape_text(&self.inlines_to_html(term))
+            ),
             None => title_name.to_string(),
         };
 
-        let open_tag = format!("<div class=\"{name}\"{id}>", id = id_attr, name = class_name);
+        let open_tag = format!(
+            "<div class=\"{name}\"{id}>",
+            id = id_attr,
+            name = class_name
+        );
 
         format!(
             "{open}\n{heading}\n{body}\n{close}",
             open = pad(depth, &open_tag),
-            heading = pad(depth + 1, &format!("<p class=\"{name}-heading\"><strong>{}.</strong></p>", heading_text, name = class_name)),
+            heading = pad(
+                depth + 1,
+                &format!(
+                    "<p class=\"{name}-heading\"><strong>{}.</strong></p>",
+                    heading_text,
+                    name = class_name
+                )
+            ),
             body = body_html,
             close = pad(depth, "</div>")
         )
     }
 
-    
-   fn note_to_html(&mut self, note: &parser::ast::Note, depth: usize) -> String {
+    fn note_to_html(&mut self, note: &parser::ast::Note, depth: usize) -> String {
         let heading_text = match &note.title {
             Some(title) => format!("Note ({})", escape_text(&title)),
             None => "Note".to_string(),
@@ -427,12 +463,17 @@ impl HtmlGen {
         format!(
             "{open}\n{heading}\n{body}\n{close}",
             open = pad(depth, &open_tag),
-            heading = pad(depth + 1, &format!("<p class=\"definition-heading\"><strong>{}.</strong></p>", heading_text)),
+            heading = pad(
+                depth + 1,
+                &format!(
+                    "<p class=\"definition-heading\"><strong>{}.</strong></p>",
+                    heading_text
+                )
+            ),
             body = body_html,
             close = pad(depth, "</div>")
         )
     }
-
 
     fn block_math_to_html(&mut self, bm: &parser::ast::Math, depth: usize) -> String {
         // Display-mode math wrapped in $$...$$ — the delimiter convention
@@ -442,7 +483,7 @@ impl HtmlGen {
             Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
             None => String::new(),
         };
-       
+
         pad(
             depth,
             &format!(
@@ -465,7 +506,7 @@ impl HtmlGen {
 
         let height_attr = match &img.height {
             Some(h) => format!(" height=\"{}px\"", h),
-            None => String::new()
+            None => String::new(),
         };
 
         // No separate alt-text field on Image today, so fall back to the
@@ -481,7 +522,10 @@ impl HtmlGen {
                     "{open}\n{img}\n{cap}\n{close}",
                     open = pad(depth, &format!("<figure{id}>", id = id_attr)),
                     img = pad(depth + 1, &element),
-                    cap = pad(depth + 1, &format!("<figcaption>{}</figcaption>", escape_text(caption))),
+                    cap = pad(
+                        depth + 1,
+                        &format!("<figcaption>{}</figcaption>", escape_text(caption))
+                    ),
                     close = pad(depth, "</figure>")
                 )
             }
@@ -497,7 +541,13 @@ impl HtmlGen {
     /// Renders either a normal `<img src="...">`, a base64 data-URI `<img>`,
     /// or raw inlined `<svg>` markup, depending on `self.inline_images` and
     /// whether the file can actually be read/encoded.
-    fn render_image_element(&mut self, src: &str, alt: &str, id_attr: &str, height_attr: &str) -> String {
+    fn render_image_element(
+        &mut self,
+        src: &str,
+        alt: &str,
+        id_attr: &str,
+        height_attr: &str,
+    ) -> String {
         if !self.inline_images {
             return format!(
                 "<img{id_attr}{height_attr} src=\"{src}\" alt=\"{alt}\">",
@@ -519,14 +569,17 @@ impl HtmlGen {
             // etc.) — degrade gracefully to a plain reference rather than
             // failing the whole render.
             None => {
-                self.add_error(HTMLGenError { message: format!("Could not inline image since {} does not exist", src), severity: ast::ErrorSeverity::Warning });
+                self.add_error(HTMLGenError {
+                    message: format!("Could not inline image since {} does not exist", src),
+                    severity: ast::ErrorSeverity::Warning,
+                });
                 format!(
                     "<img{id}{height_attr} src=\"{src}\" alt=\"{alt}\">",
                     id = id_attr,
                     src = escape_attr(src),
                     alt = escape_attr(alt),
                 )
-            },
+            }
         }
     }
 
@@ -536,17 +589,15 @@ impl HtmlGen {
 
     pub fn maybe_print_messages(&self) {
         if self.error_messages.is_empty() {
-            return; 
+            return;
         }
 
         println!("Some errors and/or warnings occured during HTML generation");
-
 
         for error in &self.error_messages {
             println!("{}", error.to_str());
         }
     }
-
 
     fn inlines_to_html(&mut self, inlines: &[parser::ast::Inline]) -> String {
         inlines
@@ -577,9 +628,10 @@ impl HtmlGen {
             // of inline content — they render at depth 0 and any internal
             // newlines (e.g. a multi-block body) get stripped of leading
             // padding so they don't introduce stray indentation mid-line.
-            parser::ast::Inline::FuncCall(fc) => {
-                self.func_call_to_html(fc, 0).trim_start().replace('\n', " ")
-            }
+            parser::ast::Inline::FuncCall(fc) => self
+                .func_call_to_html(fc, 0)
+                .trim_start()
+                .replace('\n', " "),
         }
     }
 
@@ -640,13 +692,6 @@ fn escape_attr(s: &str) -> String {
     escape_text(s).replace('"', "&quot;")
 }
 
-
-
-
-
-
-
-
 /// Reads `src` off disk and prepares it for inlining. Returns `None` for
 /// anything we shouldn't/can't inline (remote URLs, existing data URIs,
 /// unreadable files) so the caller can fall back to a plain `src=`.
@@ -690,8 +735,6 @@ fn guess_raster_mime(path: &Path) -> &'static str {
         _ => "application/octet-stream",
     }
 }
-
-
 
 /// Renders an inlined SVG as `<img src="data:image/svg+xml,...">` rather
 /// than raw `<svg>` markup — keeps the element a normal replaced `<img>`
@@ -755,13 +798,6 @@ fn strip_xml_prolog(markup: &str) -> &str {
     s
 }
 
-
-
-
-
-
-
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Tests
 // ─────────────────────────────────────────────────────────────────────────────
@@ -818,7 +854,7 @@ mod tests {
         let resolved = resolved_from(r#"#test_func(type: warning)[heads up]"#);
         let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
-        
+
         assert!(out.contains("data-func=\"test_func\""));
         assert!(out.contains("data-type=\"warning\""));
         // body line should be indented two spaces deeper than the div
@@ -833,13 +869,16 @@ mod tests {
         // Two list items, each containing a paragraph — every line should be
         // indentation-prefixed and the closing tags should dedent back.
         let resolved = resolved_from("#h1[X]"); // placeholder: List has no
-                                                  // direct source syntax in
-                                                  // this lexer/parser yet,
-                                                  // so we just sanity-check
-                                                  // heading indentation here.
+        // direct source syntax in
+        // this lexer/parser yet,
+        // so we just sanity-check
+        // heading indentation here.
         let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
-        assert!(out.lines().all(|l| !l.starts_with(' ') || l.trim_start() != l));
+        assert!(
+            out.lines()
+                .all(|l| !l.starts_with(' ') || l.trim_start() != l)
+        );
     }
 
     #[test]
@@ -864,9 +903,8 @@ mod tests {
 
         let expected_line = format!("{}<h1", INDENT_UNIT);
         // Checks if any line starts with your indented tag
-        assert!(out.lines().any(|line| line.starts_with(&expected_line)));    
+        assert!(out.lines().any(|line| line.starts_with(&expected_line)));
     }
-
 
     #[test]
     fn image_without_caption_renders_bare_img_tag() {
@@ -890,12 +928,13 @@ mod tests {
 
     #[test]
     fn image_carries_id_for_ref_linking() {
-        let resolved = resolved_from(r#"#figure_img(src: "test.jpg", caption: "a cat", label: a-cat)
-See @a-cat"#);
+        let resolved = resolved_from(
+            r#"#figure_img(src: "test.jpg", caption: "a cat", label: a-cat)
+See @a-cat"#,
+        );
         let mut generator = HtmlGen::new(false);
         let out = generator.generate_fragment(&resolved);
         assert!(out.contains("id=\""));
         assert!(out.contains("href=\"#"));
     }
-
 }

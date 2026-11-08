@@ -18,7 +18,7 @@ export function Document(bookID: string, chunkStore: data.ChunkStore, signal: Ab
             if (signal.aborted) return;          // user already switched away
             documentElement.appendChild(Cover(`${bookID}_cover`, true, index));
             documentElement.setAttribute("lang", index.language);
-            page.page.setTitle(bookID);
+            page.page.setTitle(index.course);
 
 
             index.chunks.forEach(chunk =>

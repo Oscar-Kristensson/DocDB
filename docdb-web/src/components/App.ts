@@ -61,7 +61,6 @@ export function App(): HTMLElement {
         m.books.forEach(b => {
             const btn = h('button', { 'data-book': b.name }, [b.name]) as HTMLElement;
             btn.addEventListener('click', () => {
-                console.log("Click!");
                 navigate(b.name)
             });
             nav.appendChild(btn);

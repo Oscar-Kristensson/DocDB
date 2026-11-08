@@ -449,7 +449,12 @@ mod tests {
         (tmp, project, assets)
     }
 
-    fn build(project: &Path, assets: &Path, force: bool, blocks: &mut Vec<Block>) -> io::Result<AssetStats> {
+    fn build(
+        project: &Path,
+        assets: &Path,
+        force: bool,
+        blocks: &mut Vec<Block>,
+    ) -> io::Result<AssetStats> {
         let mut s = AssetStore::open(assets, project, force)?;
         s.begin_book("book");
         s.rewrite_blocks(&project.join("book"), blocks);
@@ -467,13 +472,31 @@ mod tests {
         assert!(src_of(&blocks[0]).ends_with(".png"));
         assert_eq!(stats.copied, 2);
         assert_eq!(stats.deduped, 1);
-        assert_eq!(fs::read_dir(&assets).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_str().unwrap().starts_with("img-")).count(), 2);
+        assert_eq!(
+            fs::read_dir(&assets)
+                .unwrap()
+                .filter(|e| e
+                    .as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_str()
+                    .unwrap()
+                    .starts_with("img-"))
+                .count(),
+            2
+        );
     }
 
     #[test]
     fn second_build_touches_nothing() {
         let (_t, project, assets) = setup();
-        build(&project, &assets, false, &mut vec![img("a.png"), img("../shared.png")]).unwrap();
+        build(
+            &project,
+            &assets,
+            false,
+            &mut vec![img("a.png"), img("../shared.png")],
+        )
+        .unwrap();
 
         let mut blocks = vec![img("a.png"), img("../shared.png")];
         let stats = build(&project, &assets, false, &mut blocks).unwrap();
@@ -510,7 +533,13 @@ mod tests {
     #[test]
     fn unreferenced_assets_are_swept() {
         let (_t, project, assets) = setup();
-        build(&project, &assets, false, &mut vec![img("a.png"), img("../shared.png")]).unwrap();
+        build(
+            &project,
+            &assets,
+            false,
+            &mut vec![img("a.png"), img("../shared.png")],
+        )
+        .unwrap();
         let stats = build(&project, &assets, false, &mut vec![img("a.png")]).unwrap();
         assert_eq!(stats.removed, 1);
     }
@@ -541,10 +570,20 @@ mod tests {
     #[test]
     fn all_failures_reported_together() {
         let (_t, project, assets) = setup();
-        let mut blocks = vec![img("missing1.png"), img("a.png"), img("missing2.png"), img("../../../etc/hosts")];
-        let err = build(&project, &assets, false, &mut blocks).unwrap_err().to_string();
+        let mut blocks = vec![
+            img("missing1.png"),
+            img("a.png"),
+            img("missing2.png"),
+            img("../../../etc/hosts"),
+        ];
+        let err = build(&project, &assets, false, &mut blocks)
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("missing1.png") && err.contains("missing2.png"));
-        assert!(err.contains("4 image(s)") || err.contains("3 image(s)"), "{err}");
+        assert!(
+            err.contains("4 image(s)") || err.contains("3 image(s)"),
+            "{err}"
+        );
         assert_eq!(src_of(&blocks[0]), "missing1.png"); // left untouched
     }
 }

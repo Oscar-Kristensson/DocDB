@@ -4,7 +4,7 @@ use std::io::{self, Error, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use serde_json::{self, json, Value};
+use serde_json::{self, Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::assets::AssetStore;
@@ -30,6 +30,7 @@ struct Manifest<'a> {
 struct BookEntry<'a> {
     name: &'a str,
     chunk_count: usize,
+    course_name: Option<&'a str>,
 }
 
 /// `index/symbols.json`  –  label → NodeId string
@@ -177,8 +178,11 @@ impl Database {
             .books
             .iter()
             .map(|b| BookEntry {
-                name: &b.name,
+                name: b.name.as_str(),
                 chunk_count: chunk_count(b.document.body.len(), CHUNK_SIZE),
+
+                // Write this clearer + consider borrowing
+                course_name: b.meta.course.as_deref(),
             })
             .collect();
 
