@@ -1,3 +1,5 @@
+use std::num::TryFromIntError;
+
 use crate::ast::{self, NodeId};
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -112,7 +114,8 @@ fn lower_func_call(mut fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError>
 /// `[...]` group the parser read) into `columns`-wide rows, validating the
 /// `columns` argument exists and the cell count divides evenly.
 fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
-    let columns = find_int_arg(&fc.args, "columns")
+    let columns = find_uint_arg(&fc.args, "columns")
+        .map_err(|_| ast::ParseError::new("columns must be non negative"))?
         .ok_or_else(|| ast::ParseError::new("#table requires a numeric 'columns' argument"))?;
 
     if columns <= 0 {
@@ -121,7 +124,10 @@ fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         ));
     }
 
-    let header_rows = find_int_arg(&fc.args, "header-rows").unwrap_or(0);
+    let header_rows = find_uint_arg(&fc.args, "header-rows")
+        .map_err(|_| ast::ParseError::new("header_rows must be non negative"))?
+        .unwrap_or(0);
+
     let label = find_ident_arg(&fc.args, "label");
 
     // Each entry in `cells` came from one `[...]` group in the source and
@@ -182,7 +188,8 @@ fn lower_figure_img(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         .ok_or_else(|| ast::ParseError::new("#figure_img requires a 'src' argument"))?;
     let caption = find_str_arg(&fc.args, "caption");
     let label = find_ident_arg(&fc.args, "label");
-    let height = find_int_arg(&fc.args, "height");
+    let height = find_uint_arg(&fc.args, "height")
+        .map_err(|_| ast::ParseError::new("height must be non negative"))?;
 
     Ok(ast::Block::Image(ast::Image {
         src,
@@ -420,12 +427,25 @@ fn lower_inline(inline: ast::Inline) -> Result<ast::Inline, ast::ParseError> {
 // find_map inline today rather than sharing a helper, so this follows that
 // existing convention instead of introducing a new shared abstraction.
 
-fn find_int_arg(args: &[ast::Arg], key: &str) -> Option<usize> {
+fn find_uint_arg(args: &[ast::Arg], key: &str) -> Result<Option<usize>, TryFromIntError> {
+    args.iter()
+        .find_map(|a| match a {
+            ast::Arg::Named {
+                key: k,
+                value: ast::Value::Int(n),
+            } if k == key => Some(n),
+            _ => None,
+        })
+        .map(|n| (*n).try_into())
+        .transpose()
+}
+
+fn find_int_arg<'a>(args: &'a [ast::Arg], key: &str) -> Option<&'a i64> {
     args.iter().find_map(|a| match a {
         ast::Arg::Named {
             key: k,
             value: ast::Value::Int(n),
-        } if k == key => Some(*n as usize),
+        } if k == key => Some(n),
         _ => None,
     })
 }
