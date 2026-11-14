@@ -1,3 +1,4 @@
+use crate::expr;
 use serde::Serialize;
 use std::ops::Deref;
 
@@ -235,6 +236,112 @@ pub struct Note {
 pub struct Concept {
     pub name: String, // the marked text, e.g. "mitokondrie", should probably be changed to content
     pub id: Option<NodeId>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Plot {
+    pub x: Axis,
+    pub y: Axis,
+    pub series: Vec<Series>,
+    pub params: Vec<PlotParam>,
+    pub caption: Option<String>,
+    pub height: Option<usize>,
+    pub id: Option<NodeId>, // assigned by semantic pass
+    pub label: Option<NodeId>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Axis {
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub label: Option<String>,
+    pub log: bool,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub enum Series {
+    Function {
+        expr: expr::Expr,
+        domain: Option<(f64, f64)>,
+        style: Style,
+    },
+    Parametric {
+        x: expr::Expr,
+        y: expr::Expr,
+        t: (f64, f64),
+        style: Style,
+    },
+    Points {
+        points: Vec<(f64, f64)>,
+        style: Style,
+    },
+    // 3D
+    Surface {
+        expr: expr::Expr,
+        x: (f64, f64),
+        y: (f64, f64),
+        style: Style,
+    }, // z = f(x, y)
+    ParamSurface {
+        x: expr::Expr,
+        y: expr::Expr,
+        z: expr::Expr,
+        u: (f64, f64),
+        v: (f64, f64),
+        style: Style,
+    },
+    Curve3D {
+        x: expr::Expr,
+        y: expr::Expr,
+        z: expr::Expr,
+        t: (f64, f64),
+        style: Style,
+    },
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq, Default)]
+pub struct Style {
+    pub color: Option<Color>,
+    pub width: Option<f64>, // line width in pt
+    pub dash: Dash,
+    pub opacity: Option<f64>,   // 0.0..=1.0
+    pub fill: Option<Fill>,     // None = no fill
+    pub marker: Option<Marker>, // points / scatter
+    pub legend: Option<String>, // legend entry name
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq, Default)]
+pub enum Dash {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub enum Fill {
+    ToSelf,     // closed shapes: circle, polygon
+    ToAxis,     // area under a curve
+    ToPrevious, // area between this series and the previous one
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub enum Marker {
+    Circle,
+    Square,
+    Cross,
+    Triangle,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Color(pub String); // normalized "#rrggbb"
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct PlotParam {
+    pub name: String,
+    pub min: f64,
+    pub max: f64,
+    pub default: f64,
 }
 
 // ── Inline nodes ──────────────────────────────────────────────────────────────
