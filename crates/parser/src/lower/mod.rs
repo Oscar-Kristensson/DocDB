@@ -1,6 +1,6 @@
-use std::num::TryFromIntError;
-
-use crate::ast::{self, NodeId};
+use crate::ast;
+pub mod helpers;
+pub mod plot;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Lowering pass
@@ -100,6 +100,7 @@ fn lower_func_call(mut fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError>
         "proof" => lower_proof(fc),
         "note" => lower_note(fc),
         "list" => lower_list_func(fc),
+        "plot" => plot::lower_plot(fc),
         "example" | "deep_dive" | "definition" | "summary" => lower_generic_env(fc),
 
         "concept" => {
@@ -114,7 +115,7 @@ fn lower_func_call(mut fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError>
 /// `[...]` group the parser read) into `columns`-wide rows, validating the
 /// `columns` argument exists and the cell count divides evenly.
 fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
-    let columns = find_uint_arg(&fc.args, "columns")
+    let columns = helpers::find_uint_arg(&fc.args, "columns")
         .map_err(|_| ast::ParseError::new("columns must be non negative"))?
         .ok_or_else(|| ast::ParseError::new("#table requires a numeric 'columns' argument"))?;
 
@@ -124,11 +125,11 @@ fn lower_table(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         ));
     }
 
-    let header_rows = find_uint_arg(&fc.args, "header-rows")
+    let header_rows = helpers::find_uint_arg(&fc.args, "header-rows")
         .map_err(|_| ast::ParseError::new("header_rows must be non negative"))?
         .unwrap_or(0);
 
-    let label = find_ident_arg(&fc.args, "label");
+    let label = helpers::find_ident_arg(&fc.args, "label");
 
     // Each entry in `cells` came from one `[...]` group in the source and
     // may itself contain more than one block (e.g. a paragraph followed by
@@ -184,11 +185,11 @@ fn lower_figure_img(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         return Err(ast::ParseError::new("#figure_img does not take a body"));
     }
 
-    let src = find_str_arg(&fc.args, "src")
+    let src = helpers::find_str_arg(&fc.args, "src")
         .ok_or_else(|| ast::ParseError::new("#figure_img requires a 'src' argument"))?;
-    let caption = find_str_arg(&fc.args, "caption");
-    let label = find_ident_arg(&fc.args, "label");
-    let height = find_uint_arg(&fc.args, "height")
+    let caption = helpers::find_str_arg(&fc.args, "caption");
+    let label = helpers::find_ident_arg(&fc.args, "label");
+    let height = helpers::find_uint_arg(&fc.args, "height")
         .map_err(|_| ast::ParseError::new("height must be non negative"))?;
 
     Ok(ast::Block::Image(ast::Image {
@@ -233,7 +234,7 @@ fn parse_theorem_kind(s: &str) -> Result<ast::TheoremKind, ast::ParseError> {
 /// does, since a list has no "columns" concept. `ordered` defaults to
 /// `false` (unordered), matching `- ` being the more common native form.
 fn lower_list_func(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
-    let ordered = find_bool_arg(&fc.args, "ordered").unwrap_or(false);
+    let ordered = helpers::find_bool_arg(&fc.args, "ordered").unwrap_or(false);
 
     let items: Vec<Vec<ast::Block>> = match fc.bodies {
         Some(b) => lower_bodies(b)?,
@@ -274,17 +275,17 @@ fn lower_theorem(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         }
     };
 
-    let kind = match find_str_arg(&fc.args, "kind") {
+    let kind = match helpers::find_str_arg(&fc.args, "kind") {
         Some(s) => parse_theorem_kind(&s)?,
         None => ast::TheoremKind::Theorem,
     };
 
-    let title = match find_str_arg(&fc.args, "title") {
+    let title = match helpers::find_str_arg(&fc.args, "title") {
         Some(str) => Some(vec![ast::Inline::Text(str)]),
         None => None,
     };
 
-    let label = find_ident_arg(&fc.args, "label");
+    let label = helpers::find_ident_arg(&fc.args, "label");
 
     Ok(ast::Block::EnvCommon(ast::EnvCommon {
         body,
@@ -306,7 +307,7 @@ fn lower_proof(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
             )));
         }
     };
-    let of = find_ident_arg(&fc.args, "of").map(|label| ast::Ref {
+    let of = helpers::find_ident_arg(&fc.args, "of").map(|label| ast::Ref {
         label,
         resolved: None,
     });
@@ -314,8 +315,8 @@ fn lower_proof(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     Ok(ast::Block::EnvCommon(ast::EnvCommon {
         body,
         id: None,
-        label: find_ident_arg(&fc.args, "label"), // Note: These should be automatically filled in with the of label
-        title: find_str_arg(&fc.args, "title").map(|s| vec![ast::Inline::Text(s)]),
+        label: helpers::find_ident_arg(&fc.args, "label"), // Note: These should be automatically filled in with the of label
+        title: helpers::find_str_arg(&fc.args, "title").map(|s| vec![ast::Inline::Text(s)]),
         t: ast::EnvType::Proof(ast::Proof { of }),
     }))
 }
@@ -344,12 +345,12 @@ fn lower_generic_env(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         }
     };
 
-    let title = match find_str_arg(&fc.args, "title") {
+    let title = match helpers::find_str_arg(&fc.args, "title") {
         Some(str) => Some(vec![ast::Inline::Text(str)]),
         None => None,
     };
 
-    let label = find_ident_arg(&fc.args, "label");
+    let label = helpers::find_ident_arg(&fc.args, "label");
 
     Ok(ast::Block::EnvCommon(ast::EnvCommon {
         body,
@@ -372,13 +373,13 @@ fn lower_note(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         }
     };
 
-    let title = find_str_arg(&fc.args, "title");
+    let title = helpers::find_str_arg(&fc.args, "title");
 
     Ok(ast::Block::Note(ast::Note { body, title }))
 }
 
 fn lower_concept(fc: ast::FuncCall) -> Result<ast::Inline, ast::ParseError> {
-    let name = match find_str_arg(&fc.args, "name") {
+    let name = match helpers::find_str_arg(&fc.args, "name") {
         Some(s) => s,
         None => return Err(ast::ParseError::new("#concept requires a name argument")),
     };
@@ -388,7 +389,41 @@ fn lower_concept(fc: ast::FuncCall) -> Result<ast::Inline, ast::ParseError> {
         id: None, // NOTE: Implement this!
     }))
 }
+/*
 
+
+fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
+    let body = match fc.bodies.as_deref() {
+        Some([single]) => single.clone(),
+        _ => return Err(ast::ParseError::new("#plot requires exactly one body")),
+    };
+    let (mut series, mut params) = (vec![], vec![]);
+    for block in body {
+        match block {
+            ast::Block::FuncCall(c) => match c.name.0.as_str() {
+                "curve" => series.push(lower_curve(&c)?),
+                "points" => series.push(lower_points(&c)?),
+                "param" => params.push(lower_param(&c)?),
+                other => {
+                    return Err(ast::ParseError::new(format!(
+                        "unknown #plot child #{other}"
+                    )));
+                }
+            },
+            _ => {
+                return Err(ast::ParseError::new(
+                    "#plot body may only contain #curve, #points, #param",
+                ));
+            }
+        }
+    }
+    // ...build Axis from find_f64_arg(&fc.args, "xmin") etc. (accept Int *or* Float)
+    Ok(ast::Block::Plot(ast::Plot {
+        /* ... */ id: None,
+        label: find_ident_arg(&fc.args, "label"),
+    }))
+}
+ */
 // ── Inline lowering ─────────────────────────────────────────────────────
 // Mirrors lower_block/lower_blocks, but for the horizontal Inline tree.
 // Needed because inline func calls (today just #concept) can appear
@@ -418,66 +453,6 @@ fn lower_inline(inline: ast::Inline) -> Result<ast::Inline, ast::ParseError> {
 
         other => Ok(other),
     }
-}
-
-// ── Small arg-lookup helpers ──────────────────────────────────────────────
-// Kept local to this module rather than added as methods on FuncCall/Arg
-// since "find a named arg of a given type" is lowering-specific; other
-// callers (parser.rs's own label lookup in parse_heading) do the equivalent
-// find_map inline today rather than sharing a helper, so this follows that
-// existing convention instead of introducing a new shared abstraction.
-
-fn find_uint_arg(args: &[ast::Arg], key: &str) -> Result<Option<usize>, TryFromIntError> {
-    args.iter()
-        .find_map(|a| match a {
-            ast::Arg::Named {
-                key: k,
-                value: ast::Value::Int(n),
-            } if k == key => Some(n),
-            _ => None,
-        })
-        .map(|n| (*n).try_into())
-        .transpose()
-}
-
-fn find_int_arg<'a>(args: &'a [ast::Arg], key: &str) -> Option<&'a i64> {
-    args.iter().find_map(|a| match a {
-        ast::Arg::Named {
-            key: k,
-            value: ast::Value::Int(n),
-        } if k == key => Some(n),
-        _ => None,
-    })
-}
-
-fn find_bool_arg(args: &[ast::Arg], key: &str) -> Option<bool> {
-    args.iter().find_map(|a| match a {
-        ast::Arg::Named {
-            key: k,
-            value: ast::Value::Bool(b),
-        } if k == key => Some(*b),
-        _ => None,
-    })
-}
-
-fn find_ident_arg(args: &[ast::Arg], key: &str) -> Option<NodeId> {
-    args.iter().find_map(|a| match a {
-        ast::Arg::Named {
-            key: k,
-            value: ast::Value::Ident(s),
-        } if k == key => Some(s.clone()),
-        _ => None,
-    })
-}
-
-fn find_str_arg(args: &[ast::Arg], key: &str) -> Option<String> {
-    args.iter().find_map(|a| match a {
-        ast::Arg::Named {
-            key: k,
-            value: ast::Value::Str(s),
-        } if k == key => Some(s.clone()),
-        _ => None,
-    })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -667,7 +642,7 @@ mod tests {
                             e.title,
                             Some(vec![ast::Inline::Text(String::from("Pythagoras"))])
                         );
-                        assert_eq!(e.label, Some(NodeId::new("pyth")));
+                        assert_eq!(e.label, Some(ast::NodeId::new("pyth")));
                     }
                     _ => panic!("expected theorem"),
                 },
@@ -699,7 +674,7 @@ mod tests {
                             e.title,
                             Some(vec![ast::Inline::Text(String::from("Group"))])
                         );
-                        assert_eq!(e.label, Some(NodeId::new("grp-def")));
+                        assert_eq!(e.label, Some(ast::NodeId::new("grp-def")));
                     }
                     _ => panic!("expected definition"),
                 },
@@ -737,7 +712,7 @@ mod tests {
                 key: "ordered".to_string(),
                 value: ast::Value::Bool(true),
             }];
-            match find_bool_arg(&arguments, "ordered") {
+            match helpers::find_bool_arg(&arguments, "ordered") {
                 Some(b) => assert!(b),
                 None => {
                     panic!("Expected to find ordered argument. The argument is present in the test")
@@ -949,6 +924,172 @@ mod tests {
             // Lowering only lifts out `title` and `label`. Flip this if you add strictness.
             let doc = parser::parse(r#"#example(difficulty: hard)[x]"#).unwrap();
             assert!(lower_document(doc).is_ok());
+        }
+    }
+
+    #[cfg(test)]
+    mod plot_tests {
+        use super::*;
+
+        fn err_of(src: &str) -> String {
+            lower_document(parser::parse(src).unwrap())
+                .unwrap_err()
+                .message
+        }
+
+        fn plot_of(doc: &ast::Document) -> &ast::Plot {
+            match &doc.body[0] {
+                ast::Block::Plot(p) => p,
+                other => panic!("expected Plot, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn curve_lowers_into_function_series() {
+            let doc = lowered_from(
+                "#plot(xmin: 0, xmax: 6, ymin: 0, ymax: 40, caption: \"Sq\", label: sq-plot, height: 300)[\n#curve(expr: \"x^2\", color: blue, dashed: true)\n]",
+            );
+            let p = plot_of(&doc);
+            assert_eq!((p.x.min, p.x.max), (Some(0.0), Some(6.0)));
+            assert_eq!(p.caption.as_deref(), Some("Sq"));
+            assert_eq!(p.label, Some(ast::NodeId::new("sq-plot")));
+            assert_eq!(p.height, Some(300));
+            assert!(p.id.is_none());
+            match &p.series[0] {
+                ast::Series::Function { domain, style, .. } => {
+                    assert!(domain.is_none());
+                    assert_eq!(style.color, Some(ast::Color("#1f77b4".into())));
+                    assert_eq!(style.dash, ast::Dash::Dashed);
+                }
+                other => panic!("expected Function, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn param_is_in_scope_for_curves() {
+            let doc = lowered_from(
+                "#plot(xmin: 0, xmax: 6)[\n#param(name: \"a\", min: 0, max: 3, default: 1)\n#curve(expr: \"a*sin(x)\")\n]",
+            );
+            let p = plot_of(&doc);
+            assert_eq!(p.params.len(), 1);
+            assert_eq!(p.params[0].default, 1.0);
+        }
+
+        #[test]
+        fn curve_with_unknown_variable_errors() {
+            let m = err_of("#plot(xmin: 0, xmax: 6)[\n#curve(expr: \"a*x\")\n]");
+            assert!(m.contains("unknown variable 'a'"), "{m}");
+        }
+
+        #[test]
+        fn curve_with_own_domain_needs_no_x_range() {
+            let doc = lowered_from("#plot[\n#curve(expr: \"x\", from: 0, to: 1)\n]");
+            assert_eq!(plot_of(&doc).series.len(), 1);
+        }
+
+        #[test]
+        fn curve_without_any_x_range_errors() {
+            let m = err_of("#plot[\n#curve(expr: \"x\")\n]");
+            assert!(m.contains("xmin"), "{m}");
+        }
+
+        #[test]
+        fn bad_expression_errors() {
+            let m = err_of("#plot(xmin: 0, xmax: 1)[\n#curve(expr: \"2x\")\n]");
+            assert!(m.contains("invalid expr"), "{m}");
+        }
+
+        #[test]
+        fn unknown_plot_argument_errors() {
+            let m = err_of("#plot(xmin: 0, xmax: 1, colour: red)[\n#curve(expr: \"x\")\n]");
+            assert!(m.contains("unknown argument 'colour'"), "{m}");
+        }
+
+        #[test]
+        fn wrong_argument_type_errors() {
+            let m = err_of("#plot(xmin: \"a\", xmax: 1)[\n#curve(expr: \"x\")\n]");
+            assert!(m.contains("'xmin' must be a finite number"), "{m}");
+        }
+
+        #[test]
+        fn unknown_child_errors() {
+            let m = err_of("#plot(xmin: 0, xmax: 1)[\n#banana(x: 1)\n]");
+            assert!(m.contains("unknown #plot child #banana"), "{m}");
+        }
+
+        #[test]
+        fn missing_body_errors() {
+            assert!(err_of("#plot(xmin: 0, xmax: 1)").contains("exactly one body"));
+        }
+
+        #[test]
+        fn inverted_range_errors() {
+            let m = err_of("#plot(xmin: 5, xmax: 1)[\n#curve(expr: \"x\")\n]");
+            assert!(m.contains("must be less than"), "{m}");
+        }
+
+        #[test]
+        fn empty_plot_errors() {
+            let m = err_of("#plot(xmin: 0, xmax: 1)[\n#param(name: \"a\", min: 0, max: 1)\n]");
+            assert!(m.contains("at least one"), "{m}");
+        }
+
+        #[test]
+        fn duplicate_param_errors() {
+            let m = err_of(
+                "#plot(xmin: 0, xmax: 1)[\n#param(name: \"a\", min: 0, max: 1)\n#param(name: \"a\", min: 0, max: 2)\n#curve(expr: \"x\")\n]",
+            );
+            assert!(m.contains("duplicate"), "{m}");
+        }
+
+        #[test]
+        fn reserved_and_out_of_range_params_error() {
+            assert!(err_of("#plot(xmin: 0, xmax: 1)[\n#param(name: \"x\", min: 0, max: 1)\n#curve(expr: \"x\")\n]").contains("reserved"));
+            assert!(err_of("#plot(xmin: 0, xmax: 1)[\n#param(name: \"a\", min: 0, max: 1, default: 5)\n#curve(expr: \"x\")\n]").contains("default"));
+        }
+
+        #[test]
+        fn dashed_and_dotted_conflict() {
+            let m = err_of(
+                "#plot(xmin: 0, xmax: 1)[\n#curve(expr: \"x\", dashed: true, dotted: true)\n]",
+            );
+            assert!(m.contains("mutually exclusive"), "{m}");
+        }
+
+        #[test]
+        fn points_lower_with_default_marker() {
+            let doc = lowered_from("#plot[\n#points(points: \"0,0; 1,2.5; 2,4;\")\n]");
+            match &plot_of(&doc).series[0] {
+                ast::Series::Points { points, style } => {
+                    assert_eq!(points, &vec![(0.0, 0.0), (1.0, 2.5), (2.0, 4.0)]);
+                    assert_eq!(style.marker, Some(ast::Marker::Circle));
+                }
+                other => panic!("expected Points, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn malformed_points_error() {
+            assert!(err_of("#plot[\n#points(points: \"0,0; 1\")\n]").contains("x,y"));
+            assert!(err_of("#plot[\n#points(points: \"\")\n]").contains("empty"));
+        }
+
+        #[test]
+        fn color_parsing() {
+            assert_eq!(plot::parse_color("t", "#F00").unwrap().0, "#ff0000");
+            assert_eq!(plot::parse_color("t", "#AbCdEf").unwrap().0, "#abcdef");
+            assert_eq!(plot::parse_color("t", "Grey").unwrap().0, "#7f7f7f");
+            assert!(plot::parse_color("t", "#12").is_err());
+            assert!(plot::parse_color("t", "chartreuse").is_err());
+        }
+
+        #[test]
+        fn plot_nested_in_list_item_is_lowered() {
+            let doc = lowered_from("#list[#plot(xmin: 0, xmax: 1)[\n#curve(expr: \"x\")\n]]");
+            match &doc.body[0] {
+                ast::Block::List(l) => assert!(matches!(l.items[0][0], ast::Block::Plot(_))),
+                other => panic!("expected List, got {:?}", other),
+            }
         }
     }
 }

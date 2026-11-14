@@ -82,6 +82,18 @@ impl Resolver {
                     self.collect_symbols(&mut e.body)
                 }
 
+                ast::Block::Plot(p) => {
+                    let id = self.fresh_id();
+                    let label = p
+                        .label
+                        .take()
+                        .unwrap_or_else(|| NodeId::new(&Uuid::new_v4().to_string()));
+                    self.insert_symbol(label.clone(), id.clone());
+
+                    p.label = Some(label);
+                    p.id = Some(id);
+                }
+
                 ast::Block::Note(note) => self.collect_symbols(&mut note.body),
 
                 ast::Block::FuncCall(fc) => {
@@ -277,7 +289,10 @@ impl Resolver {
                     }
                 }
 
-                ast::Block::CodeBlock(_) | ast::Block::BlockMath(_) | ast::Block::Image(_) => {}
+                ast::Block::CodeBlock(_)
+                | ast::Block::BlockMath(_)
+                | ast::Block::Image(_)
+                | ast::Block::Plot(_) => {}
             }
         }
     }

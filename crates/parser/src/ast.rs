@@ -63,6 +63,7 @@ pub enum Block {
     Image(Image),
     EnvCommon(EnvCommon), // includes definitions, theorems etc
     Note(Note),
+    Plot(Plot),
 }
 
 impl From<Vec<Inline>> for Block {
@@ -674,6 +675,17 @@ impl Block {
             Block::Note(Note { body, title }) => {
                 format!("Note {:?}: {:?}", title, body)
             }
+
+            Block::Plot(p) => {
+                format!(
+                    "Plot (caption: {:?}, series count: {}, id: {:?}, label: {:?}, height: {:?})",
+                    p.caption,
+                    p.series.len(),
+                    p.id,
+                    p.label,
+                    p.height
+                )
+            }
         };
 
         string
@@ -759,6 +771,6 @@ fn append_block_inlines(block: &Block, out: &mut Vec<Inline>) {
         }
 
         // No inline content to contribute.
-        Block::CodeBlock(_) | Block::BlockMath(_) | Block::Image(_) => {}
+        Block::CodeBlock(_) | Block::BlockMath(_) | Block::Image(_) | Block::Plot(_) => {}
     }
 }
