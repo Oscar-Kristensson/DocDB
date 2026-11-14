@@ -51,12 +51,13 @@
 //! parser. Output generation (LaTeX, knowledge DB) and the reader
 //! framework live outside this crate and are not yet implemented.
 
-pub mod lexer;
 pub mod ast;
+pub mod expr;
+pub mod lexer;
+pub mod lower;
 pub mod parser;
 pub mod registry;
 pub mod semantic;
-pub mod lower;
 
 pub fn add(left: u64, right: u64) -> u64 {
     left + right
@@ -64,12 +65,11 @@ pub fn add(left: u64, right: u64) -> u64 {
 
 #[cfg(test)]
 mod tests {
-//    use std::fs;
-
+    //    use std::fs;
 
     use crate::ast::Block::Paragraph;
 
-use super::*;
+    use super::*;
     /*
 
     struct TestDocumentData {
@@ -79,7 +79,7 @@ use super::*;
 
 
     fn load_test_document(path: &str) -> TestDocumentData {
-        
+
         let contents = fs::read_to_string(path);
         println!("Current working dir: {}", std::env::current_dir().unwrap().display());
         match contents {
@@ -109,7 +109,7 @@ use super::*;
         // If parsing fails, it returns the error early
         let parsed = parser::parse(&data.test_data)
             .map_err(|e| format!("Error during parsing: \n\t{}", e.message))?;
-        
+
         let parsed_string = parsed.to_string();
 
         if debug_write {
@@ -117,13 +117,13 @@ use super::*;
         }
 
         assert_eq!(
-            parsed_string.replace("\r\n", "\n"), 
+            parsed_string.replace("\r\n", "\n"),
             data.expected_data.replace("\r\n", "\n")
         );
 
         Ok(())
     }
-    
+
     #[test]
     fn simple_document_test() -> Result<(), Box<dyn Error>> {
         string_test_document("tests/simple.test", false)
@@ -133,7 +133,6 @@ use super::*;
     fn special_tokens_test() -> Result<(), Box<dyn Error>> {
         string_test_document("tests/special_characters.test", true)
     } */
-
 
     #[test]
     fn it_works() {
@@ -150,28 +149,21 @@ use super::*;
 
         let block = &document.body[0];
 
-
         let paragraph = match &block {
             Paragraph(p) => p,
-            _ => panic!("Text is expected to be a paragraph")
+            _ => panic!("Text is expected to be a paragraph"),
         };
 
         assert_eq!(paragraph.len(), 1);
-        
+
         let text = match &paragraph[0] {
             ast::Inline::Text(string) => string,
-            _ => panic!("Paragraph must contain text")
+            _ => panic!("Paragraph must contain text"),
         };
 
-        assert_eq!(text, &r"#test This is an escape character test @".to_string());
-        
-        
-
-
-
-        
-
-
-        
+        assert_eq!(
+            text,
+            &r"#test This is an escape character test @".to_string()
+        );
     }
 }
