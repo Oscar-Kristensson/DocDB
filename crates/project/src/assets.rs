@@ -256,7 +256,7 @@ impl AssetStore {
                 }
             }
             Block::Note(note) => self.rewrite_blocks(base, &mut note.body),
-            Block::CodeBlock(_) | Block::BlockMath(_) => {}
+            Block::CodeBlock(_) | Block::BlockMath(_) | Block::Plot(_) => {}
         }
     }
 

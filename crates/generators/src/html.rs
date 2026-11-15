@@ -24,6 +24,11 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
+use crate::plot_json;
+
+const HTML_PLOT_JS: &str = include_str!("html_plot.js");
+const DEFAULT_PLOT_HEIGHT: usize = 360;
+
 const INDENT_UNIT: &str = "    ";
 
 const DEFAULT_CSS: &str = include_str!("html_styles.css");
@@ -105,6 +110,10 @@ pub struct HtmlGen {
     proofs_by_theorem: HashMap<String, Vec<ast::EnvCommon>>,
     /// ids of proofs that will be rendered inside a theorem, so they're skipped in place
     merged_proof_ids: HashSet<String>,
+    /// set while rendering when at least one #plot was emitted
+    has_plots: bool,
+    /// include the Plotly renderer script in `generate()` when plots exist
+    plots_enabled: bool,
 }
 
 enum InlineImage {
@@ -120,6 +129,8 @@ impl HtmlGen {
             merge_proofs: false,
             proofs_by_theorem: HashMap::new(),
             merged_proof_ids: HashSet::new(),
+            has_plots: false,
+            plots_enabled: true,
         }
     }
 
@@ -128,6 +139,25 @@ impl HtmlGen {
     pub fn with_merged_proofs(mut self, merge: bool) -> Self {
         self.merge_proofs = merge;
         self
+    }
+
+    /// Controls whether `generate()` inlines the Plotly renderer script for
+    /// documents that contain plots (default: true). When false the page
+    /// keeps the `data-plot` JSON and the fallback content only.
+    pub fn with_plots(mut self, enabled: bool) -> Self {
+        self.plots_enabled = enabled;
+        self
+    }
+
+    /// True if the last rendered document contained at least one plot.
+    /// Useful with `generate_fragment`, whose caller must add the script itself.
+    pub fn has_plots(&self) -> bool {
+        self.has_plots
+    }
+
+    /// The `<script>` block that upgrades every `[data-plot]` element.
+    pub fn plot_script_tag() -> String {
+        format!("<script>\n{HTML_PLOT_JS}\n</script>\n")
     }
 
     fn index_proofs(&mut self, blocks: &[ast::Block]) {
@@ -184,8 +214,15 @@ impl HtmlGen {
             String::new()
         };
 
+        // Only documents that actually contain a plot pay for the script.
+        let plot_script = if self.plots_enabled && self.has_plots {
+            Self::plot_script_tag()
+        } else {
+            String::new()
+        };
+
         format!(
-            "<!DOCTYPE html>\n<html>\n<head>\n{indent}<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n{include_katex}\n{css_content}</head>\n<body>\n{body}\n</body>\n</html>",
+            "<!DOCTYPE html>\n<html>\n<head>\n{indent}<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n{include_katex}\n{css_content}</head>\n<body>\n{body}\n{plot_script}</body>\n</html>",
             indent = INDENT_UNIT,
             body = indented_body
         )
@@ -195,6 +232,7 @@ impl HtmlGen {
     /// printed at depth 0 — useful when embedding into a page that already
     /// has its own layout.
     pub fn generate_fragment(&mut self, doc: &parser::registry::ResolvedDocument) -> String {
+        self.has_plots = false;
         if self.merge_proofs {
             self.index_proofs(&doc.body);
         }
@@ -220,6 +258,7 @@ impl HtmlGen {
             parser::ast::Block::BlockMath(bm) => self.block_math_to_html(bm, depth),
             parser::ast::Block::Image(img) => self.image_to_html(img, depth),
             parser::ast::Block::Note(note) => self.note_to_html(note, depth),
+            parser::ast::Block::Plot(p) => self.plot_to_html(p, depth),
         }
     }
 
@@ -658,6 +697,53 @@ impl HtmlGen {
                 pad(depth, &element)
             }
         }
+    }
+
+    /// `<figure class="plot" id=..>` wrapping a `.plot-canvas` that carries the
+    /// full spec as JSON in `data-plot`. The `.plot-fallback` child is what a
+    /// no-JS reader (or a failed Plotly load) sees; the script removes it once
+    /// the plot is drawn. The id sits on the <figure> so @refs land on it.
+    fn plot_to_html(&mut self, plot: &ast::Plot, depth: usize) -> String {
+        self.has_plots = true;
+
+        let id_attr = match &plot.id {
+            Some(id) => format!(" id=\"{}\"", escape_attr(&id.0)),
+            None => String::new(),
+        };
+        let data = escape_attr(&plot_json::plot_to_json(plot).to_string());
+        let height = plot.height.unwrap_or(DEFAULT_PLOT_HEIGHT);
+        let fallback = self.plot_fallback_html(plot);
+
+        let mut lines = vec![
+            pad(depth, &format!("<figure class=\"plot\"{id_attr}>")),
+            pad(
+                depth + 1,
+                &format!(
+                    "<div class=\"plot-canvas\" data-plot=\"{data}\" data-plot-height=\"{height}\">"
+                ),
+            ),
+            pad(depth + 2, "<div class=\"plot-fallback\">"),
+            pad(depth + 3, &fallback),
+            pad(depth + 2, "</div>"),
+            pad(depth + 1, "</div>"),
+        ];
+        if let Some(caption) = &plot.caption {
+            lines.push(pad(
+                depth + 1,
+                &format!("<figcaption>{}</figcaption>", escape_text(caption)),
+            ));
+        }
+        lines.push(pad(depth, "</figure>"));
+        lines.join("\n")
+    }
+
+    /// Content shown inside `.plot-fallback`. Single-line HTML.
+    ///
+    /// Hook for the future static renderer: when `plot_svg.rs` exists, return
+    /// its `<svg>...</svg>` here (sampled in Rust) and nothing else in this
+    /// file or in `html_plot.js` needs to change.
+    fn plot_fallback_html(&mut self, _plot: &ast::Plot) -> String {
+        "<p class=\"plot-fallback-text\">Interactive plot (JavaScript required).</p>".to_string()
     }
 
     /// Renders either a normal `<img src="...">`, a base64 data-URI `<img>`,
@@ -1153,5 +1239,45 @@ See @a-cat"#,
         let out = g.generate_fragment(&resolved_from("#proof(of: nowhere)[y]"));
         assert!(out.contains("class=\"proof\""));
         assert!(!out.lines().any(|l| l.starts_with(&proof_div())));
+    }
+
+    const PLOT_SRC: &str =
+        "#plot(xmin: 0, xmax: 6, caption: \"Sq\", label: sq-plot)[\n#curve(expr: \"x^2\")\n]";
+
+    #[test]
+    fn plot_renders_figure_with_data_and_fallback() {
+        let mut g = HtmlGen::new(false);
+        let out = g.generate_fragment(&resolved_from(PLOT_SRC));
+        assert!(out.contains("<figure class=\"plot\""));
+        assert!(out.contains("class=\"plot-canvas\" data-plot=\""));
+        assert!(out.contains("&quot;type&quot;:&quot;plot&quot;"));
+        assert!(out.contains("class=\"plot-fallback\""));
+        assert!(out.contains("<figcaption>Sq</figcaption>"));
+        assert!(out.contains("data-plot-height=\"360\""));
+        assert!(g.has_plots());
+    }
+
+    #[test]
+    fn plot_figure_carries_id_for_ref_linking() {
+        let mut g = HtmlGen::new(false);
+        let out = g.generate_fragment(&resolved_from(&format!("{PLOT_SRC}\n\nSee @sq-plot")));
+        assert!(out.contains("<figure class=\"plot\" id=\""));
+        assert!(out.contains("href=\"#"));
+    }
+
+    #[test]
+    fn plot_script_only_included_when_document_has_plots() {
+        let with = HtmlGen::new(false).generate(&resolved_from(PLOT_SRC), false, false);
+        assert!(with.contains("plotly-cartesian"));
+
+        let without = HtmlGen::new(false).generate(&resolved_from("#h1[Hi]"), false, false);
+        assert!(!without.contains("plotly-cartesian"));
+
+        let disabled =
+            HtmlGen::new(false)
+                .with_plots(false)
+                .generate(&resolved_from(PLOT_SRC), false, false);
+        assert!(!disabled.contains("plotly-cartesian"));
+        assert!(disabled.contains("data-plot=\""));
     }
 }

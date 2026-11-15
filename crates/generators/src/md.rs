@@ -22,6 +22,7 @@ impl MarkdownGen {
             parser::ast::Block::Image(img) => self.emit_image(img),
             parser::ast::Block::EnvCommon(e) => self.emit_env(e), // ← new
             parser::ast::Block::Note(note) => self.emit_note(note), // ← new
+            parser::ast::Block::Plot(p) => self.emit_plot(p),
         }
     }
 
@@ -275,6 +276,181 @@ impl MarkdownGen {
             None => format!("![{}]({})\n\n", alt, img.src),
         }
     }
+
+    /// Static text summary of a plot (option A): caption, axes, one bullet
+    /// per series (with its expression), and parameters, as a blockquote.
+    ///
+    /// NOTE (possible expansion, option B): to emit a real figure instead,
+    /// render the plot to an SVG (e.g. a future `plot_svg.rs`), write it next
+    /// to the output as `plot-<id>.svg` through some asset-writing mechanism
+    /// (MarkdownGen::generate only returns a String today, so it cannot write
+    /// side files), and return
+    /// `![caption](plot-<id>.svg) {#label}\n\n` here, optionally keeping this
+    /// summary as a fallback below the image.
+    fn emit_plot(&mut self, plot: &parser::ast::Plot) -> String {
+        let anchor = match &plot.label {
+            Some(label) => format!(" {{#{}}}", label.0),
+            None => String::new(),
+        };
+        let heading = match &plot.caption {
+            Some(c) => format!("Plot ({})", c),
+            None => "Plot".to_string(),
+        };
+
+        let mut lines: Vec<String> = Vec::new();
+        for (name, axis) in [("x", &plot.x), ("y", &plot.y)] {
+            if let Some(d) = describe_axis(name, axis) {
+                lines.push(format!("- {}", d));
+            }
+        }
+        for s in &plot.series {
+            lines.push(format!("- {}", describe_series(s)));
+        }
+        for p in &plot.params {
+            lines.push(format!(
+                "- Parameter `{}` from {} to {} (default {})",
+                p.name,
+                fmt_num(p.min),
+                fmt_num(p.max),
+                fmt_num(p.default)
+            ));
+        }
+
+        let mut out = format!("> **{}.**{}\n", heading, anchor);
+        if !lines.is_empty() {
+            out.push_str(">\n");
+            for l in lines {
+                out.push_str(&format!("> {}\n", l));
+            }
+        }
+        out.push('\n');
+        out
+    }
+}
+
+// ── Plot description helpers ─────────────────────────────────────────────
+
+fn fmt_num(n: f64) -> String {
+    format!("{}", n)
+}
+
+fn describe_axis(name: &str, a: &parser::ast::Axis) -> Option<String> {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(l) = &a.label {
+        parts.push(format!("label \"{}\"", l));
+    }
+    match (a.min, a.max) {
+        (Some(lo), Some(hi)) => parts.push(format!("range {} to {}", fmt_num(lo), fmt_num(hi))),
+        (Some(lo), None) => parts.push(format!("from {}", fmt_num(lo))),
+        (None, Some(hi)) => parts.push(format!("up to {}", fmt_num(hi))),
+        (None, None) => {}
+    }
+    if a.log {
+        parts.push("logarithmic scale".to_string());
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(format!("{}-axis: {}", name, parts.join(", ")))
+    }
+}
+
+fn describe_style(s: &parser::ast::Style) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(c) = &s.color {
+        parts.push(c.0.clone());
+    }
+    match s.dash {
+        parser::ast::Dash::Solid => {}
+        parser::ast::Dash::Dashed => parts.push("dashed".into()),
+        parser::ast::Dash::Dotted => parts.push("dotted".into()),
+    }
+    if let Some(l) = &s.legend {
+        parts.push(format!("legend \"{}\"", l));
+    }
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", parts.join(", "))
+    }
+}
+
+fn describe_range(var: &str, r: &(f64, f64)) -> String {
+    format!("{} from {} to {}", var, fmt_num(r.0), fmt_num(r.1))
+}
+
+fn describe_series(s: &parser::ast::Series) -> String {
+    use parser::ast::Series;
+    match s {
+        Series::Function {
+            expr,
+            domain,
+            style,
+        } => {
+            let dom = domain
+                .as_ref()
+                .map(|d| format!(" for {}", describe_range("x", d)))
+                .unwrap_or_default();
+            format!("Curve `y = {}`{}{}", expr, dom, describe_style(style))
+        }
+        Series::Parametric { x, y, t, style } => format!(
+            "Parametric curve `(x, y) = ({}, {})` for {}{}",
+            x,
+            y,
+            describe_range("t", t),
+            describe_style(style)
+        ),
+        Series::Points { points, style } => {
+            const MAX_SHOWN: usize = 8;
+            let shown: Vec<String> = points
+                .iter()
+                .take(MAX_SHOWN)
+                .map(|(x, y)| format!("({}, {})", fmt_num(*x), fmt_num(*y)))
+                .collect();
+            let more = if points.len() > MAX_SHOWN {
+                format!(", … ({} points total)", points.len())
+            } else {
+                String::new()
+            };
+            format!(
+                "Points {}{}{}",
+                shown.join(", "),
+                more,
+                describe_style(style)
+            )
+        }
+        Series::Surface { expr, x, y, style } => format!(
+            "Surface `z = {}` for {}, {}{}",
+            expr,
+            describe_range("x", x),
+            describe_range("y", y),
+            describe_style(style)
+        ),
+        Series::ParamSurface {
+            x,
+            y,
+            z,
+            u,
+            v,
+            style,
+        } => format!(
+            "Parametric surface `(x, y, z) = ({}, {}, {})` for {}, {}{}",
+            x,
+            y,
+            z,
+            describe_range("u", u),
+            describe_range("v", v),
+            describe_style(style)
+        ),
+        Series::Curve3D { x, y, z, t, style } => format!(
+            "3D curve `(x, y, z) = ({}, {}, {})` for {}{}",
+            x,
+            y,
+            z,
+            describe_range("t", t),
+            describe_style(style)
+        ),
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -348,5 +524,28 @@ mod tests {
     fn proof_links_to_theorem() {
         let out = render("#theorem(label: pyth)[x]\n\n#proof(of: pyth)[y]");
         assert!(out.contains("**Proof of [pyth](#pyth).**"), "got: {out}");
+    }
+
+    #[test]
+    fn plot_renders_as_text_summary() {
+        let out = render(
+            "#plot(xmin: 0, xmax: 6, caption: \"Sq\", label: sq-plot)[\n#curve(expr: \"x^2\", dashed: true)\n]",
+        );
+        assert!(out.contains("> **Plot (Sq).** {#sq-plot}"), "got: {out}");
+        assert!(out.contains("`y = x^2`"), "got: {out}");
+        assert!(out.contains("dashed"), "got: {out}");
+        assert!(out.contains("x-axis: range 0 to 6"), "got: {out}");
+    }
+
+    #[test]
+    fn plot_summary_lists_params_and_points() {
+        let out = render(
+            "#plot[\n#param(name: \"a\", min: 0, max: 3, default: 1)\n#curve(expr: \"a*x\", from: 0, to: 1)\n#points(points: \"0,0; 1,2\")\n]",
+        );
+        assert!(
+            out.contains("Parameter `a` from 0 to 3 (default 1)"),
+            "got: {out}"
+        );
+        assert!(out.contains("Points (0, 0), (1, 2)"), "got: {out}");
     }
 }

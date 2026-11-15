@@ -522,7 +522,7 @@ impl<'a> BacklinkCollector<'a> {
                 self.current_node = prev;
             }
 
-            parser::ast::Block::CodeBlock(_) => {} // no refs inside code
+            parser::ast::Block::CodeBlock(_) | parser::ast::Block::Plot(_) => {} // no refs inside code or plot (at least yet)
         }
     }
 

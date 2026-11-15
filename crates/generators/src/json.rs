@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 
+use crate::plot_json;
 // ─────────────────────────────────────────────────────────────────────────────
 // JsonGen
 // ─────────────────────────────────────────────────────────────────────────────
@@ -150,6 +151,7 @@ impl JsonGen {
             parser::ast::Block::Table(t) => self.table_to_json(t),
             parser::ast::Block::FuncCall(fc) => self.func_call_to_json(fc),
             parser::ast::Block::BlockMath(bm) => self.block_math_to_json(bm),
+            parser::ast::Block::Plot(p) => plot_json::plot_to_json(p),
         }
     }
 
@@ -653,5 +655,59 @@ mod tests {
         let inline = &v["blocks"][0]["body"][1];
         assert_eq!(inline["type"], "inline_code");
         assert_eq!(inline["value"], "*not bold*");
+    }
+
+    fn lowered_resolved_from(source: &str) -> parser::registry::ResolvedDocument {
+        let doc = parser::parser::parse(source).expect("source should parse");
+        let doc = parser::lower::lower_document(doc).expect("document should lower");
+        parser::semantic::resolve(doc)
+    }
+
+    #[test]
+    fn plot_emits_spec_with_expression_tree() {
+        let resolved = lowered_resolved_from(
+            "#plot(xmin: 0, xmax: 6, caption: \"Sq\", label: sq-plot)[\n#curve(expr: \"x^2\", color: blue, dashed: true)\n]",
+        );
+        let mut generator = JsonGen::new();
+        let out = generator.generate_compact(&resolved);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+
+        let p = &v["blocks"][0];
+        assert_eq!(p["type"], "plot");
+        assert_eq!(p["caption"], "Sq");
+        assert_eq!(p["label"], "sq-plot");
+        assert_eq!(p["x"]["min"], 0.0);
+        assert_eq!(p["x"]["max"], 6.0);
+
+        let s = &p["series"][0];
+        assert_eq!(s["kind"], "function");
+        assert_eq!(s["expr_str"], "x^2");
+        assert_eq!(s["expr"]["op"], "bin");
+        assert_eq!(s["expr"]["operator"], "^");
+        assert_eq!(s["expr"]["left"]["name"], "x");
+        assert_eq!(s["style"]["color"], "#1f77b4");
+        assert_eq!(s["style"]["dash"], "dashed");
+        assert!(
+            s["style"]["opacity"].is_null(),
+            "unset style fields are omitted"
+        );
+    }
+
+    #[test]
+    fn plot_params_and_points_round_trip() {
+        let resolved = lowered_resolved_from(
+            "#plot[\n#param(name: \"a\", min: 0, max: 3, default: 1)\n#curve(expr: \"a*x\", from: 0, to: 1)\n#points(points: \"0,0; 1,2\")\n]",
+        );
+        let mut generator = JsonGen::new();
+        let out = generator.generate_compact(&resolved);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+
+        let p = &v["blocks"][0];
+        assert_eq!(p["params"][0]["name"], "a");
+        assert_eq!(p["params"][0]["default"], 1.0);
+        assert_eq!(p["series"][0]["domain"][1], 1.0);
+        assert_eq!(p["series"][1]["kind"], "points");
+        assert_eq!(p["series"][1]["points"][1][1], 2.0);
+        assert_eq!(p["series"][1]["style"]["marker"], "circle");
     }
 }

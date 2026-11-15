@@ -1,14 +1,10 @@
-pub mod cgen;
-pub mod md;
-pub mod json;
 pub mod html;
-
-
-
+pub mod json;
+pub mod md;
+pub mod plot_json;
 
 pub fn add(left: u64, right: u64) -> u64 {
     left + right
-
 }
 
 #[cfg(test)]

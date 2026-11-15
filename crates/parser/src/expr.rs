@@ -255,6 +255,11 @@ impl Expr {
         }
     }
 
+    /// Tree form for JSON output. See [`ExprTree`].
+    pub fn tree(&self) -> ExprTree<'_> {
+        ExprTree(self)
+    }
+
     // Binding strength used by Display to decide where parens are required.
     fn prec(&self) -> u8 {
         match self {
@@ -266,6 +271,60 @@ impl Expr {
                 '*' | '/' => 2,
                 _ => 4,
             },
+        }
+    }
+}
+
+/// Serializes an [`Expr`] as a JSON-friendly tree (the viewer evaluates this
+/// directly, so it never needs `eval`/`new Function`). Obtain via [`Expr::tree`].
+///
+/// Shapes:
+///   {"op":"num","value":2}
+///   {"op":"var","name":"x"}
+///   {"op":"unary","operator":"-","arg":<node>}
+///   {"op":"bin","operator":"+","left":<node>,"right":<node>}
+///   {"op":"call","name":"sin","args":[<node>,...]}
+pub struct ExprTree<'a>(pub &'a Expr);
+
+impl Serialize for ExprTree<'_> {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        match self.0 {
+            Expr::Num(n) => {
+                let mut m = s.serialize_map(Some(2))?;
+                m.serialize_entry("op", "num")?;
+                m.serialize_entry("value", n)?;
+                m.end()
+            }
+            Expr::Var(v) => {
+                let mut m = s.serialize_map(Some(2))?;
+                m.serialize_entry("op", "var")?;
+                m.serialize_entry("name", v)?;
+                m.end()
+            }
+            Expr::Unary(op, a) => {
+                let mut m = s.serialize_map(Some(3))?;
+                m.serialize_entry("op", "unary")?;
+                m.serialize_entry("operator", &op.to_string())?;
+                m.serialize_entry("arg", &ExprTree(a.as_ref()))?;
+                m.end()
+            }
+            Expr::Bin(l, op, r) => {
+                let mut m = s.serialize_map(Some(4))?;
+                m.serialize_entry("op", "bin")?;
+                m.serialize_entry("operator", &op.to_string())?;
+                m.serialize_entry("left", &ExprTree(l.as_ref()))?;
+                m.serialize_entry("right", &ExprTree(r.as_ref()))?;
+                m.end()
+            }
+            Expr::Call(name, args) => {
+                let args: Vec<ExprTree> = args.iter().map(ExprTree).collect();
+                let mut m = s.serialize_map(Some(3))?;
+                m.serialize_entry("op", "call")?;
+                m.serialize_entry("name", name)?;
+                m.serialize_entry("args", &args)?;
+                m.end()
+            }
         }
     }
 }
