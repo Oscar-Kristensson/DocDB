@@ -4,6 +4,18 @@
 // adds a slider per #param. Plotly is fetched lazily, only once a plot
 // scrolls into view. If anything fails, the .plot-fallback content stays.
 // The evaluator must stay in sync with Expr::eval in expr.rs.
+//
+// [data-plot] Element ──► IntersectionObserver ──► Lazy-Load Plotly ──► Mount & Parse JSON
+//                                                                       │
+//                ┌───────────────────────<──────────────────────────────┘
+//                ▼
+//       [AST Evaluator] ──► Sample with linspace() & breakJumps() ──► Build Traces & Layout
+//                                                                       │
+//                ┌───────────────────────<──────────────────────────────┘
+//                ▼
+//       [Interactive Sliders] ◄── Bind Param Inputs ──► Render with Plotly.react()
+//
+//
 (function () {
     "use strict";
 
@@ -12,7 +24,18 @@
     var DEFAULT_HEIGHT = 360;
     var SAMPLES = 400;
     var JUMP_FRACTION = 0.5; // break a line when it jumps by > this * y-span
-    var CONFIG = { responsive: true, displaylogo: false };
+    var CONFIG = {
+        responsive: true,
+        displaylogo: false,
+        scrollZoom: true,
+        toImageButtonOptions: {
+            format: "svg", // one of png, svg, jpeg, webp, full-json
+            filename: "custom_image",
+            height: 500,
+            width: 700,
+            scale: 1, // Multiply title/legend/axis/canvas sizes by this factor
+        },
+    };
 
     var FUNCS = {
         sin: Math.sin,
@@ -189,6 +212,7 @@
 
     function buildTraces(spec, env) {
         var traces = [];
+        console.log(spec);
         spec.series.forEach(function (s) {
             var t = null;
             if (s.kind === "function") {
@@ -275,6 +299,7 @@
             xaxis: axisLayout(spec.x),
             yaxis: axisLayout(spec.y),
             showlegend: named,
+            dragmode: "pan",
         };
     }
 
@@ -351,6 +376,10 @@
                 CONFIG,
             );
         }
+
+        /**
+         * asynchronously updates the graph
+         */
         function schedule() {
             if (!pending) {
                 pending = true;
@@ -364,6 +393,56 @@
         if (controls) el.appendChild(controls);
         el.setAttribute("data-plot-status", "ready");
         draw();
+
+        // Redraws the plot on panning or zooming
+        // Helper function to process axis range changes
+        function handleAxisChange(eventData) {
+            var xMin = eventData["xaxis.range[0]"];
+            var xMax = eventData["xaxis.range[1]"];
+            var yMin = eventData["yaxis.range[0]"];
+            var yMax = eventData["yaxis.range[1]"];
+
+            var rangeChanged = false;
+
+            // 1. Capture X-axis pan/zoom
+            if (xMin != null && xMax != null) {
+                if (spec.x.min !== xMin || spec.x.max !== xMax) {
+                    spec.x.min = xMin;
+                    spec.x.max = xMax;
+                    rangeChanged = true;
+                }
+            }
+
+            // 2. Capture Y-axis pan/zoom (prevents snapping/collapsing)
+            if (yMin != null && yMax != null) {
+                if (!spec.y) spec.y = {};
+                if (spec.y.min !== yMin || spec.y.max !== yMax) {
+                    spec.y.min = yMin;
+                    spec.y.max = yMax;
+                    rangeChanged = true;
+                }
+            }
+
+            // 3. Handle double-click autorange reset for both axes
+            if (eventData["xaxis.autorange"] || eventData["yaxis.autorange"]) {
+                delete spec.x.min;
+                delete spec.x.max;
+                if (spec.y) {
+                    delete spec.y.min;
+                    delete spec.y.max;
+                }
+                rangeChanged = true;
+            }
+
+            // Only redraw if the user actually changed the viewport bounds
+            if (rangeChanged) {
+                schedule();
+            }
+        }
+
+        // Bind both real-time dragging and final release events
+        // graph.on("plotly_relayouting", handleAxisChange);
+        graph.on("plotly_relayout", handleAxisChange);
     }
 
     // ── Lazy loading ────────────────────────────────────────────────────────
