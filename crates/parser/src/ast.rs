@@ -241,8 +241,10 @@ pub struct Concept {
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct Plot {
+    pub dim: u8, // 2 or 3, inferred from the series by lower_plot
     pub x: Axis,
     pub y: Axis,
+    pub z: Option<Axis>, // Some only when dim == 3
     pub series: Vec<Series>,
     pub params: Vec<PlotParam>,
     pub caption: Option<String>,

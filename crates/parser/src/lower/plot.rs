@@ -9,7 +9,7 @@ use crate::lower::helpers;
 use std::collections::HashSet;
 
 /// Names a param may not use: reserved for series variables / constants.
-const PLOT_RESERVED: &[&str] = &["x", "t", "u", "v", "pi", "e"];
+const PLOT_RESERVED: &[&str] = &["x", "y", "z", "t", "u", "v", "pi", "e"];
 
 pub fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     const CTX: &str = "#plot";
@@ -17,8 +17,8 @@ pub fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         CTX,
         &fc.args,
         &[
-            "xmin", "xmax", "ymin", "ymax", "xlabel", "ylabel", "xlog", "ylog", "caption",
-            "height", "label",
+            "xmin", "xmax", "ymin", "ymax", "zmin", "zmax", "xlabel", "ylabel", "zlabel", "xlog",
+            "ylog", "zlog", "caption", "height", "label",
         ],
     )?;
 
@@ -42,14 +42,14 @@ pub fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         _ => return Err(ast::ParseError::new("#plot requires exactly one body")),
     };
 
-    // Pass 1: sort children. Params are lowered now because curves need
+    // Pass 1: sort children. Params are lowered now because series need
     // their names to validate expression variables.
     let mut params: Vec<ast::PlotParam> = Vec::new();
     let mut pending: Vec<ast::FuncCall> = Vec::new();
     for block in body {
         let ast::Block::FuncCall(c) = block else {
             return Err(ast::ParseError::new(
-                "#plot body may only contain #curve, #points, #param",
+                "#plot body may only contain #curve, #points, #surface, #param_surface, #curve3d, #param",
             ));
         };
         let name = c.name.0.clone();
@@ -60,7 +60,7 @@ pub fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         }
         match name.as_str() {
             "param" => params.push(lower_param(&c)?),
-            "curve" | "points" => pending.push(c),
+            "curve" | "points" | "surface" | "param_surface" | "curve3d" => pending.push(c),
             other => {
                 return Err(ast::ParseError::new(format!(
                     "unknown #plot child #{other}"
@@ -79,21 +79,51 @@ pub fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         }
     }
 
+    // Dimension: inferred from the children, never mixed.
+    let has_3d = pending.iter().any(|c| is_3d_series(&c.name.0));
+    let has_2d = pending.iter().any(|c| !is_3d_series(&c.name.0));
+    if has_3d && has_2d {
+        return Err(ast::ParseError::new(
+            "#plot: cannot mix 2D series (#curve, #points) with 3D series (#surface, #param_surface, #curve3d)",
+        ));
+    }
+    let dim: u8 = if has_3d { 3 } else { 2 };
+
+    let z = if has_3d {
+        Some(lower_axis(CTX, &fc.args, "z")?)
+    } else {
+        if ["zmin", "zmax", "zlabel", "zlog"]
+            .iter()
+            .any(|k| helpers::named(&fc.args, k).is_some())
+        {
+            return Err(ast::ParseError::new(
+                "#plot: 'zmin', 'zmax', 'zlabel' and 'zlog' only apply to 3D plots",
+            ));
+        }
+        None
+    };
+
     // Pass 2: series, in source order.
-    let allowed: Vec<&str> = std::iter::once("x")
-        .chain(params.iter().map(|p| p.name.as_str()))
-        .collect();
+    let curve_scope = scope(&["x"], &params);
     let mut series = Vec::with_capacity(pending.len());
     for c in &pending {
         series.push(match c.name.0.as_str() {
-            "curve" => lower_curve(c, &allowed)?,
-            _ => lower_points(c)?,
+            "curve" => lower_curve(c, &curve_scope)?,
+            "points" => lower_points(c)?,
+            "surface" => lower_surface(c, &params, &x, &y)?,
+            "param_surface" => lower_param_surface(c, &params)?,
+            "curve3d" => lower_curve3d(c, &params)?,
+            other => {
+                return Err(ast::ParseError::new(format!(
+                    "unknown #plot child #{other}"
+                )));
+            }
         });
     }
 
     if series.is_empty() {
         return Err(ast::ParseError::new(
-            "#plot needs at least one #curve or #points",
+            "#plot needs at least one #curve, #points, #surface, #param_surface or #curve3d",
         ));
     }
     let needs_x_range = series
@@ -106,8 +136,10 @@ pub fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     }
 
     Ok(ast::Block::Plot(ast::Plot {
+        dim,
         x,
         y,
+        z,
         series,
         params,
         caption,
@@ -227,6 +259,144 @@ fn lower_points(c: &ast::FuncCall) -> Result<ast::Series, ast::ParseError> {
     let mut style = lower_style(CTX, &c.args)?;
     style.marker = marker;
     Ok(ast::Series::Points { points, style })
+}
+
+fn is_3d_series(name: &str) -> bool {
+    matches!(name, "surface" | "param_surface" | "curve3d")
+}
+
+/// Variables a series' expressions may use: its own coordinate variables
+/// plus the names of the declared params.
+fn scope<'a>(base: &[&'a str], params: &'a [ast::PlotParam]) -> Vec<&'a str> {
+    base.iter()
+        .copied()
+        .chain(params.iter().map(|p| p.name.as_str()))
+        .collect()
+}
+
+/// Required string arg parsed as an `Expr` and checked against `allowed`.
+fn expr_arg(
+    ctx: &str,
+    args: &[ast::Arg],
+    key: &str,
+    allowed: &[&str],
+) -> Result<expr::Expr, ast::ParseError> {
+    let src = helpers::arg_str(ctx, args, key)?
+        .ok_or_else(|| ast::ParseError::new(format!("{ctx} requires an '{key}' argument")))?;
+    let e = expr::Expr::parse(&src).map_err(|e| {
+        ast::ParseError::new(format!("{ctx}: invalid {key} \"{src}\": {}", e.message))
+    })?;
+    e.validate(allowed)
+        .map_err(|e| ast::ParseError::new(format!("{ctx}: {}", e.message)))?;
+    Ok(e)
+}
+
+/// `(lo, hi)` from two keys, each falling back to `fallback` (the plot axis)
+/// when absent. Both must end up known, with lo < hi.
+fn range_arg(
+    ctx: &str,
+    args: &[ast::Arg],
+    lo_key: &str,
+    hi_key: &str,
+    fallback: (Option<f64>, Option<f64>),
+) -> Result<(f64, f64), ast::ParseError> {
+    let lo = helpers::arg_f64(ctx, args, lo_key)?.or(fallback.0);
+    let hi = helpers::arg_f64(ctx, args, hi_key)?.or(fallback.1);
+    match (lo, hi) {
+        (Some(lo), Some(hi)) if lo < hi => Ok((lo, hi)),
+        (Some(lo), Some(hi)) => Err(ast::ParseError::new(format!(
+            "{ctx}: '{lo_key}' ({lo}) must be less than '{hi_key}' ({hi})"
+        ))),
+        _ => Err(ast::ParseError::new(format!(
+            "{ctx} needs both '{lo_key}' and '{hi_key}'"
+        ))),
+    }
+}
+
+/// `#surface(expr: "sin(x)*cos(y)", xmin: 0, xmax: 6, ymin: 0, ymax: 6, color: blue)`
+/// z = f(x, y). `xmin`/`xmax`/`ymin`/`ymax` fall back to the #plot's axis ranges.
+fn lower_surface(
+    c: &ast::FuncCall,
+    params: &[ast::PlotParam],
+    px: &ast::Axis,
+    py: &ast::Axis,
+) -> Result<ast::Series, ast::ParseError> {
+    const CTX: &str = "#surface";
+    helpers::check_args(
+        CTX,
+        &c.args,
+        &[
+            "expr", "xmin", "xmax", "ymin", "ymax", "color", "opacity", "legend",
+        ],
+    )?;
+    let allowed = scope(&["x", "y"], params);
+    let expr = expr_arg(CTX, &c.args, "expr", &allowed)?;
+    let x = range_arg(CTX, &c.args, "xmin", "xmax", (px.min, px.max))?;
+    let y = range_arg(CTX, &c.args, "ymin", "ymax", (py.min, py.max))?;
+    Ok(ast::Series::Surface {
+        expr,
+        x,
+        y,
+        style: lower_style(CTX, &c.args)?,
+    })
+}
+
+/// `#param_surface(x: "cos(u)*sin(v)", y: "sin(u)*sin(v)", z: "cos(v)",
+///                 umin: 0, umax: 6, vmin: 0, vmax: 3)`
+fn lower_param_surface(
+    c: &ast::FuncCall,
+    params: &[ast::PlotParam],
+) -> Result<ast::Series, ast::ParseError> {
+    const CTX: &str = "#param_surface";
+    helpers::check_args(
+        CTX,
+        &c.args,
+        &[
+            "x", "y", "z", "umin", "umax", "vmin", "vmax", "color", "opacity", "legend",
+        ],
+    )?;
+    let allowed = scope(&["u", "v"], params);
+    let x = expr_arg(CTX, &c.args, "x", &allowed)?;
+    let y = expr_arg(CTX, &c.args, "y", &allowed)?;
+    let z = expr_arg(CTX, &c.args, "z", &allowed)?;
+    let u = range_arg(CTX, &c.args, "umin", "umax", (None, None))?;
+    let v = range_arg(CTX, &c.args, "vmin", "vmax", (None, None))?;
+    Ok(ast::Series::ParamSurface {
+        x,
+        y,
+        z,
+        u,
+        v,
+        style: lower_style(CTX, &c.args)?,
+    })
+}
+
+/// `#curve3d(x: "cos(t)", y: "sin(t)", z: "t", tmin: 0, tmax: 12, color: red)`
+fn lower_curve3d(
+    c: &ast::FuncCall,
+    params: &[ast::PlotParam],
+) -> Result<ast::Series, ast::ParseError> {
+    const CTX: &str = "#curve3d";
+    helpers::check_args(
+        CTX,
+        &c.args,
+        &[
+            "x", "y", "z", "tmin", "tmax", "color", "width", "dashed", "dotted", "opacity",
+            "legend",
+        ],
+    )?;
+    let allowed = scope(&["t"], params);
+    let x = expr_arg(CTX, &c.args, "x", &allowed)?;
+    let y = expr_arg(CTX, &c.args, "y", &allowed)?;
+    let z = expr_arg(CTX, &c.args, "z", &allowed)?;
+    let t = range_arg(CTX, &c.args, "tmin", "tmax", (None, None))?;
+    Ok(ast::Series::Curve3D {
+        x,
+        y,
+        z,
+        t,
+        style: lower_style(CTX, &c.args)?,
+    })
 }
 
 /// `#param(name: "a", min: 0, max: 3, default: 1)`; `default` falls back to `min`.

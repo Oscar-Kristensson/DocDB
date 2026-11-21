@@ -1091,5 +1091,142 @@ mod tests {
                 other => panic!("expected List, got {:?}", other),
             }
         }
+
+        #[test]
+        fn two_d_plot_has_dim_2_and_no_z() {
+            let doc = lowered_from("#plot(xmin: 0, xmax: 1)[\n#curve(expr: \"x\")\n]");
+            let p = plot_of(&doc);
+            assert_eq!(p.dim, 2);
+            assert!(p.z.is_none());
+        }
+
+        #[test]
+        fn surface_lowers_using_plot_ranges() {
+            let doc = lowered_from(
+                "#plot(xmin: 0, xmax: 2, ymin: 0, ymax: 3, zmin: 0, zmax: 1)[\n#surface(expr: \"sin(x)*cos(y)\", color: blue)\n]",
+            );
+            let p = plot_of(&doc);
+            assert_eq!(p.dim, 3);
+            assert!(p.z.is_some());
+            match &p.series[0] {
+                ast::Series::Surface { x, y, style, .. } => {
+                    assert_eq!(*x, (0.0, 2.0));
+                    assert_eq!(*y, (0.0, 3.0));
+                    assert_eq!(style.color, Some(ast::Color("#1f77b4".into())));
+                }
+                other => panic!("expected Surface, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn surface_own_domain_overrides_plot_range() {
+            let doc = lowered_from(
+                "#plot(xmin: 0, xmax: 9)[\n#surface(expr: \"x*y\", xmin: 1, xmax: 2, ymin: 0, ymax: 1)\n]",
+            );
+            match &plot_of(&doc).series[0] {
+                ast::Series::Surface { x, .. } => assert_eq!(*x, (1.0, 2.0)),
+                other => panic!("expected Surface, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn surface_without_any_domain_errors() {
+            let m = err_of("#plot[\n#surface(expr: \"x*y\")\n]");
+            assert!(m.contains("needs both 'xmin' and 'xmax'"), "{m}");
+        }
+
+        #[test]
+        fn surface_inverted_domain_errors() {
+            let m =
+                err_of("#plot[\n#surface(expr: \"x*y\", xmin: 5, xmax: 1, ymin: 0, ymax: 1)\n]");
+            assert!(m.contains("must be less than"), "{m}");
+        }
+
+        #[test]
+        fn surface_may_use_params_but_not_t() {
+            let doc = lowered_from(
+                "#plot(xmin: 0, xmax: 1, ymin: 0, ymax: 1)[\n#param(name: \"a\", min: 0, max: 3)\n#surface(expr: \"a*x*y\")\n]",
+            );
+            assert_eq!(plot_of(&doc).params.len(), 1);
+            let m =
+                err_of("#plot(xmin: 0, xmax: 1, ymin: 0, ymax: 1)[\n#surface(expr: \"x*t\")\n]");
+            assert!(m.contains("unknown variable 't'"), "{m}");
+        }
+
+        #[test]
+        fn param_surface_lowers() {
+            let doc = lowered_from(
+                "#plot[\n#param_surface(x: \"cos(u)*sin(v)\", y: \"sin(u)*sin(v)\", z: \"cos(v)\", umin: 0, umax: 6, vmin: 0, vmax: 3)\n]",
+            );
+            let p = plot_of(&doc);
+            assert_eq!(p.dim, 3);
+            match &p.series[0] {
+                ast::Series::ParamSurface { u, v, .. } => {
+                    assert_eq!(*u, (0.0, 6.0));
+                    assert_eq!(*v, (0.0, 3.0));
+                }
+                other => panic!("expected ParamSurface, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn param_surface_requires_its_ranges() {
+            let m = err_of("#plot[\n#param_surface(x: \"u\", y: \"v\", z: \"u*v\")\n]");
+            assert!(m.contains("needs both 'umin' and 'umax'"), "{m}");
+        }
+
+        #[test]
+        fn param_surface_rejects_x_as_variable() {
+            let m = err_of(
+                "#plot[\n#param_surface(x: \"x\", y: \"v\", z: \"u\", umin: 0, umax: 1, vmin: 0, vmax: 1)\n]",
+            );
+            assert!(m.contains("unknown variable 'x'"), "{m}");
+        }
+
+        #[test]
+        fn curve3d_lowers_with_line_style() {
+            let doc = lowered_from(
+                "#plot[\n#curve3d(x: \"cos(t)\", y: \"sin(t)\", z: \"t\", tmin: 0, tmax: 12, dashed: true)\n]",
+            );
+            let p = plot_of(&doc);
+            assert_eq!(p.dim, 3);
+            match &p.series[0] {
+                ast::Series::Curve3D { t, style, .. } => {
+                    assert_eq!(*t, (0.0, 12.0));
+                    assert_eq!(style.dash, ast::Dash::Dashed);
+                }
+                other => panic!("expected Curve3D, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn mixing_2d_and_3d_errors() {
+            let m = err_of(
+                "#plot(xmin: 0, xmax: 1)[\n#curve(expr: \"x\")\n#curve3d(x: \"t\", y: \"t\", z: \"t\", tmin: 0, tmax: 1)\n]",
+            );
+            assert!(m.contains("cannot mix"), "{m}");
+        }
+
+        #[test]
+        fn z_axis_args_rejected_on_2d_plot() {
+            let m = err_of("#plot(xmin: 0, xmax: 1, zmin: 0)[\n#curve(expr: \"x\")\n]");
+            assert!(m.contains("only apply to 3D"), "{m}");
+        }
+
+        #[test]
+        fn surface_rejects_line_style_keys() {
+            let m = err_of(
+                "#plot[\n#surface(expr: \"x*y\", xmin: 0, xmax: 1, ymin: 0, ymax: 1, dashed: true)\n]",
+            );
+            assert!(m.contains("unknown argument 'dashed'"), "{m}");
+        }
+
+        #[test]
+        fn y_and_z_are_reserved_param_names() {
+            let m = err_of(
+                "#plot(xmin: 0, xmax: 1)[\n#param(name: \"y\", min: 0, max: 1)\n#curve(expr: \"x\")\n]",
+            );
+            assert!(m.contains("reserved"), "{m}");
+        }
     }
 }
