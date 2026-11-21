@@ -19,8 +19,12 @@
 (function () {
     "use strict";
 
-    // Cartesian-only bundle (2D). Swap for a custom bundle once 3D is rendered.
-    var PLOTLY_URL = "https://cdn.plot.ly/plotly-cartesian-2.35.2.min.js";
+    // Partial bundles: cartesian for 2D, gl3d (scatter3d + surface) for 3D.
+    var PLOTLY_2D_URL = "https://cdn.plot.ly/plotly-cartesian-2.35.2.min.js";
+    var PLOTLY_3D_URL = "https://cdn.plot.ly/plotly-gl3d-2.35.2.min.js";
+    var GRID = 50; // surface resolution (GRID x GRID) at rest
+    var GRID_DRAG = 25; // while a slider is being dragged
+    var CURVE3D_SAMPLES = 400;
     var DEFAULT_HEIGHT = 360;
     var SAMPLES = 400;
     var JUMP_FRACTION = 0.5; // break a line when it jumps by > this * y-span
@@ -212,7 +216,6 @@
 
     function buildTraces(spec, env) {
         var traces = [];
-        console.log(spec);
         spec.series.forEach(function (s) {
             var t = null;
             if (s.kind === "function") {
@@ -264,6 +267,104 @@
         return traces;
     }
 
+    // ── 3D sampling ─────────────────────────────────────────────────────────
+    // One env object is reused and mutated inside the loops (withVar would
+    // copy the env for every grid point).
+    function localEnv(env, names) {
+        var e = withVar(env, names[0], 0);
+        for (var i = 1; i < names.length; i++) e[names[i]] = 0;
+        return e;
+    }
+
+    function applyStyle3D(trace, st) {
+        st = st || {};
+        if (trace.type === "surface") {
+            trace.colorscale = st.color
+                ? [
+                      [0, st.color],
+                      [1, st.color],
+                  ]
+                : "Viridis";
+            trace.showscale = false;
+        } else {
+            trace.line = {
+                dash: DASH[st.dash || "solid"],
+                width: st.width || 4,
+            };
+            if (st.color) trace.line.color = st.color;
+        }
+        if (st.opacity != null) trace.opacity = st.opacity;
+        if (st.legend) {
+            trace.name = st.legend;
+            trace.showlegend = true;
+        } else {
+            trace.showlegend = false;
+        }
+        return trace;
+    }
+
+    function buildTraces3D(spec, env, n) {
+        var traces = [];
+        spec.series.forEach(function (s) {
+            var t = null,
+                i,
+                j;
+            if (s.kind === "surface") {
+                var xs = linspace(s.x[0], s.x[1], n),
+                    ys = linspace(s.y[0], s.y[1], n);
+                var e = localEnv(env, ["x", "y"]);
+                var z = ys.map(function (y) {
+                    e.y = y;
+                    return xs.map(function (x) {
+                        e.x = x;
+                        return finite(evalExpr(s.expr, e));
+                    });
+                });
+                t = { type: "surface", x: xs, y: ys, z: z };
+            } else if (s.kind === "param_surface") {
+                var us = linspace(s.u[0], s.u[1], n),
+                    vs = linspace(s.v[0], s.v[1], n);
+                var pe = localEnv(env, ["u", "v"]);
+                var X = [],
+                    Y = [],
+                    Z = [];
+                for (j = 0; j < n; j++) {
+                    var rx = [],
+                        ry = [],
+                        rz = [];
+                    pe.v = vs[j];
+                    for (i = 0; i < n; i++) {
+                        pe.u = us[i];
+                        rx.push(finite(evalExpr(s.x, pe)));
+                        ry.push(finite(evalExpr(s.y, pe)));
+                        rz.push(finite(evalExpr(s.z, pe)));
+                    }
+                    X.push(rx);
+                    Y.push(ry);
+                    Z.push(rz);
+                }
+                t = { type: "surface", x: X, y: Y, z: Z };
+            } else if (s.kind === "curve3d") {
+                var ts = linspace(s.t[0], s.t[1], CURVE3D_SAMPLES);
+                var ce = localEnv(env, ["t"]);
+                var cx = [],
+                    cy = [],
+                    cz = [];
+                ts.forEach(function (tv) {
+                    ce.t = tv;
+                    cx.push(finite(evalExpr(s.x, ce)));
+                    cy.push(finite(evalExpr(s.y, ce)));
+                    cz.push(finite(evalExpr(s.z, ce)));
+                });
+                t = { type: "scatter3d", mode: "lines", x: cx, y: cy, z: cz };
+            } else {
+                return; // 2D series in a 3D plot: ignored (lowering rejects it)
+            }
+            traces.push(applyStyle3D(t, s.style));
+        });
+        return traces;
+    }
+
     // ── Layout ──────────────────────────────────────────────────────────────
     // Only applies a fixed range when both ends are given (Plotly can't take a
     // half-open range reliably); otherwise the axis autoranges.
@@ -303,12 +404,41 @@
         };
     }
 
+    function sceneAxis(a, defaultTitle) {
+        var out = axisLayout(a || {});
+        delete out.automargin; // not a scene-axis property
+        out.showbackground = false;
+        if (!out.title) out.title = { text: defaultTitle };
+        return out;
+    }
+
+    function buildLayout3D(spec, color, height) {
+        var named = spec.series.some(function (s) {
+            return s.style && s.style.legend;
+        });
+        return {
+            height: height,
+            autosize: true,
+            margin: { l: 0, r: 0, t: 0, b: 0 },
+            paper_bgcolor: "rgba(0,0,0,0)",
+            font: { color: color },
+            uirevision: "keep", // keep the camera when sliders trigger Plotly.react
+            showlegend: named,
+            scene: {
+                xaxis: sceneAxis(spec.x, "x"),
+                yaxis: sceneAxis(spec.y, "y"),
+                zaxis: sceneAxis(spec.z, "z"),
+                aspectmode: spec.equal ? "data" : "cube",
+            },
+        };
+    }
+
     // ── Sliders ─────────────────────────────────────────────────────────────
     function fmt(v) {
         return String(Number(v.toFixed(3)));
     }
 
-    function buildControls(spec, env, onChange) {
+    function buildControls(spec, env, onChange, coarseWhileDragging) {
         if (!spec.params.length) return null;
         var box = document.createElement("div");
         box.className = "plot-controls";
@@ -330,8 +460,14 @@
                 var v = parseFloat(input.value);
                 env[p.name] = v;
                 out.textContent = fmt(v);
-                onChange();
+                onChange(!coarseWhileDragging);
             });
+            if (coarseWhileDragging) {
+                // full-resolution redraw once the slider is released
+                input.addEventListener("change", function () {
+                    onChange(true);
+                });
+            }
             row.appendChild(name);
             row.appendChild(input);
             row.appendChild(out);
@@ -341,53 +477,61 @@
     }
 
     // ── Mount ───────────────────────────────────────────────────────────────
-    function mount(el, Plotly) {
-        var spec;
-        try {
-            spec = JSON.parse(el.getAttribute("data-plot"));
-        } catch (e) {
-            return;
-        }
-        if (!spec || !Array.isArray(spec.series)) return;
-
-        if (
-            spec.series.some(function (s) {
-                return THREE_D[s.kind];
-            })
-        ) {
-            el.setAttribute("data-plot-status", "unsupported"); // fallback stays
-            return;
-        }
-
+    function mount(el, Plotly, spec) {
+        var threeD = is3D(spec);
         var height =
             parseInt(el.getAttribute("data-plot-height"), 10) || DEFAULT_HEIGHT;
         var env = Object.create(null);
         var graph = document.createElement("div");
         var pending = false;
+        var fine = true; // false while a 3D slider is being dragged
+
+        var config = CONFIG;
+        if (threeD) {
+            // WebGL scenes can't be exported as SVG
+            config = Object.assign({}, CONFIG, {
+                toImageButtonOptions: Object.assign(
+                    {},
+                    CONFIG.toImageButtonOptions,
+                    { format: "png" },
+                ),
+            });
+        }
 
         function draw() {
             pending = false;
-            var traces = buildTraces(spec, env);
             var color = getComputedStyle(el).color;
-            Plotly.react(
-                graph,
-                traces,
-                buildLayout(spec, color, height, traces),
-                CONFIG,
-            );
+            if (threeD) {
+                Plotly.react(
+                    graph,
+                    buildTraces3D(spec, env, fine ? GRID : GRID_DRAG),
+                    buildLayout3D(spec, color, height),
+                    config,
+                );
+            } else {
+                var traces = buildTraces(spec, env);
+                Plotly.react(
+                    graph,
+                    traces,
+                    buildLayout(spec, color, height, traces),
+                    config,
+                );
+            }
         }
 
         /**
          * asynchronously updates the graph
+         * @param {boolean} [final] false = low-res (3D slider drag)
          */
-        function schedule() {
+        function schedule(final) {
+            fine = final !== false;
             if (!pending) {
                 pending = true;
                 requestAnimationFrame(draw);
             }
         }
 
-        var controls = buildControls(spec, env, schedule); // fills env defaults
+        var controls = buildControls(spec, env, schedule, threeD); // fills env defaults
         el.textContent = ""; // removes .plot-fallback
         el.appendChild(graph);
         if (controls) el.appendChild(controls);
@@ -442,38 +586,59 @@
 
         // Bind both real-time dragging and final release events
         // graph.on("plotly_relayouting", handleAxisChange);
-        graph.on("plotly_relayout", handleAxisChange);
+        if (!threeD) graph.on("plotly_relayout", handleAxisChange);
     }
 
     // ── Lazy loading ────────────────────────────────────────────────────────
-    var plotlyPromise = null;
-    function loadPlotly() {
-        if (window.Plotly) return Promise.resolve(window.Plotly);
-        if (!plotlyPromise) {
-            plotlyPromise = new Promise(function (resolve, reject) {
+    var loaders = {};
+    function loadPlotly(url) {
+        if (!loaders[url]) {
+            loaders[url] = new Promise(function (resolve, reject) {
                 var s = document.createElement("script");
-                s.src = PLOTLY_URL;
+                s.src = url;
                 s.async = true;
+                // each bundle overwrites window.Plotly, so capture it right
+                // after its script has run
                 s.onload = function () {
                     resolve(window.Plotly);
                 };
                 s.onerror = function () {
-                    plotlyPromise = null;
+                    delete loaders[url];
                     reject(new Error("Plotly failed to load"));
                 };
                 document.head.appendChild(s);
             });
         }
-        return plotlyPromise;
+        return loaders[url];
+    }
+
+    function parseSpec(el) {
+        try {
+            var spec = JSON.parse(el.getAttribute("data-plot"));
+            return spec && Array.isArray(spec.series) ? spec : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function is3D(spec) {
+        return (
+            spec.dim === 3 ||
+            spec.series.some(function (s) {
+                return THREE_D[s.kind];
+            })
+        );
     }
 
     function init() {
         var els = document.querySelectorAll("[data-plot]");
         if (!els.length) return;
         function activate(el) {
-            loadPlotly()
+            var spec = parseSpec(el);
+            if (!spec) return;
+            loadPlotly(is3D(spec) ? PLOTLY_3D_URL : PLOTLY_2D_URL)
                 .then(function (P) {
-                    mount(el, P);
+                    mount(el, P, spec);
                 })
                 .catch(function () {});
         }

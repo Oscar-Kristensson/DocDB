@@ -4,7 +4,8 @@
 //! Schema (unset optional style fields are omitted to keep chunks small):
 //! {
 //!   "type": "plot",
-//!   "x": {min,max,label,log}, "y": {...},
+//!   "dim": 2|3,
+//!   "x": {min,max,label,log}, "y": {...}, "z": {min,max,label,log}|null,
 //!   "series": [
 //!     {"kind":"function","expr":<tree>,"expr_str":"..","domain":[a,b]|null,"style":{..}},
 //!     {"kind":"parametric","x":<tree>,"y":<tree>,"x_str":"..","y_str":"..","t":[a,b],"style":{..}},
@@ -29,8 +30,10 @@ pub fn plot_to_json(plot: &ast::Plot) -> Value {
 
     json!({
         "type":    "plot",
+        "dim":     plot.dim,
         "x":       axis_to_json(&plot.x),
         "y":       axis_to_json(&plot.y),
+        "z":       plot.z.as_ref().map(axis_to_json),
         "series":  series,
         "params":  params,
         "caption": plot.caption,
