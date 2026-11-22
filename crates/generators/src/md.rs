@@ -379,6 +379,13 @@ fn describe_range(var: &str, r: &(f64, f64)) -> String {
     format!("{} from {} to {}", var, fmt_num(r.0), fmt_num(r.1))
 }
 
+fn describe_scale(scale: &Option<f64>) -> String {
+    match scale {
+        Some(s) => format!(", arrow scale {}", fmt_num(*s)),
+        None => String::new(),
+    }
+}
+
 fn describe_series(s: &parser::ast::Series) -> String {
     use parser::ast::Series;
     match s {
@@ -448,6 +455,84 @@ fn describe_series(s: &parser::ast::Series) -> String {
             y,
             z,
             describe_range("t", t),
+            describe_style(style)
+        ),
+        Series::Vector {
+            x,
+            y,
+            dx,
+            dy,
+            style,
+        } => format!(
+            "Vector `({}, {})` from `({}, {})`{}",
+            dx,
+            dy,
+            x,
+            y,
+            describe_style(style)
+        ),
+        Series::Vector3D {
+            x,
+            y,
+            z,
+            dx,
+            dy,
+            dz,
+            style,
+        } => format!(
+            "Vector `({}, {}, {})` from `({}, {}, {})`{}",
+            dx,
+            dy,
+            dz,
+            x,
+            y,
+            z,
+            describe_style(style)
+        ),
+        Series::VectorField {
+            dx,
+            dy,
+            x,
+            y,
+            nx,
+            ny,
+            scale,
+            style,
+        } => format!(
+            "Vector field `(dx, dy) = ({}, {})` for {}, {} on a {} x {} grid{}{}",
+            dx,
+            dy,
+            describe_range("x", x),
+            describe_range("y", y),
+            nx,
+            ny,
+            describe_scale(scale),
+            describe_style(style)
+        ),
+        Series::VectorField3D {
+            dx,
+            dy,
+            dz,
+            x,
+            y,
+            z,
+            nx,
+            ny,
+            nz,
+            scale,
+            style,
+        } => format!(
+            "Vector field `(dx, dy, dz) = ({}, {}, {})` for {}, {}, {} on a {} x {} x {} grid{}{}",
+            dx,
+            dy,
+            dz,
+            describe_range("x", x),
+            describe_range("y", y),
+            describe_range("z", z),
+            nx,
+            ny,
+            nz,
+            describe_scale(scale),
             describe_style(style)
         ),
     }
@@ -547,5 +632,37 @@ mod tests {
             "got: {out}"
         );
         assert!(out.contains("Points (0, 0), (1, 2)"), "got: {out}");
+    }
+
+    #[test]
+    fn plot_summary_describes_single_vectors() {
+        let out = render("#plot[\n#vector(x: 1, y: 2, dx: 3, dy: 4, color: red)\n]");
+        assert!(
+            out.contains("Vector `(3, 4)` from `(1, 2)` (#d62728)"),
+            "got: {out}"
+        );
+
+        let out = render("#plot[\n#vector3d(dx: 1, dy: 1, dz: 1, dashed: true)\n]");
+        assert!(
+            out.contains("Vector `(1, 1, 1)` from `(0, 0, 0)` (dashed)"),
+            "got: {out}"
+        );
+    }
+
+    #[test]
+    fn plot_summary_describes_vector_fields() {
+        let out = render(
+            "#plot(xmin: -2, xmax: 2, ymin: -2, ymax: 2)[\n#vector_field(dx: \"-y\", dy: \"x\", nx: 5, ny: 4, scale: 0.3)\n]",
+        );
+        assert!(
+            out.contains("Vector field `(dx, dy) = (-y, x)` for x from -2 to 2, y from -2 to 2 on a 5 x 4 grid, arrow scale 0.3"),
+            "got: {out}"
+        );
+
+        let out = render(
+            "#plot(xmin: 0, xmax: 1, ymin: 0, ymax: 1, zmin: 0, zmax: 1)[\n#vector_field3d(dx: \"y\", dy: \"z\", dz: \"x\", nx: 3, ny: 3, nz: 3)\n]",
+        );
+        assert!(out.contains("on a 3 x 3 x 3 grid"), "got: {out}");
+        assert!(!out.contains("arrow scale"), "got: {out}");
     }
 }

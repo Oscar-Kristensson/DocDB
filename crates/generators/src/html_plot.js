@@ -5,6 +5,10 @@
 // scrolls into view. If anything fails, the .plot-fallback content stays.
 // The evaluator must stay in sync with Expr::eval in expr.rs.
 //
+//
+// This output target is not thoroughly checked or validated and might be
+// refactored completely (for example replacing plotly entirely).
+//
 // [data-plot] Element ──► IntersectionObserver ──► Lazy-Load Plotly ──► Mount & Parse JSON
 //                                                                       │
 //                ┌───────────────────────<──────────────────────────────┘
@@ -79,8 +83,14 @@
         to_axis: "tozeroy",
         to_previous: "tonexty",
     };
-    var THREE_D = { surface: true, param_surface: true, curve3d: true };
-
+    var THREE_D = {
+        surface: true,
+        param_surface: true,
+        curve3d: true,
+        vector3d: true,
+        vector_field3d: true,
+    };
+    var VECTOR_2D = { vector: true, vector_field: true };
     // ── Expression evaluator ────────────────────────────────────────────────
     function evalExpr(n, env) {
         switch (n.op) {
@@ -263,6 +273,9 @@
                     }),
                     mode: s.style && s.style.marker ? "markers" : "lines",
                 };
+            } else if (VECTOR_2D[s.kind]) {
+                traces.push(vectorRangeTrace(vectorSegments(s, env)));
+                return;
             } else {
                 return;
             }
@@ -361,12 +374,213 @@
                     cz.push(finite(evalExpr(s.z, ce)));
                 });
                 t = { type: "scatter3d", mode: "lines", x: cx, y: cy, z: cz };
+            } else if (s.kind === "vector3d" || s.kind === "vector_field3d") {
+                pushVectors3D(traces, vectorSegments(s, env), s.style);
+                return;
             } else {
                 return; // 2D series in a 3D plot: ignored (lowering rejects it)
             }
             traces.push(applyStyle3D(t, s.style));
         });
         return traces;
+    }
+
+    // ── Vectors ─────────────────────────────────────────────────────────────
+    // Every vector kind is reduced to segments {x0,y0,z0,x1,y1,z1}; 2D ones
+    // are then drawn as annotations, 3D ones as a line + a cone trace.
+    function singleSegment(s, env, three) {
+        var x0 = evalExpr(s.x, env),
+            y0 = evalExpr(s.y, env),
+            z0 = three ? evalExpr(s.z, env) : 0,
+            dx = evalExpr(s.dx, env),
+            dy = evalExpr(s.dy, env),
+            dz = three ? evalExpr(s.dz, env) : 0;
+        if (![x0, y0, z0, dx, dy, dz].every(isFinite)) return [];
+        if (dx === 0 && dy === 0 && dz === 0) return [];
+        return [
+            { x0: x0, y0: y0, z0: z0, x1: x0 + dx, y1: y0 + dy, z1: z0 + dz },
+        ];
+    }
+
+    function fieldSegments(s, env, three) {
+        var xs = linspace(s.x[0], s.x[1], s.nx),
+            ys = linspace(s.y[0], s.y[1], s.ny),
+            zs = three ? linspace(s.z[0], s.z[1], s.nz) : [0];
+        var e = localEnv(env, three ? ["x", "y", "z"] : ["x", "y"]);
+        var raw = [],
+            maxMag = 0,
+            i,
+            j,
+            k;
+        for (k = 0; k < zs.length; k++) {
+            for (j = 0; j < ys.length; j++) {
+                for (i = 0; i < xs.length; i++) {
+                    e.x = xs[i];
+                    e.y = ys[j];
+                    if (three) e.z = zs[k];
+                    var u = finite(evalExpr(s.dx, e)),
+                        v = finite(evalExpr(s.dy, e)),
+                        w = three ? finite(evalExpr(s.dz, e)) : 0;
+                    if (u === null || v === null || w === null) continue;
+                    var m = Math.sqrt(u * u + v * v + w * w);
+                    if (m > maxMag) maxMag = m;
+                    if (m === 0) continue;
+                    raw.push({ p: [xs[i], ys[j], zs[k]], d: [u, v, w] });
+                }
+            }
+        }
+        var cell = Math.min(
+            (s.x[1] - s.x[0]) / (s.nx - 1),
+            (s.y[1] - s.y[0]) / (s.ny - 1),
+        );
+        if (three) cell = Math.min(cell, (s.z[1] - s.z[0]) / (s.nz - 1));
+        var scale =
+            s.scale != null ? s.scale : maxMag > 0 ? (0.9 * cell) / maxMag : 0;
+        return raw.map(function (r) {
+            return {
+                x0: r.p[0],
+                y0: r.p[1],
+                z0: r.p[2],
+                x1: r.p[0] + r.d[0] * scale,
+                y1: r.p[1] + r.d[1] * scale,
+                z1: r.p[2] + r.d[2] * scale,
+            };
+        });
+    }
+
+    function vectorSegments(s, env) {
+        switch (s.kind) {
+            case "vector":
+                return singleSegment(s, env, false);
+            case "vector3d":
+                return singleSegment(s, env, true);
+            case "vector_field":
+                return fieldSegments(s, env, false);
+            case "vector_field3d":
+                return fieldSegments(s, env, true);
+            default:
+                return [];
+        }
+    }
+
+    function hasVectors2D(spec) {
+        return spec.series.some(function (s) {
+            return VECTOR_2D[s.kind];
+        });
+    }
+
+    // Annotations don't take part in autorange, so an invisible marker trace
+    // carries the arrow end points.
+    function vectorRangeTrace(segs) {
+        var x = [],
+            y = [];
+        segs.forEach(function (g) {
+            x.push(g.x0, g.x1);
+            y.push(g.y0, g.y1);
+        });
+        return {
+            type: "scatter",
+            mode: "markers",
+            x: x,
+            y: y,
+            marker: { size: 1, opacity: 0 },
+            hoverinfo: "skip",
+            showlegend: false,
+        };
+    }
+
+    function buildAnnotations(spec, env, color) {
+        var out = [];
+        spec.series.forEach(function (s) {
+            if (!VECTOR_2D[s.kind]) return;
+            var st = s.style || {};
+            vectorSegments(s, env).forEach(function (g) {
+                var a = {
+                    x: g.x1,
+                    y: g.y1,
+                    ax: g.x0,
+                    ay: g.y0,
+                    xref: "x",
+                    yref: "y",
+                    axref: "x",
+                    ayref: "y",
+                    showarrow: true,
+                    text: "",
+                    arrowhead: 2,
+                    arrowsize: 1,
+                    arrowwidth: st.width || 2,
+                    arrowcolor: st.color || color,
+                };
+                if (st.opacity != null) a.opacity = st.opacity;
+                out.push(a);
+            });
+        });
+        return out;
+    }
+
+    // 3D: one line trace for all shafts + one cone trace for all heads.
+    // Cones get unit directions so every head has the same absolute size.
+    function pushVectors3D(traces, segs, st) {
+        if (!segs.length) return;
+        st = st || {};
+        var color = st.color || "#1f77b4";
+        var sx = [],
+            sy = [],
+            sz = [];
+        var tx = [],
+            ty = [],
+            tz = [];
+        var ux = [],
+            uy = [],
+            uz = [];
+        var total = 0;
+        segs.forEach(function (g) {
+            var dx = g.x1 - g.x0,
+                dy = g.y1 - g.y0,
+                dz = g.z1 - g.z0;
+            var len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            sx.push(g.x0, g.x1, null);
+            sy.push(g.y0, g.y1, null);
+            sz.push(g.z0, g.z1, null);
+            tx.push(g.x1);
+            ty.push(g.y1);
+            tz.push(g.z1);
+            ux.push(dx / len);
+            uy.push(dy / len);
+            uz.push(dz / len);
+            total += len;
+        });
+        var shaft = applyStyle3D(
+            { type: "scatter3d", mode: "lines", x: sx, y: sy, z: sz },
+            {
+                color: color,
+                width: st.width || (segs.length > 1 ? 2 : 4),
+                dash: st.dash,
+                opacity: st.opacity,
+                legend: st.legend,
+            },
+        );
+        var cone = {
+            type: "cone",
+            x: tx,
+            y: ty,
+            z: tz,
+            u: ux,
+            v: uy,
+            w: uz,
+            anchor: "tip",
+            sizemode: "absolute",
+            sizeref: (0.2 * total) / segs.length,
+            colorscale: [
+                [0, color],
+                [1, color],
+            ],
+            showscale: false,
+            showlegend: false,
+            hoverinfo: "skip",
+        };
+        if (st.opacity != null) cone.opacity = st.opacity;
+        traces.push(shaft, cone);
     }
 
     // ── Layout ──────────────────────────────────────────────────────────────
@@ -390,11 +604,11 @@
         return out;
     }
 
-    function buildLayout(spec, color, height, traces) {
+    function buildLayout(spec, color, height, traces, annotations) {
         var named = traces.some(function (t) {
             return t.showlegend;
         });
-        return {
+        var layout = {
             height: height,
             autosize: true,
             margin: { l: 55, r: 20, t: 20, b: 45 },
@@ -405,7 +619,14 @@
             yaxis: axisLayout(spec.y),
             showlegend: named,
             dragmode: "pan",
+            annotations: annotations || [],
         };
+        // Arrow directions are only true with equal axis scaling.
+        if (spec.equal || hasVectors2D(spec)) {
+            layout.yaxis.scaleanchor = "x";
+            layout.yaxis.scaleratio = 1;
+        }
+        return layout;
     }
 
     function sceneAxis(a, defaultTitle) {
@@ -519,10 +740,11 @@
                 );
             } else {
                 var traces = buildTraces(spec, env);
+                var annotations = buildAnnotations(spec, env, color);
                 Plotly.react(
                     graph,
                     traces,
-                    buildLayout(spec, color, height, traces),
+                    buildLayout(spec, color, height, traces, annotations),
                     config,
                 );
             }
