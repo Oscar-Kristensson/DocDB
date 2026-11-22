@@ -25,6 +25,10 @@
     var GRID = 50; // surface resolution (GRID x GRID) at rest
     var GRID_DRAG = 25; // while a slider is being dragged
     var CURVE3D_SAMPLES = 400;
+    // Browsers allow only ~8-16 live WebGL contexts per page. A 3D plot that
+    // is further than this from the viewport is purged (context released) and
+    // redrawn when it comes back.
+    var PURGE_MARGIN = "600px";
     var DEFAULT_HEIGHT = 360;
     var SAMPLES = 400;
     var JUMP_FRACTION = 0.5; // break a line when it jumps by > this * y-span
@@ -485,6 +489,8 @@
         var graph = document.createElement("div");
         var pending = false;
         var fine = true; // false while a 3D slider is being dragged
+        var live = true; // false while the Plotly graph is purged (3D only)
+        var camera = null; // last 3D camera, restored after a purge
 
         var config = CONFIG;
         if (threeD) {
@@ -500,12 +506,15 @@
 
         function draw() {
             pending = false;
+            if (!live) return; // purged: restore() redraws
             var color = getComputedStyle(el).color;
             if (threeD) {
+                var layout3d = buildLayout3D(spec, color, height);
+                if (camera) layout3d.scene.camera = camera;
                 Plotly.react(
                     graph,
                     buildTraces3D(spec, env, fine ? GRID : GRID_DRAG),
-                    buildLayout3D(spec, color, height),
+                    layout3d,
                     config,
                 );
             } else {
@@ -537,6 +546,34 @@
         if (controls) el.appendChild(controls);
         el.setAttribute("data-plot-status", "ready");
         draw();
+
+        if (threeD) {
+            // Releases the WebGL context but keeps the DOM, sliders and
+            // slider values. The graph div keeps its height so the page
+            // doesn't jump.
+            var purge = function () {
+                if (!live) return;
+                live = false;
+                var l = graph.layout;
+                camera =
+                    (l && l.scene && l.scene.camera) ||
+                    (graph._fullLayout &&
+                        graph._fullLayout.scene &&
+                        graph._fullLayout.scene.camera) ||
+                    camera;
+                graph.style.height = (graph.offsetHeight || height) + "px";
+                Plotly.purge(graph);
+                el.setAttribute("data-plot-status", "purged");
+            };
+            var restore = function () {
+                if (live) return;
+                live = true;
+                graph.style.height = "";
+                el.setAttribute("data-plot-status", "ready");
+                draw();
+            };
+            el.__plotCtl = { purge: purge, restore: restore };
+        }
 
         // Redraws the plot on panning or zooming
         // Helper function to process axis range changes
@@ -633,12 +670,29 @@
     function init() {
         var els = document.querySelectorAll("[data-plot]");
         if (!els.length) return;
+        // Watches mounted 3D plots with a wide margin: far away -> purge,
+        // back within the margin -> redraw.
+        var ioFar = null;
+        if ("IntersectionObserver" in window) {
+            ioFar = new IntersectionObserver(
+                function (entries) {
+                    entries.forEach(function (e) {
+                        var ctl = e.target.__plotCtl;
+                        if (!ctl) return;
+                        if (e.isIntersecting) ctl.restore();
+                        else ctl.purge();
+                    });
+                },
+                { rootMargin: PURGE_MARGIN },
+            );
+        }
         function activate(el) {
             var spec = parseSpec(el);
             if (!spec) return;
             loadPlotly(is3D(spec) ? PLOTLY_3D_URL : PLOTLY_2D_URL)
                 .then(function (P) {
                     mount(el, P, spec);
+                    if (ioFar && el.__plotCtl) ioFar.observe(el);
                 })
                 .catch(function () {});
         }

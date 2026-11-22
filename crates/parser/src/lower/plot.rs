@@ -49,7 +49,7 @@ pub fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
     for block in body {
         let ast::Block::FuncCall(c) = block else {
             return Err(ast::ParseError::new(
-                "#plot body may only contain #curve, #points, #surface, #param_surface, #curve3d, #param",
+                "#plot body may only contain #curve, #points, #surface, #param_surface, #curve3d, #param, #vector3d, #vector_field3d",
             ));
         };
         let name = c.name.0.clone();
@@ -60,7 +60,8 @@ pub fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
         }
         match name.as_str() {
             "param" => params.push(lower_param(&c)?),
-            "curve" | "points" | "surface" | "param_surface" | "curve3d" => pending.push(c),
+            "curve" | "points" | "surface" | "param_surface" | "curve3d" | "vector"
+            | "vector3d" | "vector_field" | "vector_field3d" => pending.push(c),
             other => {
                 return Err(ast::ParseError::new(format!(
                     "unknown #plot child #{other}"
@@ -113,6 +114,10 @@ pub fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
             "surface" => lower_surface(c, &params, &x, &y)?,
             "param_surface" => lower_param_surface(c, &params)?,
             "curve3d" => lower_curve3d(c, &params)?,
+            "vector" => lower_vector(c, &params)?,
+            "vector3d" => lower_vector3d(c, &params)?,
+            "vector_field" => lower_vector_field(c, &params, &x, &y)?,
+            "vector_field3d" => lower_vector_field3d(c, &params, &x, &y, z.as_ref())?,
             other => {
                 return Err(ast::ParseError::new(format!(
                     "unknown #plot child #{other}"
@@ -123,7 +128,7 @@ pub fn lower_plot(fc: ast::FuncCall) -> Result<ast::Block, ast::ParseError> {
 
     if series.is_empty() {
         return Err(ast::ParseError::new(
-            "#plot needs at least one #curve, #points, #surface, #param_surface or #curve3d",
+            "#plot needs at least one #curve, #points, #surface, #param_surface, #vector3d, #vector_field3d or #curve3d",
         ));
     }
     let needs_x_range = series
@@ -262,7 +267,10 @@ fn lower_points(c: &ast::FuncCall) -> Result<ast::Series, ast::ParseError> {
 }
 
 fn is_3d_series(name: &str) -> bool {
-    matches!(name, "surface" | "param_surface" | "curve3d")
+    matches!(
+        name,
+        "surface" | "param_surface" | "curve3d" | "vector3d" | "vector_field3d"
+    )
 }
 
 /// Variables a series' expressions may use: its own coordinate variables
@@ -547,4 +555,174 @@ fn parse_points(ctx: &str, src: &str) -> Result<Vec<(f64, f64)>, ast::ParseError
         return Err(ast::ParseError::new(format!("{ctx}: 'points' is empty")));
     }
     Ok(out)
+}
+
+// ── Vectors and vector fields ─────────────────────────────────────────────
+
+/// A number or a quoted expression. `default` is used when the key is absent;
+/// without one the key is required.
+fn scalar_arg(
+    ctx: &str,
+    args: &[ast::Arg],
+    key: &str,
+    allowed: &[&str],
+    default: Option<f64>,
+) -> Result<expr::Expr, ast::ParseError> {
+    match helpers::named(args, key) {
+        None => default
+            .map(expr::Expr::Num)
+            .ok_or_else(|| ast::ParseError::new(format!("{ctx} requires a '{key}' argument"))),
+        Some(ast::Value::Int(n)) => Ok(expr::Expr::Num(*n as f64)),
+        Some(ast::Value::Float(f)) if f.is_finite() => Ok(expr::Expr::Num(*f)),
+        Some(ast::Value::Str(_)) => expr_arg(ctx, args, key, allowed),
+        Some(_) => Err(ast::ParseError::new(format!(
+            "{ctx}: '{key}' must be a number or a quoted expression"
+        ))),
+    }
+}
+
+/// Optional integer in `min..=max`, `default` when absent.
+fn count_arg(
+    ctx: &str,
+    args: &[ast::Arg],
+    key: &str,
+    default: usize,
+    min: usize,
+    max: usize,
+) -> Result<usize, ast::ParseError> {
+    match helpers::named(args, key) {
+        None => Ok(default),
+        Some(ast::Value::Int(n)) => match usize::try_from(*n) {
+            Ok(v) if (min..=max).contains(&v) => Ok(v),
+            _ => Err(ast::ParseError::new(format!(
+                "{ctx}: '{key}' must be between {min} and {max}"
+            ))),
+        },
+        Some(_) => Err(ast::ParseError::new(format!(
+            "{ctx}: '{key}' must be an integer"
+        ))),
+    }
+}
+
+fn scale_arg(ctx: &str, args: &[ast::Arg]) -> Result<Option<f64>, ast::ParseError> {
+    let s = helpers::arg_f64(ctx, args, "scale")?;
+    if s.is_some_and(|v| v <= 0.0) {
+        return Err(ast::ParseError::new(format!(
+            "{ctx}: 'scale' must be positive"
+        )));
+    }
+    Ok(s)
+}
+
+/// `#vector(x: 0, y: 0, dx: "a*2", dy: 1, color: red, width: 3)`
+/// 2D arrows are drawn as Plotly annotations, which cannot be dashed or
+/// appear in the legend, so 'dashed', 'dotted' and 'legend' are rejected.
+fn lower_vector(
+    c: &ast::FuncCall,
+    params: &[ast::PlotParam],
+) -> Result<ast::Series, ast::ParseError> {
+    const CTX: &str = "#vector";
+    helpers::check_args(
+        CTX,
+        &c.args,
+        &["x", "y", "dx", "dy", "color", "width", "opacity"],
+    )?;
+    let allowed = scope(&[], params); // params only: no x/t on a single vector
+    Ok(ast::Series::Vector {
+        x: scalar_arg(CTX, &c.args, "x", &allowed, Some(0.0))?,
+        y: scalar_arg(CTX, &c.args, "y", &allowed, Some(0.0))?,
+        dx: scalar_arg(CTX, &c.args, "dx", &allowed, None)?,
+        dy: scalar_arg(CTX, &c.args, "dy", &allowed, None)?,
+        style: lower_style(CTX, &c.args)?,
+    })
+}
+
+/// `#vector3d(x: 0, y: 0, z: 0, dx: 1, dy: 1, dz: "a", color: green, dashed: true)`
+fn lower_vector3d(
+    c: &ast::FuncCall,
+    params: &[ast::PlotParam],
+) -> Result<ast::Series, ast::ParseError> {
+    const CTX: &str = "#vector3d";
+    helpers::check_args(
+        CTX,
+        &c.args,
+        &[
+            "x", "y", "z", "dx", "dy", "dz", "color", "width", "dashed", "dotted", "opacity",
+            "legend",
+        ],
+    )?;
+    let allowed = scope(&[], params);
+    Ok(ast::Series::Vector3D {
+        x: scalar_arg(CTX, &c.args, "x", &allowed, Some(0.0))?,
+        y: scalar_arg(CTX, &c.args, "y", &allowed, Some(0.0))?,
+        z: scalar_arg(CTX, &c.args, "z", &allowed, Some(0.0))?,
+        dx: scalar_arg(CTX, &c.args, "dx", &allowed, None)?,
+        dy: scalar_arg(CTX, &c.args, "dy", &allowed, None)?,
+        dz: scalar_arg(CTX, &c.args, "dz", &allowed, None)?,
+        style: lower_style(CTX, &c.args)?,
+    })
+}
+
+/// `#vector_field(dx: "-y", dy: "x", nx: 12, ny: 12, scale: 0.3, color: blue)`
+/// `xmin`/`xmax`/`ymin`/`ymax` fall back to the #plot's axis ranges.
+fn lower_vector_field(
+    c: &ast::FuncCall,
+    params: &[ast::PlotParam],
+    px: &ast::Axis,
+    py: &ast::Axis,
+) -> Result<ast::Series, ast::ParseError> {
+    const CTX: &str = "#vector_field";
+    helpers::check_args(
+        CTX,
+        &c.args,
+        &[
+            "dx", "dy", "xmin", "xmax", "ymin", "ymax", "nx", "ny", "scale", "color", "width",
+            "opacity",
+        ],
+    )?;
+    let allowed = scope(&["x", "y"], params);
+    Ok(ast::Series::VectorField {
+        dx: scalar_arg(CTX, &c.args, "dx", &allowed, None)?,
+        dy: scalar_arg(CTX, &c.args, "dy", &allowed, None)?,
+        x: range_arg(CTX, &c.args, "xmin", "xmax", (px.min, px.max))?,
+        y: range_arg(CTX, &c.args, "ymin", "ymax", (py.min, py.max))?,
+        nx: count_arg(CTX, &c.args, "nx", 12, 2, 25)?,
+        ny: count_arg(CTX, &c.args, "ny", 12, 2, 25)?,
+        scale: scale_arg(CTX, &c.args)?,
+        style: lower_style(CTX, &c.args)?,
+    })
+}
+
+/// `#vector_field3d(dx: "y", dy: "-x", dz: 0, nx: 5, ny: 5, nz: 5)`
+fn lower_vector_field3d(
+    c: &ast::FuncCall,
+    params: &[ast::PlotParam],
+    px: &ast::Axis,
+    py: &ast::Axis,
+    pz: Option<&ast::Axis>,
+) -> Result<ast::Series, ast::ParseError> {
+    const CTX: &str = "#vector_field3d";
+    helpers::check_args(
+        CTX,
+        &c.args,
+        &[
+            "dx", "dy", "dz", "xmin", "xmax", "ymin", "ymax", "zmin", "zmax", "nx", "ny", "nz",
+            "scale", "color", "width", "opacity",
+        ],
+    )?;
+    let allowed = scope(&["x", "y", "z"], params);
+    let zf = pz.map(|a| (a.min, a.max)).unwrap_or((None, None));
+    Ok(ast::Series::VectorField3D {
+        dx: scalar_arg(CTX, &c.args, "dx", &allowed, None)?,
+        dy: scalar_arg(CTX, &c.args, "dy", &allowed, None)?,
+        dz: scalar_arg(CTX, &c.args, "dz", &allowed, None)?,
+        x: range_arg(CTX, &c.args, "xmin", "xmax", (px.min, px.max))?,
+        y: range_arg(CTX, &c.args, "ymin", "ymax", (py.min, py.max))?,
+        z: range_arg(CTX, &c.args, "zmin", "zmax", zf)?,
+        nx: count_arg(CTX, &c.args, "nx", 6, 2, 12)?,
+        ny: count_arg(CTX, &c.args, "ny", 6, 2, 12)?,
+        nz: count_arg(CTX, &c.args, "nz", 6, 2, 12)?,
+        scale: scale_arg(CTX, &c.args)?,
+        style: lower_style(CTX, &c.args)?,
+    })
 }

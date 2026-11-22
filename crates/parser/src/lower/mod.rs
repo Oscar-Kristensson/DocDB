@@ -1228,5 +1228,118 @@ mod tests {
             );
             assert!(m.contains("reserved"), "{m}");
         }
+
+        #[test]
+        fn vector_lowers_without_axis_range() {
+            let doc = lowered_from("#plot[\n#vector(dx: 1, dy: 2, color: red)\n]");
+            let p = plot_of(&doc);
+            assert_eq!(p.dim, 2);
+            match &p.series[0] {
+                ast::Series::Vector {
+                    x, dx, dy, style, ..
+                } => {
+                    assert_eq!(*x, crate::expr::Expr::Num(0.0)); // default origin
+                    assert_eq!(*dx, crate::expr::Expr::Num(1.0));
+                    assert_eq!(*dy, crate::expr::Expr::Num(2.0));
+                    assert_eq!(style.color, Some(ast::Color("#d62728".into())));
+                }
+                other => panic!("expected Vector, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn vector_components_may_use_params() {
+            let doc = lowered_from(
+                "#plot[\n#param(name: \"a\", min: 0, max: 2)\n#vector(dx: \"a*2\", dy: 1)\n]",
+            );
+            assert_eq!(plot_of(&doc).series.len(), 1);
+        }
+
+        #[test]
+        fn vector_missing_component_errors() {
+            let m = err_of("#plot[\n#vector(dx: 1)\n]");
+            assert!(m.contains("requires a 'dy'"), "{m}");
+        }
+
+        #[test]
+        fn vector_rejects_x_variable_and_dash() {
+            let m = err_of("#plot[\n#vector(dx: \"x\", dy: 1)\n]");
+            assert!(m.contains("unknown variable 'x'"), "{m}");
+            let m = err_of("#plot[\n#vector(dx: 1, dy: 1, dashed: true)\n]");
+            assert!(m.contains("unknown argument 'dashed'"), "{m}");
+        }
+
+        #[test]
+        fn vector3d_sets_dim_3() {
+            let doc = lowered_from("#plot[\n#vector3d(dx: 1, dy: 1, dz: 1, dashed: true)\n]");
+            let p = plot_of(&doc);
+            assert_eq!(p.dim, 3);
+            assert!(p.z.is_some());
+        }
+
+        #[test]
+        fn mixing_vector_and_surface_errors() {
+            let m = err_of(
+                "#plot(xmin: 0, xmax: 1, ymin: 0, ymax: 1)[\n#vector(dx: 1, dy: 1)\n#surface(expr: \"x*y\")\n]",
+            );
+            assert!(m.contains("cannot mix"), "{m}");
+        }
+
+        #[test]
+        fn vector_field_uses_plot_ranges() {
+            let doc = lowered_from(
+                "#plot(xmin: -2, xmax: 2, ymin: -2, ymax: 2)[\n#vector_field(dx: \"-y\", dy: \"x\", nx: 5, ny: 4)\n]",
+            );
+            match &plot_of(&doc).series[0] {
+                ast::Series::VectorField {
+                    x,
+                    y,
+                    nx,
+                    ny,
+                    scale,
+                    ..
+                } => {
+                    assert_eq!(*x, (-2.0, 2.0));
+                    assert_eq!(*y, (-2.0, 2.0));
+                    assert_eq!((*nx, *ny), (5, 4));
+                    assert!(scale.is_none());
+                }
+                other => panic!("expected VectorField, got {:?}", other),
+            }
+        }
+
+        #[test]
+        fn vector_field_errors() {
+            let m = err_of("#plot[\n#vector_field(dx: \"x\", dy: \"y\")\n]");
+            assert!(m.contains("needs both 'xmin' and 'xmax'"), "{m}");
+            let m = err_of(
+                "#plot(xmin: 0, xmax: 1, ymin: 0, ymax: 1)[\n#vector_field(dx: 1, dy: 1, nx: 1)\n]",
+            );
+            assert!(m.contains("'nx' must be between 2 and 25"), "{m}");
+            let m = err_of(
+                "#plot(xmin: 0, xmax: 1, ymin: 0, ymax: 1)[\n#vector_field(dx: \"z\", dy: 1)\n]",
+            );
+            assert!(m.contains("unknown variable 'z'"), "{m}");
+        }
+
+        #[test]
+        fn vector_field3d_lowers_and_needs_z_range() {
+            let doc = lowered_from(
+                "#plot(xmin: 0, xmax: 1, ymin: 0, ymax: 1, zmin: 0, zmax: 1)[\n#vector_field3d(dx: \"y\", dy: \"z\", dz: \"x\", nx: 3, ny: 3, nz: 3)\n]",
+            );
+            let p = plot_of(&doc);
+            assert_eq!(p.dim, 3);
+            match &p.series[0] {
+                ast::Series::VectorField3D { z, nz, .. } => {
+                    assert_eq!(*z, (0.0, 1.0));
+                    assert_eq!(*nz, 3);
+                }
+                other => panic!("expected VectorField3D, got {:?}", other),
+            }
+            let m = err_of(
+                "#plot(xmin: 0, xmax: 1, ymin: 0, ymax: 1)[\n#vector_field3d(dx: 1, dy: 1, dz: 1)\n]",
+            );
+            assert!(m.contains("needs both 'zmin' and 'zmax'"), "{m}");
+        }
     }
 }

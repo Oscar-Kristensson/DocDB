@@ -300,6 +300,47 @@ pub enum Series {
         t: (f64, f64),
         style: Style,
     },
+
+    // Vectors (arrows) and vector fields
+    Vector {
+        x: expr::Expr,
+        y: expr::Expr, // origin
+        dx: expr::Expr,
+        dy: expr::Expr, // direction
+        style: Style,
+    },
+    Vector3D {
+        x: expr::Expr,
+        y: expr::Expr,
+        z: expr::Expr,
+        dx: expr::Expr,
+        dy: expr::Expr,
+        dz: expr::Expr,
+        style: Style,
+    },
+    VectorField {
+        dx: expr::Expr,
+        dy: expr::Expr, // functions of x, y (+ params)
+        x: (f64, f64),
+        y: (f64, f64),
+        nx: usize,
+        ny: usize,
+        scale: Option<f64>, // None = auto-fit to the grid spacing
+        style: Style,
+    },
+    VectorField3D {
+        dx: expr::Expr,
+        dy: expr::Expr,
+        dz: expr::Expr,
+        x: (f64, f64),
+        y: (f64, f64),
+        z: (f64, f64),
+        nx: usize,
+        ny: usize,
+        nz: usize,
+        scale: Option<f64>,
+        style: Style,
+    },
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq, Default)]
