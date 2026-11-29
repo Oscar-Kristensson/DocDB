@@ -21,4 +21,10 @@ export function initialize() {
         css:    () => import('./Envariabelsanalys/cover/figure.css?inline').then(m => m.default),
         script: () => import('./Envariabelsanalys/cover/figure'),
     });
+
+    registerFigure('DigitalDesign_cover', {
+        svg:    () => import('./DigitalDesign/cover/figure.svg?raw').then(m => m.default),
+        css:    () => import('./DigitalDesign/cover/figure.css?inline').then(m => m.default),
+        script: () => import('./DigitalDesign/cover/figure'),
+    });
 }

@@ -1,0 +1,32 @@
+
+
+.segment_display .segment.on .upper {
+    fill: red;
+}
+.segment_display .segment.on .bottom {
+    fill: #590000;
+}
+
+
+.dunit {
+    --animation-distance: 5px;
+    animation: slide-in 1s ease-out backwards;
+    transform-box: fill-box;
+}
+
+@keyframes slide-in {
+    from {
+        transform:
+            translateX(calc(var(--animation-distance) * -0.86602540378))
+            translateY(calc(var(--animation-distance) / -2));
+        opacity: 0;
+        filter: blur(0.05px);
+    }
+
+    to {
+        transform: translateX(0px) translateY(0px);
+        background-color: green;
+        opacity: 1;
+        filter: none;
+    }
+}

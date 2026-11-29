@@ -1,0 +1,261 @@
+<svg width="53.894mm" height="33.2mm" version="1.1" viewBox="0 0 53.894 33.2" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+ <defs>
+  <linearGradient id="linearGradient12" x1="64.036" x2="65.868" y1="-20.226" y2="-20.226" gradientTransform="matrix(1 0 0 -1 84.77 34.4)" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#fd0000" stop-opacity=".76366" offset="0"/>
+   <stop stop-color="#fd0000" offset=".49946"/>
+   <stop stop-color="#fd0000" stop-opacity=".74587" offset="1"/>
+  </linearGradient>
+  <linearGradient id="linearGradient18" x1="64.036" x2="65.868" y1="-20.226" y2="-20.226" gradientTransform="matrix(1 0 0 -1 78.275 38.15)" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#00fd00" stop-opacity=".76366" offset="0"/>
+   <stop stop-color="#00fd00" offset=".49946"/>
+   <stop stop-color="#00fd00" stop-opacity=".74587" offset="1"/>
+  </linearGradient>
+ </defs>
+ <g transform="translate(-84.77 -34.4)">
+  <g transform="translate(6.4951 -3.75)" stroke-linecap="round" stroke-linejoin="round">
+   <g>
+    <path d="m65.385 21.361-0.0019 2.6878" fill="#fd0000" stroke="#000" stroke-width=".1" style="paint-order:markers stroke fill"/>
+    <path d="m64.521 21.361-0.0019 3.3894" fill="#fd0000" stroke="#000" stroke-width=".1" style="paint-order:markers stroke fill"/>
+    <path d="m65.562 21.148v-0.69879c0-0.38279-0.27307-0.6931-0.60993-0.6931s-0.60993 0.31031-0.60993 0.6931v0.69879c0 0.16268 0.27307 0.29456 0.60993 0.29456s0.60993-0.13188 0.60993-0.29456" fill="url(#linearGradient18)" stroke="#00b100" stroke-width=".1" style="paint-order:markers stroke fill"/>
+   </g>
+   <path d="m64.342 21.148a0.60993 0.29456 0 0 1 0.60993-0.29456 0.60993 0.29456 0 0 1 0.60993 0.29456" fill="none" stroke="#008100" stroke-dasharray="0.0999998, 0.3" stroke-width=".1" style="paint-order:markers stroke fill"/>
+   <path d="m65.562 21.148v-0.69879c0-0.38279-0.27307-0.6931-0.60993-0.6931s-0.60993 0.31031-0.60993 0.6931v0.69879c0 0.16268 0.27307 0.29456 0.60993 0.29456s0.60993-0.13188 0.60993-0.29456" fill="none" stroke="#008100" stroke-width=".1" style="paint-order:markers stroke fill"/>
+   <g stroke="#000" stroke-width=".2">
+    <path d="m96.562 69.787v-0.53652l35.507-20.5v0.53652z" fill="#1f2e51" style="paint-order:markers fill stroke"/>
+    <path d="m96.562 69.787v-0.53652l-18.187-10.5-2e-6 0.53652z" fill="#273c67" style="paint-order:markers fill stroke"/>
+    <path d="m132.07 48.75-35.507 20.5-18.187-10.5 35.507-20.5z" fill="#2c4375" style="paint-order:markers fill stroke"/>
+   </g>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round">
+   <g>
+    <path d="m65.385 21.361-0.0019 2.6878" fill="#fd0000" stroke="#000" stroke-width=".1" style="paint-order:markers stroke fill"/>
+    <path d="m64.521 21.361-0.0019 3.3894" fill="#fd0000" stroke="#000" stroke-width=".1" style="paint-order:markers stroke fill"/>
+    <path d="m65.562 21.148 1e-6 -0.69878c0-0.38278-0.27307-0.69308-0.60992-0.69308-0.33685 0-0.60992 0.3103-0.60992 0.69308v0.69878c0 0.16268 0.27307 0.29455 0.60992 0.29455 0.33685 0 0.60992-0.13188 0.60992-0.29455" fill="url(#linearGradient12)" stroke="#b10000" stroke-width=".1" style="paint-order:markers stroke fill"/>
+   </g>
+   <path d="m64.342 21.148a0.60992 0.29455 0 0 1 0.60992-0.29455 0.60992 0.29455 0 0 1 0.60992 0.29455" fill="none" stroke="#820000" stroke-dasharray="0.0999999, 0.3" stroke-width=".1" style="paint-order:markers stroke fill"/>
+   <path d="m65.562 21.148 1e-6 -0.69878c0-0.38278-0.27307-0.69308-0.60992-0.69308-0.33685 0-0.60992 0.3103-0.60992 0.69308v0.69878c0 0.16268 0.27307 0.29455 0.60992 0.29455 0.33685 0 0.60992-0.13188 0.60992-0.29455" fill="none" stroke="#810000" stroke-width=".1" style="paint-order:markers stroke fill"/>
+  </g>
+  <g class="dunit">
+   <use transform="translate(-17.321 10)" xlink:href="#g44"/>
+   <g class="segment_display" transform="matrix(.32976 0 0 .32976 67.731 43.855)" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".1">
+    <g class="segment b" transform="translate(4.9689e-7 -5)" data-seg="b">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment c" transform="translate(5.1961 -2)" data-seg="c">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment g" transform="matrix(-1 0 0 1 195.72 -2)" data-seg="g">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment e" transform="translate(0,1)" data-seg="e">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment d" transform="matrix(-1 0 0 1 200.92 1)" data-seg="d">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment a" transform="matrix(-1 0 0 1 190.53 -5)" data-seg="a">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment f" transform="translate(-5.1962 -2)" data-seg="f">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+   </g>
+  </g>
+  <g class="dunit">
+   <use transform="translate(-13.856 8)" xlink:href="#g44"/>
+   <g class="segment_display" transform="matrix(.32976 0 0 .32976 71.195 41.855)" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".1">
+    <g class="segment b" transform="translate(4.9689e-7 -5)" data-seg="b">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment c" transform="translate(5.1961 -2)" data-seg="c">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment g" transform="matrix(-1 0 0 1 195.72 -2)" data-seg="g">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment e" transform="translate(0,1)" data-seg="e">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment d" transform="matrix(-1 0 0 1 200.92 1)" data-seg="d">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment a" transform="matrix(-1 0 0 1 190.53 -5)" data-seg="a">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment f" transform="translate(-5.1962 -2)" data-seg="f">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+   </g>
+  </g>
+  <g class="dunit">
+   <use transform="translate(-8.6603 5)" xlink:href="#g44"/>
+   <g class="segment_display" transform="matrix(.32976 0 0 .32976 76.391 38.855)" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".1">
+    <g class="segment b" transform="translate(4.9689e-7 -5)" data-seg="b">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment c" transform="translate(5.1961 -2)" data-seg="c">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment g" transform="matrix(-1 0 0 1 195.72 -2)" data-seg="g">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment e" transform="translate(0,1)" data-seg="e">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment d" transform="matrix(-1 0 0 1 200.92 1)" data-seg="d">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment a" transform="matrix(-1 0 0 1 190.53 -5)" data-seg="a">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment f" transform="translate(-5.1962 -2)" data-seg="f">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+   </g>
+  </g>
+  <g class="dunit">
+   <use transform="translate(-5.1962 3)" xlink:href="#g44"/>
+   <g class="segment_display" transform="matrix(.32976 0 0 .32976 79.855 36.855)" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".1">
+    <g class="segment b" transform="translate(4.9689e-7 -5)" data-seg="b">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment c" transform="translate(5.1961 -2)" data-seg="c">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment g" transform="matrix(-1 0 0 1 195.72 -2)" data-seg="g">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment e" transform="translate(0,1)" data-seg="e">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment d" transform="matrix(-1 0 0 1 200.92 1)" data-seg="d">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment a" transform="matrix(-1 0 0 1 190.53 -5)" data-seg="a">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment f" transform="translate(-5.1962 -2)" data-seg="f">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+   </g>
+  </g>
+  <g class="dunit">
+   <g id="g44" transform="translate(-.19022 .10983)">
+    <path d="m118.4 42.346 9e-3 -0.5 2.5801-1.5 9e-3 0.5z" fill="#787878" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".1" style="paint-order:markers fill stroke"/>
+    <path d="m118.41 41.846-4.5248-2.5988v0.5052l4.5158 2.5937z" fill="#9f9f9f" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".1" style="paint-order:markers fill stroke"/>
+    <path d="m120.99 40.346-4.5158-2.5937-2.5891 1.4948 4.5248 2.5988z" fill="#afafaf" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".1" style="paint-order:markers fill stroke"/>
+   </g>
+   <g class="segment_display" transform="matrix(.32976 0 0 .32976 85.051 33.855)" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".1">
+    <g class="segment b" transform="translate(4.9689e-7 -5)" data-seg="b">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment c" transform="translate(5.1961 -2)" data-seg="c">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment g" transform="matrix(-1 0 0 1 195.72 -2)" data-seg="g">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment e" transform="translate(0,1)" data-seg="e">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment d" transform="matrix(-1 0 0 1 200.92 1)" data-seg="d">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment a" transform="matrix(-1 0 0 1 190.53 -5)" data-seg="a">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment f" transform="translate(-5.1962 -2)" data-seg="f">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+   </g>
+  </g>
+  <g class="dunit">
+   <use transform="translate(3.4641 -2)" xlink:href="#g44"/>
+   <g class="segment_display" transform="matrix(.32976 0 0 .32976 88.527 31.848)" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".1">
+    <g class="segment b" transform="translate(4.9689e-7 -5)" data-seg="b">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment c" transform="translate(5.1961 -2)" data-seg="c">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment g" transform="matrix(-1 0 0 1 195.72 -2)" data-seg="g">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment e" transform="translate(0,1)" data-seg="e">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment d" transform="matrix(-1 0 0 1 200.92 1)" data-seg="d">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment a" transform="matrix(-1 0 0 1 190.53 -5)" data-seg="a">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+    <g class="segment f" transform="translate(-5.1962 -2)" data-seg="f">
+     <path class="bottom" d="m95.263 20 3.4641 2h1.732v-1h-1.732l-3.4641-2z" fill="#414141" style="paint-order:markers fill stroke"/>
+     <path class="upper" d="m95.263 19 3.4641 2h1.732v-1l-3.4641-2h-1.732z" fill="#878787" style="paint-order:markers fill stroke"/>
+    </g>
+   </g>
+  </g>
+  <g id="g53">
+   <g transform="translate(.25981 .037499)">
+    <path d="m112.4 49.303v-0.7l-1.2124-0.7v0.7z" fill="#515151" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".075" style="paint-order:markers fill stroke"/>
+    <path d="m112.4 49.303 2.4249-1.4v-0.7l-2.4249 1.4z" fill="#303030" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".075" style="paint-order:markers fill stroke"/>
+    <path d="m114.82 47.203-1.2124-0.7-2.4249 1.4 1.2124 0.7z" fill="#6f6f6f" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".075" style="paint-order:markers fill stroke"/>
+   </g>
+   <g id="g51" transform="translate(.10825 -.062502)">
+    <path d="m113 48.82 0.0971 0.05607v0.46924l-0.0971-0.05607z" fill="#6f6f6f" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".05" style="paint-order:markers fill stroke"/>
+    <path d="m113.1 48.877 0.2165-0.125v0.46924l-0.2165 0.125z" fill="#6f6f6f" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".05" style="paint-order:markers fill stroke"/>
+    <path d="m113 48.82 0.0971 0.05607 0.21651-0.125-0.0971-0.05607z" fill="#6f6f6f" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width=".05" style="paint-order:markers fill stroke"/>
+   </g>
+   <use transform="translate(.54127 -.3125)" xlink:href="#g51"/>
+   <use transform="translate(.97428 -.5625)" xlink:href="#g51"/>
+   <use transform="translate(1.4073 -.8125)" xlink:href="#g51"/>
+  </g>
+  <use transform="translate(3.5972 -2.1039)" xlink:href="#g53"/>
+  <use transform="translate(8.7285 -5.0664)" xlink:href="#g53"/>
+  <use transform="translate(12.193 -7.0664)" xlink:href="#g53"/>
+  <use transform="translate(-8.7574 4.8518)" xlink:href="#g53"/>
+  <use transform="translate(-5.2933 2.8518)" xlink:href="#g53"/>
+ </g>
+</svg>
