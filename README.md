@@ -2,6 +2,12 @@
 
 A compiler for a lightweight markup language (syntax inspired by [Typst](https://typst.app)) that parses text into a structured AST and can render it to different output targets. The primary target is a custom folder structure that acts like a small database — optimized for fast loading and rich interlinking between documents — paired with a web app for navigating the database.
 
+|Target         | Output    |
+|---------------|-----------|
+| HTML          |![Alt text for the image](docs/res/html.png)|
+| Markdown      |![Alt text for the image](docs/res/md.png)|
+| JSON          | Unavailable |
+
 ## Project Goals
 
 This project has two major parts:
