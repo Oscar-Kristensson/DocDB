@@ -39,8 +39,7 @@ function TheoremTitle(kind: TheoremKind, title: InlineNode[] | null | undefined,
     )
 
     if (!title || title === null) {
-        console.warn(`Theorem title is ${title}`, title, kind);
-        return h('span', {}, ["Theorem title is null"]);
+        return h('span', {}, [utils.capitalizeFirstLetter(i18n.t("theorem"))]);
     }
 
 

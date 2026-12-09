@@ -27,5 +27,6 @@ export const sv: Strings = {
         }
     },
     failedToLoadImage: "Inladdningen av bilden misslyckades",
-    by: "av"
+    by: "av",
+    theorem: "sats"
 };

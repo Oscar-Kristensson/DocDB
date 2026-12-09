@@ -9,8 +9,9 @@ type SimpleEnvType = db.SimpleEnvBlockT['type'];
 const ENV_CONFIG: Record<SimpleEnvType, { label: string; tag: string; collapsible?: boolean }> = {
     definition: { label: 'Definition',  tag: 'div' },
     deep_dive:  { label: 'Deep Dive',   tag: 'details', collapsible: true },
-    example:    { label: 'Example',     tag: 'div' },
+    example:    { label: 'Example',     tag: 'div',     collapsible: true  },
     summary:    { label: 'Summary',     tag: 'aside' },
+    proof:      { label: 'Proof',       tag: 'aside' },
 };
 
 interface EnvironmentProps {

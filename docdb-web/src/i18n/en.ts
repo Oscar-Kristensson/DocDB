@@ -11,6 +11,7 @@ export interface Strings {
     difficulty: (level: Difficulty) => string;
     failedToLoadImage: string;
     by: string;
+    theorem: string;
 
 }
 
@@ -23,4 +24,5 @@ export const en: Strings = {
     difficulty: (level: Difficulty) => level,
     failedToLoadImage: "Failed to load image",
     by: "by",
+    theorem: "theorem"
 };

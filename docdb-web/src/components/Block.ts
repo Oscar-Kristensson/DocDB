@@ -102,6 +102,9 @@ export function renderBlock(block: BlockNode, lang: i18n.Locale): HTMLElement {
         case 'summary':
             return SimpleEnv(block, lang);
 
+        case 'note':
+            return h('p', block.body.map(block => renderBlock(block, lang)))
+
         case 'plot':
             return Plot(block);
 
