@@ -146,6 +146,7 @@ npm run build
 
 
 ## Roadmap
+- [ ] Adding interactive graphs/canvas
 - [ ] LaTeX output target
 - [ ] Add custom behavior for code documentation
 - [ ] (inprogress) Reader/rendering framework for browsing the interconnected DB

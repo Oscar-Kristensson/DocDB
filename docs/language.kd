@@ -1,0 +1,145 @@
+#h1[DocDB Language Documentation]
+This is the documentation for the language used in DocDB. The syntax is inspired by Typst syntax.
+
+
+#h2[Basic formatting]
+#h3[Headings]
+Headings are written as `#<heading level>[<content>]` — note the leading `#`, which is required. For example: `#h1[Heading documentation]`. The different levels of headings are
+
+
+#table(columns: 2, header-rows: 0)[Syntax][Result][
+`h1`/`heading`][The top level heading][
+`h2`][The top level heading][
+...][...][
+`h6`][The smallest heading]
+
+
+#h3[Inline]
+#table(columns: 2, header-rows: 0)[Syntax][Result][
+`*bold*`][**Bold** text][
+`_italic_`][*Italic* text][
+`@label`][A reference to another node, resolved in a later semantic pass]
+
+The characters `:`, `,`, `(`, `)`, `[`, and `]` may also appear as plain inline text outside of headings, function-call argument lists, and bracketed bodies — they don't need escaping in ordinary prose.
+
+
+
+#h3[Function calls]
+
+Generic `#name(...)[...]` syntax, usable at block level or inline:
+
+```
+#note(type: warning)[This is *important*]
+```
+
+- The argument list `(key: value, ...)` is optional and currently supports only named string arguments — no positional arguments and no non-string value types yet, despite the AST modeling `Int`, `Float`, `Bool`, and nested `Content` values.
+- The body is optional. If present, it consists of one or more consecutive bracketed groups, e.g. `#figure[image.png][A caption]`. Each `[...]` group becomes its own block in `FuncCall.body` — currently always a `Paragraph` block containing that group's inline content.
+- A `#name` is treated as a heading only when `name` is one of `h1`–`h6` or `heading`; otherwise it's parsed as a generic function call.
+
+
+#h3[Escaping]
+Use `\` to escape a character that would otherwise have special meaning, e.g. `\#` or `\*`.
+
+
+
+
+#h3[Lists]
+
+Lists are written one item per line, with a leading marker:
+
+| Marker | Result            |
+|--------|-------------------|
+| `-`    | Unordered list    |
+| `+`    | Ordered list      |
+
+```
+- First item
+- Second item
+- Third item
+```
+
+- First item
+- Second item
+- Third item
+
+
+A few rules to be aware of:
+
+- The marker is only recognized at the **start of a line**. `-` and `+` appearing anywhere else (`a - b`, `1 + 1`) are read as ordinary inline text, not list markers.
+- Each item runs for a single line — there's no continuation onto the next line within an item, and no blank-line paragraph inside an item the way there is for ordinary paragraphs.
+- A list ends as soon as a line doesn't start with the matching marker. In particular, mixing markers (`-` followed by `+`) ends the first list and starts a second one immediately after — there's currently no way to mix ordered and unordered items in a single list. (maybe subject to change)
+- An item's content is parsed as inline content, so `*bold*`, `_italic_`, `@label`, and `#func[...]` all work inside list items the same as in a paragraph.
+
+#h2[Functions]
+#h3[Proofs]
+A node, often used to link with a theorem, that contains the proof of a theorem. 
+
+```
+#proof(of: label-to-theorem)[content]
+```
+
+- `of`: label to the theorem that is proven
+
+**Example**
+```
+#proof(of: thm-pythagoras)[
+Arrange four identical right-angled triangles with legs $a$, $b$, and hypotenuse $c$ inside a large square of side length $a + b$ so that the hypotenuses form an inner tilted square of side length $c$.
+The area of the large square equals the sum of the areas of the four triangles and the inner square:
+$$
+(a + b)^2 = 4 dot (1/2 a b) + c^2
+$$
+
+Expanding and simplifying both sides gives:
+$$
+a^2 + 2a b + b^2 = 2a b + c^2 \\ 
+a^2 + b^2 = c^2
+$$
+]
+
+```
+
+#h3[Definitions]
+A definition of a mathematical concept or similar
+
+```
+#definition(title: "the name of the definition")[content]
+```
+
+**Example**
+
+```
+#definition(title: "Functions")[
+Let $D$ and $S$ be sets. A function $f: D \to S$ is a rule that assigns a value $f(x)$ in set $S$ to a unique element in set $D$.
+]
+```
+
+- `title`: the name of the definition (optional)
+
+
+
+
+#h3[Theorem]
+A definition of a mathematical concept or similar
+
+```
+#theorem(title: "the name of the theorem")[content]
+```
+- `title`: the name of the theorem (optional)
+
+
+
+**Example**
+
+```
+#theorem(title: "Pythagorean Theorem")[
+In a right-angled triangle, the square of the 
+length of the hypotenuse is equal to the sum 
+of the squares of the lengths of the other 
+two sides.
+$$
+a^2 + b^2 = c^2
+$$
+]
+```
+
+- `title`: the name of the theorem (optional)
