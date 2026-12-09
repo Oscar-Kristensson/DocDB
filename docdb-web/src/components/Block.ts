@@ -4,6 +4,7 @@ import { Theorem } from "./Theorem"
 import { SimpleEnv } from "./Environment";
 import { Image } from "./Image";
 import * as i18n from "../i18n"
+import { Plot } from "./Plot";
 
 // Adjust these imports/helpers as needed based on your project
 declare function renderFuncCall(block: any): HTMLElement;
@@ -54,6 +55,12 @@ export function renderInline(node: InlineNode): HTMLElement | string {
       return h('a', { href: `#${node.resolved ?? node.label}` }, [node.label]);
     case 'concept':
       return h('span', { class: 'concept'}, [node.body])
+    case 'inline_code':
+        return h('span', {}, [node.value])
+    case 'italic':
+        return h('span', {}, node.body.map(renderInline))
+    case 'func_call':
+        return h('span', {}, [`Func call ${node.name}`])
     default: {
       console.warn(`Node of type ${JSON.stringify(node)} is not supported`)
       const _exhaustive: never = node;
@@ -90,9 +97,13 @@ export function renderBlock(block: BlockNode, lang: i18n.Locale): HTMLElement {
 
         case 'definition':
         case 'deep_dive':
+        case 'proof':
         case 'example':
         case 'summary':
             return SimpleEnv(block, lang);
+
+        case 'plot':
+            return Plot(block);
 
         default: {
             const _exhaustive: never = block;
