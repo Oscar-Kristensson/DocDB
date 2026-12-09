@@ -74,6 +74,19 @@ impl Database {
         self
     }
 
+    /// Overrides the output path from `project.config.json`. Passing `None`
+    /// leaves the configured path untouched, so callers can forward an
+    /// optional CLI value without branching.
+    ///
+    /// Relative paths resolve against the process's current working
+    /// directory, since they are handed to `std::fs` as they are.
+    pub fn with_output_path(mut self, output_path: Option<PathBuf>) -> Self {
+        if let Some(path) = output_path {
+            self.output_path = Some(path);
+        }
+        self
+    }
+
     pub fn books(&self) -> &[Book] {
         &self.books
     }
