@@ -1,5 +1,6 @@
-import { BASE_DB, isDBBookIndex, isDBManifest, type DBBookIndex, type DBChunk, type DBManifest } from "./struct";
+import { BASE_DB, SUPPORTED_MANIFEST_VERSION, isDBBookIndex, isDBManifest, type DBBookIndex, type DBChunk, type DBManifest } from "./struct";
 import { validateChunk } from "./ast";
+import * as utils from "../utils"
 
 export class NetworkError extends Error {
     constructor(url: string, cause: unknown) {
@@ -26,6 +27,16 @@ export class ValidationError extends Error {
         this.name = "ValidationError";
         this.details = details;
     }
+}
+
+
+export class ManifestVersionError extends Error {
+  constructor(public found: string, public supported: string) {
+    super(
+      `This site understands DB format ${supported}, but the database is ` +
+      `format ${found}. Rebuild the DB with \`docdb build\` or update the site.`
+    );
+  }
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -63,6 +74,10 @@ async function fetchJson(url: string, retries = 2): Promise<unknown> {
 export async function loadManifest(): Promise<DBManifest> {
     const json = await fetchJson(`${BASE_DB}manifest.json`);
     if (!isDBManifest(json)) throw new ValidationError("manifest");
+
+    if (!utils.compatibleVersions(json.version, SUPPORTED_MANIFEST_VERSION)) {
+        throw new ManifestVersionError(json.version, SUPPORTED_MANIFEST_VERSION);
+    }
     return json;
 }
 

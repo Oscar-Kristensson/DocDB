@@ -27,3 +27,12 @@ export function oneOf(value: any, allowedValues: any[]): boolean {
 export function capitalizeFirstLetter(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
+
+
+export function compatibleVersions(found: string, supported: string): boolean {
+  const [fMaj, fMin] = found.split('.').map(Number);
+  const [sMaj, sMin] = supported.split('.').map(Number);
+  if (Number.isNaN(fMaj) || Number.isNaN(fMin)) return false;
+  if (fMaj !== sMaj) return false;
+  return sMaj === 0 ? fMin === sMin : fMin <= sMin; // 0.x: minor is breaking
+}
