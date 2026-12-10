@@ -1,0 +1,10 @@
+
+
+body.error .error-container {
+    display: flex;
+}
+
+body.error .error-container .text-container {
+    margin-left: 16px;
+    display: block;
+}

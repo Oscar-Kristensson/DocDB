@@ -2,7 +2,7 @@ import * as utils from "../utils";
 
 export const BASE = import.meta.env.BASE_URL;
 export const BASE_DB = `${BASE}db/`
-export const SUPPORTED_MANIFEST_VERSION = '0.2.0';
+export const SUPPORTED_MANIFEST_VERSION = '0.1.0';
 
 export interface DBManifestBookEntry {
     name: string,

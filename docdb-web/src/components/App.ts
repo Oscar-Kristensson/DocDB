@@ -4,7 +4,7 @@ import * as data from '../data'
 import * as db from '../db'
 import * as anm from "../animatedFigures";
 import { hasBook } from '../db/struct';
-
+import * as page from "../page"
 
 
 
@@ -74,7 +74,15 @@ export function App(): HTMLElement {
 
 
         openBook(bookID);
-    });
+    })
+    .catch(error => {
+        if (error instanceof db.ManifestVersionError) {
+            console.error("The mainfest version does not match, aborted loading", error)
+        }
+        page.err.showErrorScreen("Failed to load Summaries", "The summaries website is currently experiencing some problems. Try to reloading the page and wait until the page gets back online.")
+    })
+
+    ;
 
     return h('div', { class: 'app' }, [nav, host]) as HTMLElement;
 }

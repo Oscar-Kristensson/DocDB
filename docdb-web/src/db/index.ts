@@ -1,4 +1,4 @@
-export { loadManifest, loadChunk, currentLabel, loadBookIndex } from "./router"
+export { loadManifest, loadChunk, currentLabel, loadBookIndex, ManifestVersionError } from "./router"
 export type { DBBookIndex, DBManifest } from "./struct"
 export { hasBook } from "./struct"
 
