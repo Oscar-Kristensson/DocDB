@@ -291,7 +291,7 @@ pub fn func_registry() -> HashMap<&'static str, FuncSignature> {
         FuncSignature {
             params: &[
                 ParamSpec {
-                    name: "term",
+                    name: "title",
                     ty: STR,
                     required: false,
                 },

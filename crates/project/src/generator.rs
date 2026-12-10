@@ -352,10 +352,7 @@ impl Book {
             // Rewrite image srcs on this chunk's *copy* of the blocks, so
             // `self.document` stays untouched for other output targets.
             assets.rewrite_blocks(&self.source_dir, &mut window_doc.body);
-            println!(
-                "Rewrote blocks for {}",
-                books_folder_path.to_str().unwrap_or_default()
-            );
+            println!("Rewrote block {} {}", self.name, i,);
 
             // JsonGen produces { blocks, symbol_table } — wrap it with the
             // chunk envelope fields the DB layer needs.
