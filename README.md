@@ -146,10 +146,22 @@ npm run build
 
 
 ## Roadmap
+A rough roadmap. Note that this is not ordered and is subject to change. A (?) signals that the feature is under consideration
+
 - [ ] Adding interactive graphs/canvas
-- [ ] LaTeX output target
+- [ ] Elements
+    - [ ] Advanced code node with support for output
+    - [ ] Scripting (?)
+- [ ] Output targets
+    - [ ] typst (using mitex for math) 
+    - [ ] LaTeX
+    - [ ] pandoc (?)
+    - [ ] epub (?)
+    - [ ] bytes folder structure instead JSON
 - [ ] Add custom behavior for code documentation
-- [ ] (inprogress) Reader/rendering framework for browsing the interconnected DB
+- [ ] Automatically generated formula sheet 
+- [ ] Links between chunks and books 
+- [ ] (inprogress) Reader/rendering framework for browsing the interconnected DB (separate repo)
 
 ## Contributing
 This project is in an exploratory stage and the syntax/AST are still subject to change. If you're hacking on the parser, the existing tests in `parser.rs` and `lexer.rs` are the best reference for expected behavior.
