@@ -116,11 +116,21 @@ Use `\` to escape a character that would otherwise have special meaning, e.g. `\
 The compiler is a standard Rust (Cargo) project.
 
 ```bash
-cargo build
+cargo run
 cargo test
 ```
 
 Each module ships with its own unit tests (see the `#[cfg(test)]` blocks in `lexer.rs` and `parser.rs`) covering tokenization, headings, bold/italic inlines, references, and function calls with arguments.
+
+### Packaging
+The compiler can be packaged using the `package.py` script
+
+```bash
+python scripts/package.py
+```
+
+and the output can be found in /dist/docdb-compiler. The compiler is verified to work on MacOS and Windows.
+
 
 ### Web
 To run the website in the development mode
