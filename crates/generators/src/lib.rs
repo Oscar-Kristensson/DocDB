@@ -2,6 +2,7 @@ pub mod html;
 pub mod json;
 pub mod md;
 pub mod plot_json;
+pub mod typst;
 
 pub fn add(left: u64, right: u64) -> u64 {
     left + right

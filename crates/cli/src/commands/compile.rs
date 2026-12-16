@@ -269,6 +269,10 @@ fn run(cmd: &ParsedCommand) -> Result<(), CliError> {
             html_generator = Some(generator);
             res
         }
+        "typ" | "typst" => {
+            let mut generator = generators::typst::TypstGen::new();
+            generator.generate(resolved_document)
+        }
         "md" | "markdown" => generators::md::MarkdownGen.generate(resolved_document),
         _ => {
             return Err(CliError {
