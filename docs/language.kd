@@ -1,5 +1,9 @@
 #h1[DocDB Language Documentation]
-This is the documentation for the language used in DocDB. The syntax is inspired by Typst syntax.
+This is the documentation for the language used in DocDB. The syntax is inspired by Typst syntax. 
+
+>[!Note]
+> Since this is project is in early development, the documentation might not be up-to-date with the actual compiler and the syntax may change in future versions of the compiler. A good way to verify that the documentation is correct is to look at the tests in the code. 
+
 
 
 #h2[Basic formatting]

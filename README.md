@@ -65,6 +65,8 @@ resolve (`semantic.rs`)
 
 
 ## Syntax Overview
+>[!Note]
+> This section is currently being moved to [docs/language.md](docs/language.md) and might not be entirely up-to-date.
 
 The syntax is inspired by Typst's `#function[content]` model.
 
@@ -133,6 +135,9 @@ and the output can be found in /dist/docdb-compiler. The compiler is verified to
 
 
 ### Web
+> [!NOTE]
+> The web viewer is currently being migrated to a separate repo, possibly making this section obsolete
+
 To run the website in the development mode
 ```bash
 cd docdb-web
