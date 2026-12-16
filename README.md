@@ -168,7 +168,7 @@ A rough roadmap. Note that this is not ordered and is subject to change. A (?) s
     - [ ] Advanced code node with support for output
     - [ ] Scripting (?)
 - [ ] Output targets
-    - [ ] typst (using mitex for math) 
+    - [ ] typst (using mitex for math, experimental) 
     - [ ] LaTeX
     - [ ] pandoc (?)
     - [ ] epub (?)

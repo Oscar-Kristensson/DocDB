@@ -122,7 +122,7 @@ pub fn command() -> Command {
         .arg(OptSpec::option(
             "format",
             Some('f'),
-            "output format (json, html, md) [default: json, or the preset's format]",
+            "output format (json, html, md, typ) [default: json, or the preset's format]",
         ))
         .arg(OptSpec::option("preset", Some('p'), &preset_help))
         .arg(OptSpec::flag("list_presets", None, "list available presets and exit"))
