@@ -137,8 +137,43 @@ pub struct ProjectConfig {
     pub output_path: PathBuf,
 }
 
-pub fn load_project_config(project_path: &Path) -> Result<ProjectConfig, LoaderError> {
-    let config_path = project_path.join("project.config.json");
+/// Name of the committed, shared project config.
+const CONFIG_FILE: &str = "project.config.json";
+
+/// Name of the optional, per-machine override file (keep it out of git).
+const LOCAL_CONFIG_FILE: &str = "local.project.config.json";
+
+/// Shape of `project_path/local.project.config.json`. Every field is optional;
+/// a field that is present replaces the value from `project.config.json`.
+/// Unknown keys are rejected so a typo like "ouput_path" fails loudly
+/// instead of being silently ignored.
+#[derive(serde::Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct LocalProjectConfig {
+    pub name: Option<String>,
+    pub books: Option<Vec<String>>,
+    pub output_path: Option<PathBuf>,
+}
+
+impl ProjectConfig {
+    /// Overrides every field that is set in `local`.
+    fn apply_local(&mut self, local: LocalProjectConfig) {
+        if let Some(name) = local.name {
+            self.name = name;
+        }
+        if let Some(books) = local.books {
+            self.books = books;
+        }
+        if let Some(output_path) = local.output_path {
+            self.output_path = output_path;
+        }
+    }
+}
+
+/// Loads `project.config.json` exactly as committed, with no local overrides.
+/// Use this when you intend to write the config back to disk.
+pub fn load_base_project_config(project_path: &Path) -> Result<ProjectConfig, LoaderError> {
+    let config_path = project_path.join(CONFIG_FILE);
     let config_text =
         fs::read_to_string(&config_path).map_err(|source| LoaderError::ReadProjectConfig {
             path: config_path.clone(),
@@ -146,9 +181,45 @@ pub fn load_project_config(project_path: &Path) -> Result<ProjectConfig, LoaderE
         })?;
 
     serde_json::from_str(&config_text).map_err(|source| LoaderError::ParseProjectConfig {
-        path: config_path.clone(),
+        path: config_path,
         source,
     })
+}
+
+/// Loads `local.project.config.json` if it exists. A missing file is not an
+/// error (returns `Ok(None)`); an unreadable or malformed one is.
+fn load_local_project_config(
+    project_path: &Path,
+) -> Result<Option<LocalProjectConfig>, LoaderError> {
+    let local_path = project_path.join(LOCAL_CONFIG_FILE);
+
+    let text = match fs::read_to_string(&local_path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(source) => {
+            return Err(LoaderError::ReadProjectConfig {
+                path: local_path,
+                source,
+            });
+        }
+    };
+
+    serde_json::from_str(&text)
+        .map(Some)
+        .map_err(|source| LoaderError::ParseProjectConfig {
+            path: local_path,
+            source,
+        })
+}
+
+/// Loads the effective config: `project.config.json` with any
+/// `local.project.config.json` overrides applied on top.
+pub fn load_project_config(project_path: &Path) -> Result<ProjectConfig, LoaderError> {
+    let mut config = load_base_project_config(project_path)?;
+    if let Some(local) = load_local_project_config(project_path)? {
+        config.apply_local(local);
+    }
+    Ok(config)
 }
 
 /// Reads a project rooted at `project_path` and builds a [`Database`].

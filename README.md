@@ -22,6 +22,11 @@ Currently, this repository contains the **lexer and parser** for the compiler's 
 🚧 **Early development.** The lexer and parser can tokenize and parse the core syntax below into an AST. Some parts do not exist yet, such as the LaTeX output target and interlinked references. Furthermore some parts of the code are in need of code review and/or refactoring including: 
 
 - The plot parser/target implementations
+- The output generator should 
+    - be merged under a similar API
+    - have better handling of image dimensions 
+    - further testing to find bugs
+    - fix, finish and remove the experimental status on the typst target
 - The parser module should be split into submodules since the individual files are becoming rather long
 - The whole reader framework needs both code review and updating to support all features.
 
