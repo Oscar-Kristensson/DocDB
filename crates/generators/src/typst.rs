@@ -111,7 +111,12 @@ impl TypstGen {
 
         let body = self.blocks(&doc.body);
         if self.standalone {
-            format!("{PREAMBLE}\n{body}\n")
+            let outline = if parser::outline::build_outline(&doc.body).is_empty() {
+                ""
+            } else {
+                "#outline()\n\n"
+            };
+            format!("{PREAMBLE}\n{outline}{body}\n")
         } else {
             format!("{body}\n")
         }

@@ -203,7 +203,11 @@ impl HtmlGen {
         include_katex: bool,
         include_css: bool,
     ) -> String {
-        let body = self.generate_fragment(doc);
+        let mut body = self.generate_fragment(doc);
+        let nav = outline_to_html(&parser::outline::build_outline(&doc.body));
+        if !nav.is_empty() {
+            body = format!("{nav}\n{body}");
+        }
         let indented_body = indent_lines(&body, 1);
 
         let include_katex = if include_katex { HTML_KATEX_SCRIPT } else { "" };
@@ -867,6 +871,49 @@ impl HtmlGen {
 /// Prepends `depth` levels of indentation to a single-line string.
 fn pad(depth: usize, s: &str) -> String {
     format!("{}{}", INDENT_UNIT.repeat(depth), s)
+}
+
+fn outline_to_html(entries: &[parser::outline::OutlineEntry]) -> String {
+    if entries.is_empty() {
+        return String::new();
+    }
+    let mut lines = vec!["<nav class=\"outline\">".to_string(), pad(1, "<ul>")];
+    let mut prev = 0;
+
+    for (i, (e, d)) in entries
+        .iter()
+        .zip(parser::outline::depths(entries))
+        .enumerate()
+    {
+        if d > prev {
+            lines.push(pad(2 * d + 1, "<ul>"));
+        } else if i > 0 {
+            lines.push(pad(2 * prev + 2, "</li>"));
+            for k in (d + 1..=prev).rev() {
+                lines.push(pad(2 * k + 1, "</ul>"));
+                lines.push(pad(2 * k, "</li>"));
+            }
+        }
+        lines.push(pad(2 * d + 2, "<li>"));
+        lines.push(pad(
+            2 * d + 3,
+            &format!(
+                "<a href=\"#{}\">{}</a>",
+                escape_attr(&e.id),
+                escape_text(&e.title)
+            ),
+        ));
+        prev = d;
+    }
+
+    lines.push(pad(2 * prev + 2, "</li>"));
+    for k in (1..=prev).rev() {
+        lines.push(pad(2 * k + 1, "</ul>"));
+        lines.push(pad(2 * k, "</li>"));
+    }
+    lines.push(pad(1, "</ul>"));
+    lines.push("</nav>".to_string());
+    lines.join("\n")
 }
 
 /// Indents every line of a (possibly multi-line) string by `depth` levels.

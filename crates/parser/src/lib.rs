@@ -55,6 +55,7 @@ pub mod ast;
 pub mod expr;
 pub mod lexer;
 pub mod lower;
+pub mod outline;
 pub mod parser;
 pub mod registry;
 pub mod semantic;

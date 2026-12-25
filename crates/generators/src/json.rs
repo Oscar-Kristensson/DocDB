@@ -58,6 +58,7 @@ impl JsonGen {
             "blocks": blocks,
             "symbol_table": symbol_table,
             "errors": doc.errors,
+            "outline": parser::outline::build_outline(&doc.body),
         })
     }
 

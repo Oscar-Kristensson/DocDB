@@ -2,7 +2,7 @@ pub struct MarkdownGen;
 
 impl MarkdownGen {
     pub fn generate(&mut self, doc: &parser::registry::ResolvedDocument) -> String {
-        let mut out = String::new();
+        let mut out = outline_to_md(&parser::outline::build_outline(&doc.body));
         for block in &doc.body {
             out.push_str(&self.emit_block(block));
         }
@@ -60,9 +60,13 @@ impl MarkdownGen {
         // GitHub, kramdown, pandoc) auto-slugify headings already, but this
         // makes the anchor match our own label exactly rather than relying
         // on the renderer's slugification agreeing with ours.
+        let anchor = match &h.id {
+            Some(id) => format!("<a id=\"{}\"></a>\n", id.0),
+            None => String::new(),
+        };
         match &h.label {
-            Some(label) => format!("{} {} {{#{}}}\n\n", prefix, body, label.0),
-            None => format!("{} {}\n\n", prefix, body),
+            Some(label) => format!("{anchor}{} {} {{#{}}}\n\n", prefix, body, label.0),
+            None => format!("{anchor}{} {}\n\n", prefix, body),
         }
     }
 
@@ -326,6 +330,24 @@ impl MarkdownGen {
         out.push('\n');
         out
     }
+}
+
+fn outline_to_md(entries: &[parser::outline::OutlineEntry]) -> String {
+    let mut out = String::new();
+    for (e, depth) in entries.iter().zip(parser::outline::depths(entries)) {
+        let mut title = String::new();
+        for c in e.title.chars() {
+            if "\\[]*_`<>".contains(c) {
+                title.push('\\');
+            }
+            title.push(c);
+        }
+        out.push_str(&format!("{}- [{}](#{})\n", "  ".repeat(depth), title, e.id));
+    }
+    if !out.is_empty() {
+        out.push('\n');
+    }
+    out
 }
 
 // ── Plot description helpers ─────────────────────────────────────────────

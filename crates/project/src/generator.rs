@@ -15,7 +15,7 @@ use crate::assets::AssetStore;
 const CHUNK_SIZE: usize = 80; // 80 chunks makes sure that chunks (at least in testing) stay below 64 kB
 
 /// Manifest schema version — bump when the on-disk format changes.
-const MANIFEST_VERSION: &str = "0.1.0";
+const MANIFEST_VERSION: &str = "0.2.0";
 
 // ── On-disk JSON shapes ───────────────────────────────────────────────────────
 
@@ -292,6 +292,18 @@ impl Book {
             .map(|(label, id)| (label.0.clone(), json!(id.0)))
             .collect();
 
+        let outline: Vec<Value> = parser::outline::build_outline(&self.document.body)
+            .into_iter()
+            .map(|e| {
+                json!({
+                    "level": e.level,
+                    "title": e.title,
+                    "id":    e.id,
+                    "chunk": e.block / CHUNK_SIZE,
+                })
+            })
+            .collect();
+
         let mut index = json!({
             "name":          self.name,
             "symbol_table":  symbol_table,
@@ -300,6 +312,7 @@ impl Book {
             // Asset file names under <root>/assets/ used by this book, so
             // "save for offline" doesn't have to walk every block.
             "assets": assets,
+            "outline": outline,
         });
 
         // Merge meta's fields (language, description, course, tags) into the top level.

@@ -54,6 +54,9 @@ impl Resolver {
                 ast::Block::Heading(h) => {
                     let id = self.fresh_id();
 
+                    // Set before label resolution so every heading can be linked to
+                    h.id = Some(id.clone());
+
                     let label = match resolve_label(&h.label, || plain_text(&h.body)) {
                         Ok(label) => label,
                         Err(e) => {
@@ -64,8 +67,7 @@ impl Resolver {
                             continue;
                         }
                     };
-                    self.insert_symbol(label.clone(), id.clone());
-                    h.id = Some(id);
+                    self.insert_symbol(label.clone(), id);
                     h.label = Some(label);
                 }
 
