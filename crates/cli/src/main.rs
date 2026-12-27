@@ -1,5 +1,4 @@
 mod pretty_print;
-mod timing;
 
 mod commands;
 use std::process;

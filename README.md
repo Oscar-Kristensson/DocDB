@@ -168,16 +168,24 @@ npm run build
 ## Roadmap
 A rough roadmap. Note that this is not ordered and is subject to change. A (?) signals that the feature is under consideration
 
-- [ ] Adding interactive graphs/canvas
+- [x] Adding interactive graphs/canvas (experimental)
 - [ ] Elements
     - [ ] Advanced code node with support for output
     - [ ] Scripting (?)
 - [ ] Output targets
-    - [ ] typst (using mitex for math, experimental) 
+    - [x] typst (using mitex for math, experimental) 
     - [ ] LaTeX
     - [ ] pandoc (?)
     - [ ] epub (?)
     - [ ] bytes folder structure instead JSON
+- [ ] Performance
+    - [ ] Set up benchmarking
+        - [ ] Criterion benchmarks for code
+        - [X] Samply
+        - [ ] Do a baseline measurement
+    - [ ] Analyze the benchmarks
+    - [ ] Actions
+        - [ ] Consider refactoring the compiler to use Spans instead of owned Strings
 - [ ] Add custom behavior for code documentation
 - [ ] Automatically generated formula sheet 
 - [ ] Links between chunks and books 
