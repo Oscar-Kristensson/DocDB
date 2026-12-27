@@ -1,17 +1,13 @@
-use crate::lexer;
 use crate::ast;
-
-
+use crate::lexer;
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Parser
 // ═════════════════════════════════════════════════════════════════════════════
 
-
-
 pub struct Parser {
     tokens: Vec<lexer::Token>,
-    pos:    usize,
+    pos: usize,
 }
 
 impl Parser {
@@ -24,7 +20,7 @@ impl Parser {
     fn peek(&self) -> Option<&lexer::Token> {
         self.tokens.get(self.pos)
     }
-    
+
     /// Reads the next character. Returns None if the lexer is at the end.
     fn peek_forward(&self, count: usize) -> Option<&lexer::Token> {
         self.tokens.get(self.pos + count)
@@ -56,7 +52,6 @@ impl Parser {
             false
         }
     }
-
 
     fn is_at_eof(&self) -> bool {
         self.pos >= self.tokens.len()
@@ -102,25 +97,26 @@ impl Parser {
                     line_number += token.get_newlines_count();
                 }
 
-                let context_string = format!("Token number: {}\n\
+                let context_string = format!(
+                    "Token number: {}\n\
                     Approximate line number: {} \n\
                     Previous token: {} \n\
                     Current token: {} \n\
                     Next token: {}
-                    ", 
-                    self.pos, 
-                    line_number, 
+                    ",
+                    self.pos,
+                    line_number,
                     match self.previous() {
-                        Some(token) => token.clone().to_string(), 
-                        None => String::from("There is no previous token"), 
+                        Some(token) => token.clone().to_string(),
+                        None => String::from("There is no previous token"),
                     },
                     match self.peek() {
-                        Some(token) => token.clone().to_string(), 
-                        None => String::from("There is no current token"), 
+                        Some(token) => token.clone().to_string(),
+                        None => String::from("There is no current token"),
                     },
                     match self.peek_forward(1) {
                         Some(token) => token.clone().to_string(),
-                        None => String::from("There is no next token"), 
+                        None => String::from("There is no next token"),
                     }
                 );
 
@@ -145,7 +141,6 @@ impl Parser {
         Ok(ast::Document { body })
     }
 
-
     /// Indentation level at the cursor: the Indent(n) token's value if one is
     /// present, or 0 if the next token is a marker with no Indent in front of
     /// it. Doesn't consume anything.
@@ -162,12 +157,10 @@ impl Parser {
     /// isn't a list item, or its actual indent doesn't match `indent`.
     fn peek_marker_at(&self, indent: usize) -> Option<&lexer::Token> {
         match self.peek() {
-            Some(lexer::Token::Indent(n)) if *n == indent => {
-                match self.tokens.get(self.pos + 1) {
-                    Some(t @ lexer::Token::Dash) | Some(t @ lexer::Token::Plus) => Some(t),
-                    _ => None,
-                }
-            }
+            Some(lexer::Token::Indent(n)) if *n == indent => match self.tokens.get(self.pos + 1) {
+                Some(t @ lexer::Token::Dash) | Some(t @ lexer::Token::Plus) => Some(t),
+                _ => None,
+            },
             Some(t @ lexer::Token::Dash) | Some(t @ lexer::Token::Plus) if indent == 0 => Some(t),
             _ => None,
         }
@@ -193,16 +186,14 @@ impl Parser {
                     Some(lexer::Token::Ident(n)) => n.clone(),
                     _ => return Err(ast::ParseError::new("expected identifier after #")),
                 };
-            
+
                 match name.as_str() {
-                    "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "heading" => {
-                        self.parse_heading()
-                    }
+                    "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "heading" => self.parse_heading(),
                     _ => {
                         // Remember where the call started in case we need to backtrack.
                         let start = self.pos;
                         let fc = self.parse_func_call()?;
-            
+
                         match self.peek() {
                             // Alone on its line, at EOF, or directly followed by the `]` that
                             // closes the enclosing content block → keep it as a block.
@@ -218,9 +209,7 @@ impl Parser {
                 }
             }
 
-            Some(lexer::Token::Dash) | Some(lexer::Token::Plus) => {
-                self.parse_list()
-            }
+            Some(lexer::Token::Dash) | Some(lexer::Token::Plus) => self.parse_list(),
 
             Some(lexer::Token::Math(math)) if math.is_block => {
                 let math_content = math.clone();
@@ -235,21 +224,12 @@ impl Parser {
                     unreachable!()
                 }
             }
-            
 
-            Some(lexer::Token::Indent(_)) => {
-                self.parse_list()
-            }
-
+            Some(lexer::Token::Indent(_)) => self.parse_list(),
 
             // Anything else starts a paragraph
-            _ => {
-                self.parse_paragraph()
-            }
+            _ => self.parse_paragraph(),
         }
-
-
-        
     }
 
     // ── List item ─────────────────────────────────────────────────────────────
@@ -301,7 +281,8 @@ impl Parser {
 
     fn parse_list(&mut self) -> Result<ast::Block, ast::ParseError> {
         let own_indent = self.peek_indent();
-        let marker = self.peek_marker_at(own_indent)
+        let marker = self
+            .peek_marker_at(own_indent)
             .cloned()
             .ok_or_else(|| ast::ParseError::new("parse_list called without a list marker"))?;
         let ordered = matches!(marker, lexer::Token::Plus);
@@ -312,8 +293,8 @@ impl Parser {
             let line_indent = self.peek_indent();
 
             // Does this line belong to *this* list (same indent, same marker)?
-            let is_sibling = line_indent == own_indent
-                && self.peek_marker_at(line_indent) == Some(&marker);
+            let is_sibling =
+                line_indent == own_indent && self.peek_marker_at(line_indent) == Some(&marker);
 
             if !is_sibling {
                 break;
@@ -358,15 +339,12 @@ impl Parser {
             _ => 1,
         };
 
-        
-
         let args = if matches!(self.peek(), Some(lexer::Token::LParen)) {
             let parsed = self.parse_args()?;
             parsed
         } else {
             Vec::new()
         };
-
 
         let label = args.iter().find_map(|arg| match arg {
             ast::Arg::Named { key, value } if key == "label" => Some(value),
@@ -375,7 +353,10 @@ impl Parser {
 
         // expect [
         if !self.eat(&lexer::Token::LBracket) {
-            return Err(ast::ParseError::new(format!("expected '[' after #{:?}", name)));
+            return Err(ast::ParseError::new(format!(
+                "expected '[' after #{:?}",
+                name
+            )));
         }
 
         let body = self.parse_inlines()?; // reads until ]
@@ -384,24 +365,30 @@ impl Parser {
         let label: Option<ast::NodeId> = match label {
             Some(ast::Value::Str(string)) => {
                 let id = ast::NodeId::from_str(string).map_err(|_| {
-                    ast::ParseError::new(format!("label argument must be ascii alphanumeric, not {string}"))
+                    ast::ParseError::new(format!(
+                        "label argument must be ascii alphanumeric, not {string}"
+                    ))
                 })?;
                 Some(id)
             }
             Some(ast::Value::Ident(id)) => Some(id.clone()),
-            Some(_) => return Err(ast::ParseError::new("The heading must have a string as a label".to_string())),
-            None => {
-                match &body[0] {
-                    ast::Inline::Text(s) => Some(ast::NodeId::slugify(s)),
-                    _ => None,
-                }
-
-
+            Some(_) => {
+                return Err(ast::ParseError::new(
+                    "The heading must have a string as a label".to_string(),
+                ));
             }
+            None => match &body[0] {
+                ast::Inline::Text(s) => Some(ast::NodeId::slugify(s)),
+                _ => None,
+            },
         };
 
-
-        Ok(ast::Block::Heading(ast::Heading { level, body, id: None, label }))
+        Ok(ast::Block::Heading(ast::Heading {
+            level,
+            body,
+            id: None,
+            label,
+        }))
     }
 
     // ── Paragraph ────────────────────────────────────────────────────────────
@@ -417,9 +404,8 @@ impl Parser {
                     self.eat(&lexer::Token::Newline);
                     break;
                 }
-                
-                Some(lexer::Token::CodeBlock(_)) 
-                | Some(lexer::Token::RBracket) => break, // Stop paragraph on ]
+
+                Some(lexer::Token::CodeBlock(_)) | Some(lexer::Token::RBracket) => break, // Stop paragraph on ]
 
                 _ => {
                     inlines.push(self.parse_inline()?);
@@ -431,7 +417,7 @@ impl Parser {
     }
 
     // ── Inline list ───────────────────────────────────────────────────────────
-    /// Parses inline content until `]` or EOF (used inside [...] bodies). 
+    /// Parses inline content until `]` or EOF (used inside [...] bodies).
     fn parse_inlines(&mut self) -> Result<Vec<ast::Inline>, ast::ParseError> {
         let mut inlines = Vec::new();
 
@@ -476,7 +462,6 @@ impl Parser {
                 } else {
                     unreachable!()
                 }
-
             }
 
             // *bold content*
@@ -501,9 +486,7 @@ impl Parser {
                     let label_as_node = match ast::NodeId::from_str(label) {
                         Ok(id) => id,
                         Err(e) => return Err(ast::ParseError::new(e)),
-
                     };
-
 
                     let reference = ast::Ref {
                         label: label_as_node,
@@ -553,18 +536,19 @@ impl Parser {
 
             Some(lexer::Token::Math(math)) => {
                 // Clone the content immediately so we don't hold a reference to `self`
-                let content = math.content.clone(); 
-                
+                let content = math.content.clone();
+
                 // Make sure that block level math is not inline
                 if math.is_block {
-                    return Err(
-                        ast::ParseError::new(format!("unexpected block level math in inline position {}", content))
-                    );
+                    return Err(ast::ParseError::new(format!(
+                        "unexpected block level math in inline position {}",
+                        content
+                    )));
                 }
-                
+
                 self.advance(); // This is now safe to call!
                 Ok(ast::Inline::InlineMath(content))
-            },
+            }
 
             Some(lexer::Token::InlineCode(_)) => {
                 if let Some(lexer::Token::InlineCode(s)) = self.advance() {
@@ -575,7 +559,9 @@ impl Parser {
             }
 
             other => Err(ast::ParseError::new(format!(
-                "unexpected token ({}) in inline position: {:?}", self.debug_current_position(), other
+                "unexpected token ({}) in inline position: {:?}",
+                self.debug_current_position(),
+                other
             ))),
         }
     }
@@ -583,7 +569,10 @@ impl Parser {
     // ── Parse inlines until a specific closing token ──────────────────────────
     // Used for *bold* and _italic_ so we don't have to duplicate logic.
 
-    fn parse_until_token(&mut self, close: &lexer::Token) -> Result<Vec<ast::Inline>, ast::ParseError> {
+    fn parse_until_token(
+        &mut self,
+        close: &lexer::Token,
+    ) -> Result<Vec<ast::Inline>, ast::ParseError> {
         let mut inlines = Vec::new();
 
         loop {
@@ -606,13 +595,12 @@ impl Parser {
 
     fn parse_func_call(&mut self) -> Result<ast::FuncCall, ast::ParseError> {
         self.advance(); // consume Hash
-        
+
         let name = match self.advance() {
             Some(lexer::Token::Ident(n)) => n.clone(),
             _ => return Err(ast::ParseError::new("expected function name after #")),
         };
 
-        
         // optional named args: (key: value, key: value)
         let args = if self.peek() == Some(&lexer::Token::LParen) {
             self.parse_args()?
@@ -620,8 +608,6 @@ impl Parser {
             vec![]
         };
 
-        
-        
         // optional body: [block content]
         let bodies = self.parse_multiple_bodies()?;
 
@@ -632,12 +618,16 @@ impl Parser {
             } else {
                 None
         };
-            
+
         */
 
-        Ok(ast::FuncCall { name, args, bodies, id: None })
+        Ok(ast::FuncCall {
+            name,
+            args,
+            bodies,
+            id: None,
+        })
     }
-
 
     fn parse_multiple_bodies(&mut self) -> Result<Option<Vec<Vec<ast::Block>>>, ast::ParseError> {
         let mut bodies: Vec<Vec<ast::Block>> = Vec::new();
@@ -647,14 +637,19 @@ impl Parser {
             let body = self.parse_content_block()?; // stops at ] or EOF, doesn't consume it
             // if not at EOF or ], throw error
             if !self.is_at_eof() && !self.eat(&lexer::Token::RBracket) {
-                return Err(ast::ParseError::new(format!("expected ']' to close content block")));
+                return Err(ast::ParseError::new(format!(
+                    "expected ']' to close content block"
+                )));
             }
             bodies.push(body);
         }
 
-        Ok(if bodies.is_empty() { None } else { Some(bodies) })
+        Ok(if bodies.is_empty() {
+            None
+        } else {
+            Some(bodies)
+        })
     }
-    
 
     // ── Arg list: (value, key: value, ...) ────────────────────────────────────
     /// Supports both positional args (bare value, no key) and named args
@@ -672,40 +667,45 @@ impl Parser {
             // skip whitespace tokens
             while self.eat(&lexer::Token::Newline) {}
 
-            if self.eat(&lexer::Token::RParen) { break; }
+            if self.eat(&lexer::Token::RParen) {
+                break;
+            }
 
             // Peek two tokens ahead to decide named vs. positional:
             // Ident/Str followed by Colon => named; anything else => positional.
-            let is_named = matches!(self.peek(), Some(lexer::Token::Ident(_)) | Some(lexer::Token::Str(_)))
-                && self.tokens.get(self.pos + 1) == Some(&lexer::Token::Colon);
+            let is_named = matches!(
+                self.peek(),
+                Some(lexer::Token::Ident(_)) | Some(lexer::Token::Str(_))
+            ) && self.tokens.get(self.pos + 1) == Some(&lexer::Token::Colon);
 
             if is_named {
                 // key
                 let key = match self.advance() {
                     Some(lexer::Token::Ident(k)) => k.0.clone(),
-                    Some(lexer::Token::Str(k))   => k.clone(),
-                    other => return Err(ast::ParseError::new(format!(
-                        "expected argument key, got {:?}", other
-                    ))),
+                    Some(lexer::Token::Str(k)) => k.clone(),
+                    other => {
+                        return Err(ast::ParseError::new(format!(
+                            "expected argument key, got {:?}",
+                            other
+                        )));
+                    }
                 };
 
                 // :
                 if !self.eat(&lexer::Token::Colon) {
                     return Err(ast::ParseError::new(format!(
-                        "expected ':' after argument key '{}'", key
+                        "expected ':' after argument key '{}'",
+                        key
                     )));
                 }
 
                 // value (string literal, number or bareword identifier)
                 let value = match self.advance() {
-                    Some(lexer::Token::Str(v))   => ast::Value::Str(v.clone()),
-                    Some(lexer::Token::Ident(v)) => {
-                       match v.0.as_str() {
-                           "true"     => ast::Value::Bool(true),
-                           "false"    => ast::Value::Bool(false),
-                           _ => ast::Value::Ident(v.clone()),
-                       } 
-                        
+                    Some(lexer::Token::Str(v)) => ast::Value::Str(v.clone()),
+                    Some(lexer::Token::Ident(v)) => match v.0.as_str() {
+                        "true" => ast::Value::Bool(true),
+                        "false" => ast::Value::Bool(false),
+                        _ => ast::Value::Ident(v.clone()),
                     },
                     Some(lexer::Token::Number(f)) => {
                         if f.fract() == 0.0 {
@@ -716,20 +716,26 @@ impl Parser {
                             ast::Value::Float(*f)
                         }
                     }
-                    other => return Err(ast::ParseError::new(format!(
-                        "expected argument value, got {:?}", other
-                    ))),
+                    other => {
+                        return Err(ast::ParseError::new(format!(
+                            "expected argument value, got {:?}",
+                            other
+                        )));
+                    }
                 };
 
                 args.push(ast::Arg::Named { key, value });
             } else {
                 // positional: just a bare value, no key/colon
                 let value = match self.advance() {
-                    Some(lexer::Token::Str(v))   => v.clone(),
+                    Some(lexer::Token::Str(v)) => v.clone(),
                     Some(lexer::Token::Ident(v)) => v.0.clone(),
-                    other => return Err(ast::ParseError::new(format!(
-                        "expected argument value, got {:?}", other
-                    ))),
+                    other => {
+                        return Err(ast::ParseError::new(format!(
+                            "expected argument value, got {:?}",
+                            other
+                        )));
+                    }
                 };
 
                 args.push(ast::Arg::Positional(ast::Value::Str(value)));
@@ -744,9 +750,13 @@ impl Parser {
 
     // DEBUG
     fn debug_current_position(&self) -> String {
-        format!("Current: T{} {:?}", self.pos, self.peek().unwrap_or(&lexer::Token::Text("THERE WAS NO TOKEN!".to_string())))
+        format!(
+            "Current: T{} {:?}",
+            self.pos,
+            self.peek()
+                .unwrap_or(&lexer::Token::Text("THERE WAS NO TOKEN!".to_string()))
+        )
     }
-
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -784,10 +794,9 @@ Run #code[cargo build] to compile.
 
     match parse(source) {
         Ok(doc) => println!("{:#?}", doc),
-        Err(e)  => eprintln!("Parse error: {}", e.message),
+        Err(e) => eprintln!("Parse error: {}", e.message),
     }
 }
-
 
 #[cfg(debug_assertions)]
 pub fn print_blocks(blocks: &Vec<ast::Block>) {
@@ -842,33 +851,46 @@ mod tests {
 
     #[test]
     fn test_func_call_with_args_multiple_types() {
-        let doc = parse(r#"#note(aString: "warning", aFloat: 3.1415, aInteger: 7)[Read this]"#).unwrap();
+        let doc =
+            parse(r#"#note(aString: "warning", aFloat: 3.1415, aInteger: 7)[Read this]"#).unwrap();
 
-        print_blocks(&doc.body);
-        
+        #[cfg(debug_assertions)]
+        {
+            print_blocks(&doc.body);
+        }
+
         match &doc.body[0] {
             ast::Block::FuncCall(fc) => {
                 assert_eq!(fc.name.0, "note");
-                
-                if let ast::Arg::Named { key, value: ast::Value::Str(val_str) } = &fc.args[0] {
+
+                if let ast::Arg::Named {
+                    key,
+                    value: ast::Value::Str(val_str),
+                } = &fc.args[0]
+                {
                     assert_eq!(key, "aString");
                     assert_eq!(val_str, "warning");
-
-                } else if let ast::Arg::Named { key, value: ast::Value::Float(val_float) } = &fc.args[1] {
+                } else if let ast::Arg::Named {
+                    key,
+                    value: ast::Value::Float(val_float),
+                } = &fc.args[1]
+                {
                     assert_eq!(key, "aFloat");
                     assert_eq!(*val_float, 3.1415); // error: can't compare `&f64` with `{float}`
-
-                } else if let ast::Arg::Named { key, value: ast::Value::Int(val_int) } = &fc.args[2] {
+                } else if let ast::Arg::Named {
+                    key,
+                    value: ast::Value::Int(val_int),
+                } = &fc.args[2]
+                {
                     assert_eq!(key, "aInteger");
                     assert_eq!(*val_int, 7); // can't compare `&i64` with `{integer}`
-
                 } else {
                     panic!("Expected a Named argument containing a Value::String");
                 }
-                
+
                 assert!(fc.bodies.is_some());
             }
-            
+
             _ => panic!("expected func call"),
         }
     }
@@ -877,22 +899,29 @@ mod tests {
     fn test_func_call_with_args_simple() {
         let doc = parse(r#"#note(type: "warning")[Read this]"#).unwrap();
 
-        print_blocks(&doc.body);
-        
+        #[cfg(debug_assertions)]
+        {
+            print_blocks(&doc.body);
+        }
+
         match &doc.body[0] {
             ast::Block::FuncCall(fc) => {
                 assert_eq!(fc.name.0, "note");
-                
-                if let ast::Arg::Named { key, value: ast::Value::Str(val_str) } = &fc.args[0] {
+
+                if let ast::Arg::Named {
+                    key,
+                    value: ast::Value::Str(val_str),
+                } = &fc.args[0]
+                {
                     assert_eq!(key, "type");
                     assert_eq!(val_str, "warning");
                 } else {
                     panic!("Expected a Named argument containing a Value::String");
                 }
-                
+
                 assert!(fc.bodies.is_some());
             }
-            
+
             _ => panic!("expected func call"),
         }
     }
@@ -938,7 +967,10 @@ mod tests {
             ast::Block::FuncCall(fc) => {
                 assert_eq!(fc.args.len(), 1);
                 match &fc.args[0] {
-                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                    ast::Arg::Named {
+                        key,
+                        value: ast::Value::Str(v),
+                    } => {
                         assert_eq!(key, "label");
                         assert_eq!(v, "cat-pic");
                     }
@@ -962,7 +994,10 @@ mod tests {
                 }
 
                 match &fc.args[1] {
-                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                    ast::Arg::Named {
+                        key,
+                        value: ast::Value::Str(v),
+                    } => {
                         assert_eq!(key, "label");
                         assert_eq!(v, "cat-pic");
                     }
@@ -981,7 +1016,10 @@ mod tests {
                 assert_eq!(fc.args.len(), 2);
 
                 match &fc.args[0] {
-                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                    ast::Arg::Named {
+                        key,
+                        value: ast::Value::Str(v),
+                    } => {
                         assert_eq!(key, "caption");
                         assert_eq!(v, "a cat");
                     }
@@ -989,7 +1027,10 @@ mod tests {
                 }
 
                 match &fc.args[1] {
-                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                    ast::Arg::Named {
+                        key,
+                        value: ast::Value::Str(v),
+                    } => {
                         assert_eq!(key, "label");
                         assert_eq!(v, "cat-pic");
                     }
@@ -1009,7 +1050,10 @@ mod tests {
         match &doc.body[0] {
             ast::Block::FuncCall(fc) => {
                 match &fc.args[1] {
-                    ast::Arg::Named { key, value: ast::Value::Str(v) } => {
+                    ast::Arg::Named {
+                        key,
+                        value: ast::Value::Str(v),
+                    } => {
                         assert_eq!(key, "label");
                         assert_eq!(v, "cat-pic"); // not "cat" + lost dash + "pic"
                     }
@@ -1026,15 +1070,16 @@ mod tests {
         // named args, since Token::Ident is accepted alongside Token::Str.
         let doc = parse(r#"#note(type: warning)[heads up]"#).unwrap();
         match &doc.body[0] {
-            ast::Block::FuncCall(fc) => {
-                match &fc.args[0] {
-                    ast::Arg::Named { key, value: ast::Value::Ident(v) } => {
-                        assert_eq!(key, "type");
-                        assert_eq!(v.0, "warning");
-                    }
-                    other => panic!("expected named Str arg, got {:?}", other),
+            ast::Block::FuncCall(fc) => match &fc.args[0] {
+                ast::Arg::Named {
+                    key,
+                    value: ast::Value::Ident(v),
+                } => {
+                    assert_eq!(key, "type");
+                    assert_eq!(v.0, "warning");
                 }
-            }
+                other => panic!("expected named Str arg, got {:?}", other),
+            },
             _ => panic!("expected func call"),
         }
     }
@@ -1059,9 +1104,12 @@ mod tests {
     #[test]
     fn test_test() {
         let doc = parse(r#"This is-a test"#).unwrap();
-        assert_eq!(doc.body, vec![ast::Block::Paragraph(
-            vec![ast::Inline::Text("This is-a test".to_string())]
-        )]);
+        assert_eq!(
+            doc.body,
+            vec![ast::Block::Paragraph(vec![ast::Inline::Text(
+                "This is-a test".to_string()
+            )])]
+        );
     }
 
     #[test]
@@ -1074,5 +1122,4 @@ mod tests {
             other => panic!("expected paragraph, got {:?}", other),
         }
     }
-
 }
