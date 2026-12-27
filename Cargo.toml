@@ -5,3 +5,8 @@ members = [
     "crates/wasm",
     "crates/cli", "crates/generators", "crates/project",
 ]
+
+
+[profile.profiling]
+inherits = "release"
+debug = true

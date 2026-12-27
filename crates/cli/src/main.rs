@@ -1,18 +1,22 @@
 mod pretty_print;
+mod timing;
 
 mod commands;
 use std::process;
 
-
 fn main() {
     pretty_print::heading1(&format!("docdb {}", env!("CARGO_PKG_VERSION")));
-    println!("Current working dir: {}", std::env::current_dir().unwrap().display());
-
-
-
+    println!(
+        "Current working dir: {}",
+        std::env::current_dir().unwrap().display()
+    );
 
     let router = commands::Router::new("docdb")
-        .arg(commands::OptSpec::flag("verbose", Some('v'), "enable verbose output"))
+        .arg(commands::OptSpec::flag(
+            "verbose",
+            Some('v'),
+            "enable verbose output",
+        ))
         .arg(commands::OptSpec::flag(
             "debug",
             Some('d'),
@@ -31,7 +35,6 @@ fn main() {
             }
             Ok(())
         });
-    
 
     let raw_args = commands::args_from_env();
     if raw_args.iter().any(|a| a == "--help" || a == "-h") {
@@ -46,7 +49,7 @@ fn main() {
             process::exit(1);
         }
     };
- 
+
     if parsed.has_flag("debug") {
         println!("{:#?}", parsed);
         return;
@@ -57,41 +60,17 @@ fn main() {
         process::exit(1);
     }
 
-
-
-
-
-
-
-
-
     // Temporary test code
-    
-    
-
-    
-
-    
-
 }
-
-
-
-
-
-
 
 #[cfg(test)]
 mod tests {
-  
 
     #[test]
     fn test_document_parsing() {
         let source = "#h2[Hello World]\nThis is an interesting document with a @referenceID and some #bold[bold text]";
 
         let _ = parser::lexer::tokenize(source).unwrap();
-        let _ = parser::parser::parse(source).unwrap();        
-
+        let _ = parser::parser::parse(source).unwrap();
     }
 }
-

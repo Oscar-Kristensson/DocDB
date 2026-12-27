@@ -7,3 +7,11 @@ edition = "2024"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0.150"
 uuid = { version = "1.10", features = ["v4"] }
+
+
+[[bench]]
+name = "passes"
+harness = false
+
+[dev-dependencies]
+criterion = { version = "0.8.2", features = ["html_reports"]}

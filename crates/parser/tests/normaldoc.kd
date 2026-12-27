@@ -1,0 +1,79 @@
+#h1[Matriser]
+
+#h2[Definition av matriser]
+#definition(title: "Matriser")[
+En $m \times n$-matris är en tabell av tal med $m$ rader och $n$ kolumner. 
+
+- Elementet på rad $i$ och kolumn $j$ betecknas med $a_{ij}$
+- En matris $A$ kan betecknas $A = [a_{ij}]$
+]
+
+Matriser brukar skrivas enligt 
+$$
+\begin{bmatrix}
+   a_{11} & a_{12} & \cdots & a_{1n} \\
+   a_{21} & a_{22} & \cdots & a_{2n} \\
+   ...
+\end{bmatrix}
+$$
+
+Det finns några specialfall av matriser:
+- Vektorer kan representeras som radvektorer ($1 \times n$) eller kolumnvektorer ($m \times 1$) 
+- $n \times n$ är kvadratiska matriser och dessa har en huvuddiagonal
+
+#definition(title: "Ekvivalenta matriser")[
+Om matriserna $A$ och $B$
+- har samma dimensioner
+- $A_{ij} = B_{ij}$ för alla $i$, $j$
+
+är gäller $A = B$
+]
+
+Vanligtvis betraktas vektorer $\vec{x} \in \mathbb{R}^n$ som kolumnvektorer. Detta gör att en matris går att skriva med vektorer i varje kolumn:
+$$
+A = \begin{bmatrix}
+   \vec{a_1} && \vec{a_2} && \cdots && \vec{a_n}
+\end{bmatrix}
+$$
+
+#h2[Ekvationssystem]
+Varje linjär ekvation kan skrivas som en skalärprodukt av en konstantvektor $\vec{a}$ och variabelvektor $\vec{x}$ enligt 
+$$
+\vec{a} \cdot \vec{x} = a_1 x_1 + a_2 x_2 + \cdots + a_n x_n = b
+$$
+Ett ekvationssytem är ett set av linjära ekvationer och lösning till dessa är en lösningsvektor som fungerar i samtliga ekvationer. Alla lösningsvektorer utgör sedan en lösningsmängd, vilket i $\mathbb{R}^2$ och $\mathbb{R}^3$ kan representeras geometriskt som skärningen mellan geometriska objekt. Ekvationssystemet är #concept(name: "konsistent") om det finns minst en lösning och om det inte finns några lösningar är ekvationssystemet inkonsistent. I $\mathbb{R}^3$ finns det många olika fall där det kan finnas oändligt, en eller inga lösningar. Om det finns oändligt många lösningar kan dessa beskrivas med parametrar. 
+
+#theorem[
+Varje linjärt ekvationssystem har antingen
+- inga lösningar
+- en lösning
+- oändligt många lösningar
+]
+
+#h3[Radoperationer]
+Matriser kan användas för att representera ekvationssystem. Detta görs genom att sätta ihop flera konstantvektorer och sätta in dessa i matrisens rader. Hela matrisen kallas för #concept(name: "totalmatris") och alla rader förutom den längst till höger kallas för en #concept(name: "koefficientmatris").
+
+#theorem(title: "Elementära radoperation")[
+Följande operationer ändrar inte ekvationssystemets lösningsmängd:
+- Multiplicera en rad med en konstant
+- Byta plats på två rader
+- Addera en rad till en annan 
+]
+
+För att beteckna att två matriser ger samma lösningsmängd används relationen $\sim$.
+
+#h3[Gausseliminering]
+Gausseliminering går ut på att utföra radoperationer för att få en trappmatris, alltså en matris med nollor under diagonalen. Det ekvationssystemet kan lösas med bakåtsubstitution eller att utföra ytterligare radoperationer för att få en enhetsmatris. Att kombinera gausseliminering med ytterligare radoperationer kallas för gauss-jordanmetoden. Enhetsmatrisen, även kallad identitetsmatrisen, består enbart av ettor på diagonalen och kallas ibland för reducerad trappform.
+
+$$
+\left[
+\begin{array}{cc|c}
+1 & 2 & 5 \\
+3 & 4 & 6
+\end{array}
+\right]
+$$
+
+Variabler med en ledande etta kallas för ledande variabler och det går att lösa ut dessa i termer av de övriga, såkallade fria, variablerna. De fria variablerna utgör då parametrar. Alla ekvationssystem ger inte parameterlösningar och har därmed inte fria variabler. /* NOTE: Undersök detta vidare */ Om raderna ger en omöjlig ekvation är ekvationssystemet inkonsistent.
+
+Lösningsmängderna till ekvationssystem som ger parametriserade lösnignar kan ge olika geometriska representationer av ekvationssystemet. Exempelvis representeras ett ekvationssystem med en enparametrig lösning av en linje och ett med en tvåparametrig lösning av ett plan.
