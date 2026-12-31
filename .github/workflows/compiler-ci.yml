@@ -32,4 +32,5 @@ jobs:
         run: |
           gh release view latest >/dev/null 2>&1 ||
             gh release create latest --title "Latest build" --notes "Rolling build from main"
-          gh release upload latest dist/docdb-compiler/docdb-linux-x86 --clobber
+          gh release upload latest dist/docdb-compiler/docdb-linux-x86.zip --clobber
+          gh release upload latest dist/docdb-compiler/docdb-linux-x86.tar --clobber
