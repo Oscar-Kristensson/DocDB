@@ -295,11 +295,13 @@ impl Book {
         let outline: Vec<Value> = parser::outline::build_outline(&self.document.body)
             .into_iter()
             .map(|e| {
+                let chunk = e.block / CHUNK_SIZE;
                 json!({
                     "level": e.level,
                     "title": e.title,
                     "id":    e.id,
-                    "chunk": e.block / CHUNK_SIZE,
+                    "chunk": chunk,
+                    "file":  &chunks[chunk],
                 })
             })
             .collect();

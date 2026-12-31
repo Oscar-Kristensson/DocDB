@@ -190,6 +190,7 @@ A rough roadmap. Note that this is not ordered and is subject to change. A (?) s
 - [ ] Automatically generated formula sheet 
 - [ ] Links between chunks and books 
 - [ ] (inprogress) Reader/rendering framework for browsing the interconnected DB (separate repo)
+    - [ ] Update the caching of the books to be done using indexedDB or similar that build a "copy" of the DB on the users hardware. Icons, CSS, JS etc will still be cached using the service worker.
 
 ## Contributing
 This project is in an exploratory stage and the syntax/AST are still subject to change. If you're hacking on the parser, the existing tests in `parser.rs` and `lexer.rs` are the best reference for expected behavior.
