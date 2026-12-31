@@ -83,17 +83,19 @@ def cargoBuild():
 
 def compressFolder():
     os_name, arch_name = detectTargetInfo()
-    print("Compressing -> ZIP...", end="")
     output_path = f"{COMPILER_OUT}/docdb-{os_name}-{arch_name}"
+    output_path_zip = f"{output_path}.zip"
+    output_path_tar = f"{output_path}.tar"
+    print(f"Compressing -> ZIP... to {output_path_zip}", end="")
     utils.zip_folder(
         f"{DOCDB_BUILD}",
-        f"{output_path}.zip",
+        output_path_zip,
         compression=zipfile.ZIP_DEFLATED,
     )
     print("\tfinished")
 
-    print("Compressing -> TAR...", end="")
-    utils.tar_folder(f"{DOCDB_BUILD}", f"{output_path}.tar", preset=9)
+    print("Compressing -> TAR... to {output_path_tar}", end="")
+    utils.tar_folder(f"{DOCDB_BUILD}", output_path_tar, preset=9)
     print("\tfinished")
 
 

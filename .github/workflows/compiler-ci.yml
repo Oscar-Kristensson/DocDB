@@ -11,7 +11,11 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - run: cargo test --workspace
@@ -19,7 +23,17 @@ jobs:
   release:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            asset_prefix: docdb-linux-x86
+          - os: windows-latest
+            asset_prefix: docdb-windows-x86_64
+          - os: macos-latest
+            asset_prefix: docdb-macos-arm64
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: write
     concurrency: compiler-release
@@ -29,8 +43,9 @@ jobs:
       - name: Publish rolling "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
+          ASSET_PREFIX: ${{ matrix.asset_prefix }}
         run: |
           gh release view latest >/dev/null 2>&1 ||
             gh release create latest --title "Latest build" --notes "Rolling build from main"
-          gh release upload latest dist/docdb-compiler/docdb-linux-x86.zip --clobber
-          gh release upload latest dist/docdb-compiler/docdb-linux-x86.tar --clobber
+          gh release upload latest "dist/docdb-compiler/${ASSET_PREFIX}.zip" --clobber
+          gh release upload latest "dist/docdb-compiler/${ASSET_PREFIX}.tar" --clobber
