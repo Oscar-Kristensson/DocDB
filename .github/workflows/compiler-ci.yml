@@ -30,13 +30,13 @@ jobs:
           - os: ubuntu-24.04
             asset_prefix: docdb-linux-x86
           - os: windows-latest
-            asset_prefix: docdb-windows-x86_64
+            asset_prefix: docdb-windows-x86
           - os: macos-latest
             asset_prefix: docdb-macos-arm64
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
-    concurrency: compiler-release
+    concurrency: compiler-release-${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - run: python scripts/package.py

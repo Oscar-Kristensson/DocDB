@@ -64,7 +64,7 @@ def detectTargetInfo() -> tuple[str, str]:
         os_name = system or "Unknown"
 
     if machine in {"arm64", "aarch64"} or machine.startswith("arm"):
-        arch_name = "ARM"
+        arch_name = "arm64"
     elif machine in {"x86_64", "amd64", "i386", "i686", "x86"}:
         arch_name = "x86"
     else:
@@ -94,7 +94,7 @@ def compressFolder():
     )
     print("\tfinished")
 
-    print("Compressing -> TAR... to {output_path_tar}", end="")
+    print(f"Compressing -> TAR... to {output_path_tar}", end="")
     utils.tar_folder(f"{DOCDB_BUILD}", output_path_tar, preset=9)
     print("\tfinished")
 
