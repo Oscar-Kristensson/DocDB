@@ -1,0 +1,35 @@
+name: Compiler CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --workspace --locked
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: compiler-release
+    steps:
+      - uses: actions/checkout@v7
+      - run: python scripts/package.py
+      - name: Publish rolling "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 ||
+            gh release create latest --title "Latest build" --notes "Rolling build from main"
+          gh release upload latest dist/docdb-compiler/docdb-linux-x86 --clobber
