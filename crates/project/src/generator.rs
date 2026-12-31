@@ -159,8 +159,7 @@ impl Database {
 
         // Sweep unreferenced images, save the cache, and fail (listing every
         // problem image at once) if any image couldn't be processed.
-        let asset_stats = assets.finish()?;
-        eprintln!("{asset_stats}"); // NOTE: Should this really be eprintln!()
+        let asset_result = assets.finish();
 
         // index/symbols.json
         write_pretty_json(&index_dir.join("symbols.json"), &symbols)?;
@@ -170,6 +169,11 @@ impl Database {
 
         // manifest.json
         self.write_manifest()?;
+
+        match asset_result {
+            Ok(stats) => println!("{stats}"),
+            Err(e) => eprintln!("warning: {e}"),
+        }
 
         Ok(())
     }
